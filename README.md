@@ -8,7 +8,7 @@ ID sign-in, a Cloudflare Worker API, and D1 for content and per-user progress (s
 [docs/features/archive/mission-2/00-mission-2-sprint.md](docs/features/archive/mission-2/00-mission-2-sprint.md)). Mission 3, the
 teacher/admin content portal, shipped as features 28–31, recorded in
 [docs/features/archive/mission-3/00-mission-3-sprint.md](docs/features/archive/mission-3/00-mission-3-sprint.md): a second front end
-under [src/portal/](src/portal/) at `admin.words.nioh.uk`, sharing the existing Entra registration
+under [src/portal/](src/portal/) at `wordsadmin.nioh.uk`, sharing the existing Entra registration
 and Worker API. Mission 4 is **complete** — features 34–38 are done and archived, in
 [docs/features/archive/mission-4/00-mission-4-sprint.md](docs/features/archive/mission-4/00-mission-4-sprint.md).
 Buddy remains a live feature. The production app is
@@ -197,7 +197,7 @@ verified in the browser.
 
 **Cloudflare's Git integration** owns all three deployments: one Pages project builds and serves
 the child SPA at <https://words.nioh.uk>, a second serves the admin portal at
-<https://admin.words.nioh.uk>, and Workers Builds deploys the API at
+<https://wordsadmin.nioh.uk>, and Workers Builds deploys the API at
 <https://wordsapi.nioh.uk>. There is no GitHub deployment workflow and no Cloudflare
 deploy token in this repository. The full production setup is in
 [docs/operations.md](docs/operations.md), with per-project notes in

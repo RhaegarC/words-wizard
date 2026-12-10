@@ -262,7 +262,7 @@ method on `/v1/admin/topics/:id` answers `405` with `Allow: PATCH`, while `POST
 
 **CORS.** `ALLOWED_METHODS` now includes `PUT`, and `ALLOWED_HEADERS` includes `If-Match` and
 `If-None-Match`, so the portal's later conditional writes preflight cleanly. Origins stay
-exact-matched. `https://admin.words.nioh.uk` and `http://localhost:8444` must be listed in
+exact-matched. `https://wordsadmin.nioh.uk` and `http://localhost:8444` must be listed in
 `ALLOWED_ORIGINS`.
 
 ### Debug

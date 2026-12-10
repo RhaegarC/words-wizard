@@ -30,7 +30,7 @@ are configured by the operator and were not run from the repository.
 | Piece | Value |
 |---|---|
 | App | `https://words.nioh.uk` — Cloudflare Pages, hash routes |
-| Admin portal | `https://admin.words.nioh.uk` — a second Cloudflare Pages project, hash routes |
+| Admin portal | `https://wordsadmin.nioh.uk` — a second Cloudflare Pages project, hash routes |
 | API | `https://wordsapi.nioh.uk` — Cloudflare Worker, serving both front ends |
 | Production D1 | `words-wizard`, binding `DB` |
 | Test D1 | `words-wizard-test`, used only by the gated remote tier |
@@ -49,7 +49,7 @@ are configured by the operator and were not run from the repository.
    Add all four redirect URIs under **Authentication → Single-page application**:
    - `https://words.nioh.uk/`
    - `http://localhost:8443/`
-   - `https://admin.words.nioh.uk/`
+   - `https://wordsadmin.nioh.uk/`
    - `http://localhost:8444/`
 
    The child app and the admin portal share this one registration: same client
@@ -113,7 +113,7 @@ The Worker validates the access token against the tenant's JWKS endpoint:
 | `TOKEN_ISSUER` | `https://login.microsoftonline.com/common/v2.0` |
 | `EXPECTED_AUDIENCE` | the API application (client) id |
 | `EXPECTED_TENANT` | the **home tenant** id — the only tenant whose app roles are trusted |
-| `ALLOWED_ORIGINS` | `https://words.nioh.uk,http://localhost:8443,https://admin.words.nioh.uk,http://localhost:8444` |
+| `ALLOWED_ORIGINS` | `https://words.nioh.uk,http://localhost:8443,https://wordsadmin.nioh.uk,http://localhost:8444` |
 
 The `common` issuer selects multi-tenant validation: a token from any Entra
 tenant or personal Microsoft account is accepted when its `tid` is a GUID and
@@ -313,8 +313,8 @@ tenant id**; it does not read `VITE_ENTRA_TENANT_ID=common`. The portal is
 single-tenant: Entra refuses a personal Microsoft account or an account from
 another tenant at sign-in. A home-tenant member without a teacher/admin app
 role is stored as `user` and shows Access Denied. Attach the custom domain
-`admin.words.nioh.uk`; sign-in requires the redirect URI
-`https://admin.words.nioh.uk/` on the shared registration. The portal never
+`wordsadmin.nioh.uk`; sign-in requires the redirect URI
+`https://wordsadmin.nioh.uk/` on the shared registration. The portal never
 stores data of its own — it reads the same D1 database through the Worker.
 
 ## CI

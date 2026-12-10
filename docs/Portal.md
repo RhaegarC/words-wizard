@@ -10,7 +10,7 @@ Words Wizard teaches English vocabulary to Chinese-speaking children aged 9–12
 topics, packs, and words — lives in a database and drives every session a child plays.
 
 Today a vocabulary change means an engineer writing SQL. The **Admin Portal** replaces that: a
-separate web app, used at **admin.words.nioh.uk**, where teachers and administrators browse, create,
+separate web app, used at **wordsadmin.nioh.uk**, where teachers and administrators browse, create,
 edit, archive, and restore vocabulary directly. A change saved in the portal is live for the child
 app on its next refresh. There is no publish step.
 

@@ -1,7 +1,7 @@
 # Deploy the admin portal
 
 The admin portal is a second static Vite build: source in `src/portal`, output in
-`src/dist-portal`, served by its own Cloudflare Pages project at **`admin.words.nioh.uk`**. It talks
+`src/dist-portal`, served by its own Cloudflare Pages project at **`wordsadmin.nioh.uk`**. It talks
 to the same Worker as the child app. Deployment is **two Pages projects and one Worker** — the
 portal has no API of its own, no service worker, and no locale bundle.
 
@@ -24,7 +24,7 @@ Connect a second Pages project to `RhaegarC/words-wizard`:
 | Build environment | Node 22, pnpm 10 |
 | Preview deployments | Off |
 
-Attach the custom domain `admin.words.nioh.uk`; TLS is automatic. Previews stay off for the same
+Attach the custom domain `wordsadmin.nioh.uk`; TLS is automatic. Previews stay off for the same
 reason as the child app: an unreviewed build must not be publicly reachable.
 
 The portal reads the child app's build-time variables from the same `src/.env`, plus one of its
@@ -45,12 +45,12 @@ the portal on its "not configured" card naming the key. Access Denied is therefo
 a **home-tenant member without a teacher/admin assignment**. The Worker still trusts app roles
 only from the home tenant named by `EXPECTED_TENANT`. There is no client secret. The existing
 Entra registration must also list the portal's redirect URIs —
-`https://admin.words.nioh.uk/` and `http://localhost:8444/` — or sign-in returns to an
+`https://wordsadmin.nioh.uk/` and `http://localhost:8444/` — or sign-in returns to an
 unregistered origin. The registration checklist is in
 [operations.md → Entra ID](../operations.md#entra-id).
 
 The portal origin must also be in the Worker's `ALLOWED_ORIGINS`
-(`https://admin.words.nioh.uk`, `http://localhost:8444`); otherwise every API call fails CORS.
+(`https://wordsadmin.nioh.uk`, `http://localhost:8444`); otherwise every API call fails CORS.
 
 ## Local development
 
@@ -185,7 +185,7 @@ manually in the browser, as for the child app.
    action.
 3. Pages rebuilds **both** projects. Watch the portal under
    **Workers & Pages → words-wizard-admin → Deployments**.
-4. Open <https://admin.words.nioh.uk> and sign in with a staff account. A `user` account must land
+4. Open <https://wordsadmin.nioh.uk> and sign in with a staff account. A `user` account must land
    on Access Denied.
 
 ## Rollback

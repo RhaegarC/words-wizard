@@ -5,7 +5,7 @@ import { TEST_ENV } from "./tokens"
 
 const ALLOWED = "https://words.nioh.uk"
 const LOCAL = "http://localhost:8443"
-const ADMIN = "https://admin.words.nioh.uk"
+const ADMIN = "https://wordsadmin.nioh.uk"
 const ADMIN_LOCAL = "http://localhost:8444"
 const UNLISTED = "https://evil.test"
 
