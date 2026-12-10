@@ -12,3 +12,4 @@ Bugs are tracked separately from features. One file per bug; resolved bugs move 
 | 05 | [Admin portal signs in personal and other-tenant accounts](archive/05-admin-portal-common-authority.md) | Normal | Fixed — [PR #96](https://github.com/RhaegarC/words-wizard/pull/96) merged |
 | 06 | [My Words collection stays empty after a session](archive/06-words-collection-empty.md) | Normal | Fixed — [PR #104](https://github.com/RhaegarC/words-wizard/pull/104) merged |
 | 07 | [The app cannot be installed to the home screen](archive/07-pwa-install.md) | Normal | Fixed — [PR #126](https://github.com/RhaegarC/words-wizard/pull/126) merged |
+| 08 | [A plural example blanks the fill-blank exercise and the page](08-plural-example-blank-page.md) | Normal | In review — [PR #134](https://github.com/RhaegarC/words-wizard/pull/134) |
