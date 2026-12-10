@@ -15,9 +15,11 @@ Open ideas that are not yet features. Completed items are removed once their fea
 | 11 | L | **Co-op / team mode** | Requires a social design and consent model. |
 | 12 | L | **Parent dashboard** | Requires a reporting model, an admin portal, and a privacy review. |
 | 13 | L | **Class Mode** | Manage classes in admin portal, assing tasks and exams. |
+| 14 | M | **Dictation** | Practice card after Daily session. Up to 20 random already-learned words from the current topic; the browser reads each word three times, then gives 10 seconds to write it on paper. On finishing, a required photo of the paper is uploaded, and the ordered word list (`{wordId, text}` snapshot) and photo metadata are saved together in D1 and a private R2 bucket. Assessment-only: no XP, streak, completed sessions or badges. Touches 34's hub and the session route family. |
+| 15 | L | **Dictation review** | Read saved dictations: the word list beside the handwriting photo, in the child/parent app and in the admin portal. The owner, teachers and admins may read; photos are private to the dictation bucket and never public. Depends on 14. |
 
 **Offline practice** is not planned: the app is online-only, and a failed call shows retry rather
 than cached progress (PRD decision 20).
 
-Mission 4, covering features 34–38, is recorded in
-[archive/mission-4/00-mission-4-sprint.md](archive/mission-4/00-mission-4-sprint.md).
+Mission 4, covering features 34–37, is recorded in
+[00-mission-4-sprint.md](00-mission-4-sprint.md).
