@@ -9,7 +9,6 @@ Open ideas that are not yet features. Completed items are removed once their fea
 | 01 | H | **Remove Buddy** | Buddy is a live online feature (Home hero, Character screen, portraits, Care Tokens). Removal is deferred and is not part of Mission 4; it needs a separate scope decision. |
 | 04 | M | **Daily Checkin** | User get points on daily checkin and practice. Achievements for consencutive check-ins, week,month, year and so on. |
 | 07 | M | **Words import** | Import new words in admin portal with duplication vaidation, and AI generated contents such as icons, meanings and examples. |
-| 07 | M | **Pack Validation** | Avoid duplicated words in same topic, different packs. Add validation for pack saving. |
 | 09 | L | **Timed challenges** | Try to spell more words with a limited time. Achievement related. |
 | 10 | L | **Notification-free reminders** | A reminder needs a return-visit hook without push permission. |
 | 11 | L | **Co-op / team mode** | Requires a social design and consent model. |
