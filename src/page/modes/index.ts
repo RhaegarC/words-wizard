@@ -1,4 +1,4 @@
-import { fillBlank } from "./fillBlank"
+import { canFillBlank, fillBlank } from "./fillBlank"
 import { listenChoose } from "./listenChoose"
 import { pictureMatch } from "./pictureMatch"
 import { spellingBuilder } from "./spellingBuilder"
@@ -33,7 +33,12 @@ export function buildExercise(
     case "spellingBuilder":
       return MODULES.spellingBuilder.build(context)
     case "fillBlank":
-      return MODULES.fillBlank.build(context)
+      // One unusable example must not throw during render. A word the content
+      // validator only flagged editorially falls back to a mode every word
+      // supports; the built exercise's mode is what the screen shows.
+      return canFillBlank(context.word)
+        ? MODULES.fillBlank.build(context)
+        : MODULES.wordToMeaning.build(context)
     case "listenChoose":
       return MODULES.listenChoose.build(context)
   }

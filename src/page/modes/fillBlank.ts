@@ -1,3 +1,5 @@
+import type { Word } from "@shared/types"
+
 import { buildOptions, rngFor } from "./options"
 import type {
   ExerciseAnswer,
@@ -7,46 +9,45 @@ import type {
 
 /**
  * The first English example with the target word removed on a word boundary.
- *
- * The content validator already guarantees the example contains the word; the
- * throw here keeps a hand-edited bundle from silently producing a blank that
- * hides nothing.
+ * A plural of the word is blanked as one token ("eyes" for "eye"), because
+ * content authors write natural sentences and the validator only reports a
+ * missing citation form editorially, never rejects the word.
  */
 export const fillBlank: ExerciseModule<FillBlankExercise> = {
   mode: "fillBlank",
 
   build(context) {
-    const example = context.word.examples[0]
+    for (const example of context.word.examples) {
+      const parts = extractBlank(example.en, context.word.text)
 
-    if (!example) {
-      throw new Error(`Word "${context.word.id}" has no example to fill.`)
+      if (parts === null) {
+        continue
+      }
+
+      const { answerId, options } = buildOptions({
+        word: context.word,
+        words: context.words,
+        rng: rngFor(context, "fillBlank"),
+        label: (word) => word.text,
+      })
+
+      return {
+        mode: "fillBlank",
+        wordId: context.word.id,
+        answerId,
+        options,
+        before: parts.before,
+        after: parts.after,
+        translationZh: example.zh,
+        firstLetter: null,
+      }
     }
 
-    const parts = extractBlank(example.en, context.word.text)
-
-    if (parts === null) {
-      throw new Error(
-        `First example for "${context.word.id}" does not contain "${context.word.text}".`,
-      )
-    }
-
-    const { answerId, options } = buildOptions({
-      word: context.word,
-      words: context.words,
-      rng: rngFor(context, "fillBlank"),
-      label: (word) => word.text,
-    })
-
-    return {
-      mode: "fillBlank",
-      wordId: context.word.id,
-      answerId,
-      options,
-      before: parts.before,
-      after: parts.after,
-      translationZh: example.zh,
-      firstLetter: null,
-    }
+    // `buildExercise` checks `canFillBlank` first, so this is reachable only
+    // through a direct module call with unusable content.
+    throw new Error(
+      `No example for "${context.word.id}" contains "${context.word.text}".`,
+    )
   },
 
   check(exercise: FillBlankExercise, answer: ExerciseAnswer) {
@@ -66,8 +67,35 @@ export const fillBlank: ExerciseModule<FillBlankExercise> = {
 }
 
 /**
+ * Whether any example can produce a blank. The content validator treats a
+ * missing word as an editorial finding, so a served word may fail this; the
+ * registry substitutes a mode every word supports rather than throwing.
+ */
+export function canFillBlank(word: Word): boolean {
+  return word.examples.some(
+    (example) => extractBlank(example.en, word.text) !== null,
+  )
+}
+
+/**
+ * The forms an authored example may use for a citation word. The exact form
+ * comes first, so "An eye." keeps its singular; the regular plurals let
+ * "Close your eyes." blank the whole inflected token.
+ */
+function boundaryForms(word: string): string[] {
+  const forms = [word, `${word}s`, `${word}es`]
+
+  if (/[^aeiou]y$/i.test(word)) {
+    forms.push(`${word.slice(0, -1)}ies`)
+  }
+
+  return forms
+}
+
+/**
  * Split a sentence around the first case-insensitive, whole-word occurrence of
- * `word`. `null` means the word does not appear on a boundary.
+ * `word` or one of its regular plural forms. `null` means neither appears on a
+ * boundary.
  */
 export function extractBlank(
   sentence: string,
@@ -77,7 +105,9 @@ export function extractBlank(
     return null
   }
 
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const escaped = boundaryForms(word)
+    .map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")
   const match = new RegExp(
     `(^|[^a-zA-Z0-9])(${escaped})(?=[^a-zA-Z0-9]|$)`,
     "i",
