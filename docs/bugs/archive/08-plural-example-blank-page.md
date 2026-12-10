@@ -1,6 +1,6 @@
 # Bug 08 — A plural example blanks the fill-blank exercise and the page
 
-> Severity: Normal · Status: In review — [PR #134](https://github.com/RhaegarC/words-wizard/pull/134)
+> Severity: Normal · Status: Fixed — [PR #134](https://github.com/RhaegarC/words-wizard/pull/134) merged
 > Reported: 2026-12-10 · Feature: 07–08 (session engine and practice modes)
 
 ## Summary
