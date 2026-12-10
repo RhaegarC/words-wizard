@@ -103,6 +103,15 @@ describe("deployment configuration", () => {
     )
   })
 
+  it("allows the production admin portal origin through CORS", () => {
+    // The Worker matches origins exactly; a stale hostname here is a 204
+    // preflight with no CORS headers, which the browser reports as a failure.
+    const config = read(wrangler)
+
+    expect(config).toContain("https://wordsadmin.nioh.uk")
+    expect(config).not.toContain("https://admin.words.nioh.uk")
+  })
+
   it("records the Worker Builds migration contract", () => {
     const doc = read(workersDoc)
     const config = read(wrangler)

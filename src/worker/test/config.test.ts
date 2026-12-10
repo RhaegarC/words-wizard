@@ -37,7 +37,7 @@ describe("readConfig", () => {
       allowedOrigins: [
         "https://words.nioh.uk",
         "http://localhost:8443",
-        "https://admin.words.nioh.uk",
+        "https://wordsadmin.nioh.uk",
         "http://localhost:8444",
       ],
     })
