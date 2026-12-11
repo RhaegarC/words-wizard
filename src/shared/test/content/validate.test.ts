@@ -207,6 +207,25 @@ describe("validateContent", () => {
     expect(codes(bundle)).toEqual(["pack-duplicate-word"])
   })
 
+  it("rejects one word in two live packs of the same topic", () => {
+    const bundle = makeBundle()
+    pack(bundle, "a-2").wordIds = ["w-gamma", "w-alpha"]
+
+    const issues = validateContent(bundle, { forbiddenTerms: [] })
+
+    expect(issues.map((issue) => issue.code)).toEqual(["topic-duplicate-word"])
+    expect(issues[0].severity).toBe("error")
+    expect(issues[0].message).toContain('"w-alpha"')
+    expect(issues[0].message).toContain('"a-1"')
+    expect(issues[0].message).toContain('"a-2"')
+    expect(issues[0].message).toContain('"topic-a"')
+  })
+
+  it("allows the same word in packs of different topics", () => {
+    // The fixture already holds w-alpha in a-1 (topic-a) and b-1 (topic-b).
+    expect(codes(makeBundle())).toEqual([])
+  })
+
   it("rejects a topic with no pack", () => {
     const bundle = makeBundle()
     bundle.packs = bundle.packs.filter((candidate) => candidate.id !== "b-1")

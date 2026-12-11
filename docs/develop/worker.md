@@ -156,6 +156,30 @@ share one atomic `db.batch` (≤33 statements); progress is written in chunks of
 because D1 caps bound parameters at 100. Progress is therefore not one atomic batch: a failed run
 leaves a valid prefix and the retry converges.
 
+### Dictation
+
+`POST /v1/me/dictations` stores one completed paper-dictation run and its required photo.
+
+| Aspect | Behaviour |
+|---|---|
+| Auth | required; owner is the token's `oid`, never a body field |
+| Body | `multipart/form-data`: `id` (UUID), `topicId`, `words` (JSON array of 1–20 distinct ids), `file` |
+| Photo | required; JPEG, PNG, or WebP by magic bytes; at most **5 MiB** after client normalisation |
+| Success | `201` `{ id, topicId, createdAt, wordCount, photo: { contentType, bytes } }`; no photo URL; `Cache-Control: no-store` |
+| Replay | the same `id` for the same caller returns the stored record with `200` and writes nothing; another caller's id is `404`, not a conflict |
+| Errors | `401` anonymous; `422 validation_failed` for an unknown topic, a word outside the topic, an unlearned word, a malformed/empty/duplicate list, or a missing, invalid, or oversize photo |
+
+The Worker reads the topic titles and each word's `text` from the live content and stores them as
+a frozen snapshot; the client sends ids only. Every word must belong to the topic and have a
+`progress` row for the caller. The record is keyed by the client-generated id, and the object key
+is `dictation/<oid>/<id>` with no extension in the private `DICTATION_PHOTOS` bucket. A retry
+overwrites the same object. The object is written before the row; a duplicate id keeps the first
+row and returns it, and an insert failure deletes the just-written object. The bucket has no public
+domain: feature 43 streams the photo through the Worker.
+
+The schema is `dictation_sessions` (migration 0005). This route writes no progress, XP, session,
+metric, or badge row.
+
 ### Admin routes
 
 `src/worker/admin.ts` owns the staff boundary. Every route under `/v1/admin` runs the same ordered
@@ -262,7 +286,7 @@ method on `/v1/admin/topics/:id` answers `405` with `Allow: PATCH`, while `POST
 
 **CORS.** `ALLOWED_METHODS` now includes `PUT`, and `ALLOWED_HEADERS` includes `If-Match` and
 `If-None-Match`, so the portal's later conditional writes preflight cleanly. Origins stay
-exact-matched. `https://admin.words.nioh.uk` and `http://localhost:8444` must be listed in
+exact-matched. `https://wordsadmin.nioh.uk` and `http://localhost:8444` must be listed in
 `ALLOWED_ORIGINS`.
 
 ### Debug

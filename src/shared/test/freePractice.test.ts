@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import { config } from "../config"
-import { buildFreePractice, unlockedPacksFor } from "../freePractice"
+import {
+  buildFreePractice,
+  introducedPackWords,
+  unlockedPacksFor,
+} from "../freePractice"
 import { sessionSeed } from "../session"
 import type { IntroductionWrite } from "../provider"
 import type { Pack, Progress, Word, WordLevel } from "../types"
@@ -117,6 +121,40 @@ describe("unlockedPacksFor", () => {
         [makePack("p1", ["w1"], 1)],
         introductions("p1", ["w1"]),
       ),
+    ).toEqual([])
+  })
+})
+
+describe("introducedPackWords", () => {
+  const words = ["w1", "w2", "w3", "w4"].map((id) => makeWord(id))
+  const byId = new Map(words.map((word) => [word.id, word]))
+  const pack = makePack("p1", ["w2", "w1", "w2", "w-missing", "w4"], 1)
+
+  it("follows pack order and keeps distinct introduced, learned content words", () => {
+    const introduced = new Set(["w1", "w2", "w3", "w4"])
+    const learned = new Set(["w1", "w2", "w4"])
+
+    expect(
+      introducedPackWords(pack, byId, introduced, learned).map(
+        (word) => word.id,
+      ),
+    ).toEqual(["w2", "w1", "w4"])
+  })
+
+  it("excludes introduced words without a progress row", () => {
+    expect(
+      introducedPackWords(
+        pack,
+        byId,
+        new Set(["w1", "w2"]),
+        new Set(["w2"]),
+      ).map((word) => word.id),
+    ).toEqual(["w2"])
+  })
+
+  it("returns an empty list when nothing is introduced", () => {
+    expect(
+      introducedPackWords(pack, byId, new Set(), new Set(["w1", "w2"])),
     ).toEqual([])
   })
 })

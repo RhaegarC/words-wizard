@@ -147,6 +147,16 @@ export class ArchivedError extends AppError {
   }
 }
 
+/**
+ * A record the caller may not see. A 404 is deliberate: whether an id belongs
+ * to someone else is not disclosed.
+ */
+export class NotFoundError extends AppError {
+  constructor(message = "The record does not exist.") {
+    super("not_found", 404, message)
+  }
+}
+
 /** A content row named by an admin route does not exist. */
 export class ContentNotFoundError extends AppError {
   constructor(message = "The requested content row does not exist.") {

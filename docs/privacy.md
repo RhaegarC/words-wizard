@@ -25,6 +25,15 @@ stores, where it lives, and how deletion works. The same notice is published at
   session is ordinary session history.
 - Pack introductions, which record that a word was introduced in a particular
   pack so the next pack can unlock.
+- **Dictation records**, only when the child completes a dictation run: the
+  topic's bilingual title, the ordered list of word ids and their text at the
+  time of the run, and a required **photo of the handwriting paper**. The photo
+  contains whatever the child wrote; it is stored in a private Cloudflare R2
+  bucket with no public address. Dictation records are not progress: they add no
+  XP, streak, session count, Care Token or badge fact. The account holder can
+  delete a record and its photo from the Dictations page. Teachers and admins
+  can read the records read-only for handwriting review; they cannot delete
+  them.
 - **Topic exam progress**: the parts passed, the number of attempts, the content
   version the exam covered, when a topic was completed, and the id of the word
   that ended a failed part. We do not store the spelling answers the child
@@ -41,8 +50,11 @@ is not personal data.
 
 - **Cloudflare D1** stores the `oid`, the email address, the role, the per-user
   rows, and topic exam progress and attempts.
-- **Cloudflare R2** stores an uploaded profile photo, if there is one. Cloudflare
-  also serves the Worker API and the Pages app.
+- **Cloudflare R2** stores an uploaded profile photo, if there is one, and the
+  handwriting photos of completed dictation runs. The profile photo has a public
+  read-only address; a dictation photo has no public address and is streamed only
+  to its owner or staff through the authenticated API. Cloudflare also serves the
+  Worker API and the Pages app.
 - **Microsoft** handles sign-in. The app never sees the account password.
 - The browser stores the Entra session, the outbox for an unsent session, and
   the device flags. The outbox is removed when it is applied or when the user
@@ -69,16 +81,20 @@ deletion at any time through the repository issue tracker at
 request with the account holder and runs the documented admin-only procedure
 against production:
 
-1. Read the `users` row by `oid`, and the profile's `user_avatar_key`.
-2. Delete that row with `DELETE FROM users`; every user-owned table cascades.
-3. Delete the R2 object at `user_avatar_key`, if one is recorded.
+1. Read the `users` row by `oid`, the profile's `user_avatar_key`, and the
+   `photo_key` of each `dictation_sessions` row.
+2. Delete that row with `DELETE FROM users`; every user-owned table cascades,
+   including the dictation records.
+3. Delete the R2 objects at `user_avatar_key` and at every dictation
+   `photo_key`, if any are recorded.
 4. Run `PRAGMA foreign_key_check`.
 5. Record the date and `oid` in the operations log, without the child's name.
 
 Deletion removes the profile, photo, progress, sessions, topic exam progress and
-attempts, metrics, and pack introductions. It does not remove the content tables.
-There is no user-facing delete or reset control; deletion is an operator
-procedure, recorded in [operations.md](operations.md).
+attempts, metrics, pack introductions, and dictation records and their photos. It
+does not remove the content tables. There is no user-facing delete or reset
+control; deletion is an operator procedure, recorded in
+[operations.md](operations.md).
 
 ## Children's privacy
 
@@ -88,7 +104,9 @@ account holder completes; the app never asks for a school or any contact list.
 The profile photo is optional and can be removed at any time in Profile. The
 buddy name is a nickname chosen by the child. Exam records are topic-level —
 which parts passed and which word ended a failed part — and never contain the
-child's typed answers.
+child's typed answers. A dictation photo is the child's handwriting, required
+only to complete that exercise; it is private to the owner and staff and is
+deleted with the account.
 
 ## Contact
 

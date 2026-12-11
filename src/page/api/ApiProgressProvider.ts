@@ -12,6 +12,12 @@ import type {
 import type { PackIntroduction, MeResponse, ServerProfile } from "@shared/me"
 import type { MetricName } from "@shared/metrics"
 import type {
+  DictationDetail,
+  DictationPage,
+  DictationRecord,
+  DictationSaveInput,
+} from "@shared/dictation"
+import type {
   CommitOutcome,
   NewProfile,
   ProfilePatch,
@@ -267,6 +273,53 @@ export class ApiProgressProvider implements ProgressProvider {
     }
 
     return mapProfile(response.profile, oid)
+  }
+
+  async saveDictation(
+    input: DictationSaveInput,
+  ): Promise<DictationRecord> {
+    const form = new FormData()
+    form.append("id", input.id)
+    form.append("topicId", input.topicId)
+    form.append("words", JSON.stringify(input.wordIds))
+    form.append("file", input.photo, "paper.jpg")
+
+    return this.client.requestMultipart<DictationRecord>(
+      "/v1/me/dictations",
+      form,
+    )
+  }
+
+  async listDictations(
+    before: string | null = null,
+  ): Promise<DictationPage> {
+    const query =
+      before === null ? "" : `?before=${encodeURIComponent(before)}`
+
+    return this.client.request<DictationPage>(`/v1/me/dictations${query}`)
+  }
+
+  async getDictation(id: string): Promise<DictationDetail> {
+    return this.client.request<DictationDetail>(
+      `/v1/me/dictations/${encodeURIComponent(id)}`,
+    )
+  }
+
+  async getDictationPhoto(
+    id: string,
+  ): Promise<{ blob: Blob; contentType: string }> {
+    const blob = await this.client.requestBlob(
+      `/v1/me/dictations/${encodeURIComponent(id)}/photo`,
+    )
+
+    return { blob, contentType: blob.type }
+  }
+
+  async deleteDictation(id: string): Promise<void> {
+    await this.client.request<void>(
+      `/v1/me/dictations/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    )
   }
 
   async uploadAvatar(file: File): Promise<Profile> {

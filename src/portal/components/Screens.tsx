@@ -1,5 +1,6 @@
 import { routeHref } from "../router"
 import { Archived } from "../screens/Archived"
+import { Dictations } from "../screens/Dictations"
 import { PackContents } from "../screens/PackContents"
 import { PackForm } from "../screens/PackForm"
 import { PacksList } from "../screens/PacksList"
@@ -39,5 +40,9 @@ function screenFor(props: ScreenProps) {
       return <WordForm {...props} />
     case "archived":
       return <Archived {...props} />
+    case "dictations":
+    case "dictationChild":
+    case "dictationRecord":
+      return <Dictations {...props} />
   }
 }

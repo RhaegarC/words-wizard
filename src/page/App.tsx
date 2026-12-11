@@ -18,6 +18,7 @@ import {
 } from "./db/lifecycle"
 import { autoImportLegacy, type LegacyImportStatus } from "./db/legacyImport"
 import { RouteTable } from "./dev/RouteTable"
+import { DictationProvider } from "./dictation/DictationProvider"
 import { useLocale } from "./i18n/LocaleProvider"
 import { resolveRoute, type RouteState } from "./router/guard"
 import { RouterProvider } from "./router/RouterContext"
@@ -29,6 +30,11 @@ import { CreateScreen } from "./screens/CreateScreen"
 import { ExamLandingScreen } from "./screens/ExamLandingScreen"
 import { ExamPartScreen } from "./screens/ExamPartScreen"
 import { ExamSummaryScreen } from "./screens/ExamSummaryScreen"
+import { DictationDetailScreen } from "./screens/DictationDetailScreen"
+import { DictationLandingScreen } from "./screens/DictationLandingScreen"
+import { DictationRunScreen } from "./screens/DictationRunScreen"
+import { DictationSummaryScreen } from "./screens/DictationSummaryScreen"
+import { DictationsScreen } from "./screens/DictationsScreen"
 import { FreePracticeLandingScreen } from "./screens/FreePracticeLandingScreen"
 import { FreePracticePickerScreen } from "./screens/FreePracticePickerScreen"
 import { HomeScreen } from "./screens/HomeScreen"
@@ -368,6 +374,16 @@ export default function App() {
       <ExamPartScreen key={route.index} index={route.index} />
     ) : route.id === "session-exam-summary" ? (
       <ExamSummaryScreen />
+    ) : route.id === "session-dictation" ? (
+      <DictationLandingScreen />
+    ) : route.id === "session-dictation-run" ? (
+      <DictationRunScreen />
+    ) : route.id === "session-dictation-summary" ? (
+      <DictationSummaryScreen />
+    ) : route.id === "dictations" ? (
+      <DictationsScreen />
+    ) : route.id === "dictation-detail" ? (
+      <DictationDetailScreen dictationId={route.dictationId} />
     ) : route.id === "review" ? (
       <ReviewLandingScreen />
     ) : route.id === "review-exercise" ? (
@@ -417,6 +433,11 @@ export default function App() {
     route.id === "session-exam-part" ||
     route.id === "session-exam-summary"
 
+  const inDictation =
+    route.id === "session-dictation" ||
+    route.id === "session-dictation-run" ||
+    route.id === "session-dictation-summary"
+
   // The session provider sits outside the shell so its exit dialog covers the
   // whole frame, and stays mounted as the session moves between its routes.
   return (
@@ -428,6 +449,13 @@ export default function App() {
         >
           {shell}
         </ExamProvider>
+      ) : inDictation && profile ? (
+        <DictationProvider
+          key={profile.currentTopicId ?? "no-topic"}
+          profile={profile}
+        >
+          {shell}
+        </DictationProvider>
       ) : inSession && profile ? (
         <SessionProvider
           // A switch between session families or free packs starts clean.

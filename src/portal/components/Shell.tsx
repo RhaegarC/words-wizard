@@ -9,6 +9,7 @@ const LABELS: Record<PortalSection, string> = {
   topics: "Topics",
   words: "Words",
   archived: "Archived",
+  dictations: "Dictations",
 }
 
 /**

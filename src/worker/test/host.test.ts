@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
 import type { ContentBundle } from "../../shared/content/types"
 import { validateContent } from "../../shared/content/validate"
@@ -15,6 +15,10 @@ import { TEST_ENV } from "./tokens"
  * The content claims are shape claims: the database holds only the seeded
  * avatars and `content_meta`, so empty topics/packs/words are correct.
  */
+
+// Each `worker.query` spawns a wrangler D1 process; under a full parallel run
+// that can exceed the 5-second default without anything being wrong.
+vi.setConfig({ testTimeout: 30_000 })
 
 const missingConfig = join(
   srcRoot,

@@ -378,15 +378,78 @@ describe("fill the blank", () => {
     expect(extractBlank("We start now.", "art")).toBeNull()
   })
 
-  it("rejects an example without the word at build time", () => {
+  it("blanks a regular plural of the word", () => {
+    expect(extractBlank("Close your eyes.", "eye")).toEqual({
+      before: "Close your ",
+      after: ".",
+    })
+    expect(extractBlank("Two babies sleep.", "baby")).toEqual({
+      before: "Two ",
+      after: " sleep.",
+    })
+    expect(extractBlank("She packs boxes.", "box")).toEqual({
+      before: "She packs ",
+      after: ".",
+    })
+  })
+
+  it("does not match a plural buried inside a longer word", () => {
+    expect(extractBlank("Her eyesight is good.", "eye")).toBeNull()
+  })
+
+  it("builds the exercise for a plural example instead of throwing", () => {
+    const target = makeWord("eye", {
+      text: "eye",
+      examples: [
+        { en: "Close your eyes.", zh: "闭上你的眼睛。" },
+        { en: "An eye can see.", zh: "眼睛能看见。" },
+      ],
+    })
+    const exercise = buildExercise(
+      "fillBlank",
+      context(target, wordSet(target, 5)),
+    )
+
+    expect(exercise.mode).toBe("fillBlank")
+
+    if (exercise.mode !== "fillBlank") {
+      throw new Error("expected a fill-blank exercise")
+    }
+
+    expect(exercise.before).toBe("Close your ")
+    expect(exercise.after).toBe(".")
+  })
+
+  it("uses the first example that contains the word", () => {
+    const target = makeWord("art", {
+      text: "art",
+      examples: [
+        { en: "We start now.", zh: "我们现在开始。" },
+        { en: "I like art.", zh: "我喜欢艺术。" },
+      ],
+    })
+    const exercise = buildExercise(
+      "fillBlank",
+      context(target, wordSet(target, 5)),
+    )
+
+    if (exercise.mode !== "fillBlank") {
+      throw new Error("expected a fill-blank exercise")
+    }
+
+    expect(exercise.before).toBe("I like ")
+    expect(exercise.after).toBe(".")
+  })
+
+  it("falls back to a meaning exercise when no example contains the word", () => {
     const target = makeWord("art", {
       text: "art",
       examples: [{ en: "We start now.", zh: "我们现在开始。" }],
     })
 
-    expect(() =>
-      buildExercise("fillBlank", context(target, wordSet(target, 5))),
-    ).toThrow(/art/i)
+    expect(
+      buildExercise("fillBlank", context(target, wordSet(target, 5))).mode,
+    ).toBe("wordToMeaning")
   })
 
   it("shows the Chinese translation and English word options", () => {

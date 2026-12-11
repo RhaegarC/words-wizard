@@ -293,6 +293,29 @@ export function SettingsScreen({
               {t("settings.changeTopic")}
             </button>
           </article>
+
+          <article
+            className="settings-card"
+            aria-labelledby="settings-dictations"
+          >
+            <header>
+              <Icon name="volume" />
+              <div>
+                <h3 id="settings-dictations">
+                  {t("dictationReview.cardTitle")}
+                </h3>
+                <p>{t("dictationReview.cardBody")}</p>
+              </div>
+            </header>
+
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => navigate({ id: "dictations" })}
+            >
+              {t("dictationReview.cardTitle")}
+            </button>
+          </article>
         </div>
 
         <form

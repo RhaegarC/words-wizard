@@ -8,9 +8,11 @@ ID sign-in, a Cloudflare Worker API, and D1 for content and per-user progress (s
 [docs/features/archive/mission-2/00-mission-2-sprint.md](docs/features/archive/mission-2/00-mission-2-sprint.md)). Mission 3, the
 teacher/admin content portal, shipped as features 28–31, recorded in
 [docs/features/archive/mission-3/00-mission-3-sprint.md](docs/features/archive/mission-3/00-mission-3-sprint.md): a second front end
-under [src/portal/](src/portal/) at `admin.words.nioh.uk`, sharing the existing Entra registration
+under [src/portal/](src/portal/) at `wordsadmin.nioh.uk`, sharing the existing Entra registration
 and Worker API. Mission 4 is **complete** — features 34–38 are done and archived, in
 [docs/features/archive/mission-4/00-mission-4-sprint.md](docs/features/archive/mission-4/00-mission-4-sprint.md).
+Mission 5 is **complete** — features 39–44 are done and archived, in
+[docs/features/archive/mission-5/00-mission-5-sprint.md](docs/features/archive/mission-5/00-mission-5-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
 export in [figma/](figma/) is a **read-only visual reference** — it is never edited, never imported,
@@ -45,7 +47,7 @@ and its toolchain is independent of the production app.
 | Path | Purpose |
 |---|---|
 | [docs/PRD.md](docs/PRD.md) | v0.3 product requirements — the document of record |
-| [docs/features/](docs/features/) | Mission 1–4 sprint indexes (all under `archive/`; Mission 4 is [archived](docs/features/archive/mission-4/00-mission-4-sprint.md)), the ordered feature specs, the backlog, and completed features |
+| [docs/features/](docs/features/) | Mission 1–5 sprint indexes (all under `archive/`; Mission 5 is [archived](docs/features/archive/mission-5/00-mission-5-sprint.md)), the ordered feature specs, the backlog, and completed features |
 | [docs/sample_data/](docs/sample_data/) | Inputs kept for reference, not the v1 content set: `Init/` (historical discovery notes, superseded by the PRD), the Cambridge 2025 word-list PDF, the early 36-word `words.json`, and `content/` (scaffold topics, packs, and words) |
 | [src/](src/) | **Everything both apps need**: the package, `pnpm-lock.yaml`, TypeScript/Vite configs, `src/page/` (child React SPA and assets), `src/portal/` (admin portal SPA), `src/shared/` (pure domain), `src/worker/` (API, added in feature 21), and the generated `src/dist/` and `src/dist-portal/` builds |
 | Repository root | Only `README.md`, `LICENSE`, `.gitignore`, `docs/`, and `figma/` |
@@ -197,7 +199,7 @@ verified in the browser.
 
 **Cloudflare's Git integration** owns all three deployments: one Pages project builds and serves
 the child SPA at <https://words.nioh.uk>, a second serves the admin portal at
-<https://admin.words.nioh.uk>, and Workers Builds deploys the API at
+<https://wordsadmin.nioh.uk>, and Workers Builds deploys the API at
 <https://wordsapi.nioh.uk>. There is no GitHub deployment workflow and no Cloudflare
 deploy token in this repository. The full production setup is in
 [docs/operations.md](docs/operations.md), with per-project notes in

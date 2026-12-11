@@ -14,7 +14,7 @@ export const TEST_ENV = {
   EXPECTED_AUDIENCE: AUDIENCE,
   EXPECTED_TENANT: TENANT,
   ALLOWED_ORIGINS:
-    "https://words.nioh.uk,http://localhost:8443,https://admin.words.nioh.uk,http://localhost:8444",
+    "https://words.nioh.uk,http://localhost:8443,https://wordsadmin.nioh.uk,http://localhost:8444",
 } as const
 
 export interface TestKey {

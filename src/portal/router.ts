@@ -7,7 +7,12 @@
  * keeps highlighting it while a teacher drills into an editor.
  */
 
-export const PORTAL_SECTIONS = ["topics", "words", "archived"] as const
+export const PORTAL_SECTIONS = [
+  "topics",
+  "words",
+  "archived",
+  "dictations",
+] as const
 
 export type PortalSection = typeof PORTAL_SECTIONS[number]
 
@@ -23,6 +28,13 @@ export type PortalRoute =
   | { readonly screen: "wordNew"; readonly packId?: string }
   | { readonly screen: "word"; readonly wordId: string }
   | { readonly screen: "archived"; readonly tab: "topics" | "packs" }
+  | { readonly screen: "dictations" }
+  | { readonly screen: "dictationChild"; readonly oid: string }
+  | {
+      readonly screen: "dictationRecord"
+      readonly oid: string
+      readonly id: string
+    }
 
 const DEFAULT_ROUTE: PortalRoute = { screen: "topics" }
 
@@ -92,6 +104,18 @@ export function parsePortalHash(hash: string): PortalRoute {
     return { screen: "archived", tab: first === "packs" ? "packs" : "topics" }
   }
 
+  if (section === "dictations") {
+    if (first === undefined || first === "") return { screen: "dictations" }
+    if (second === undefined) {
+      return { screen: "dictationChild", oid: first }
+    }
+    if (third === undefined && parts.length === 3) {
+      return { screen: "dictationRecord", oid: first, id: second }
+    }
+
+    return DEFAULT_ROUTE
+  }
+
   return DEFAULT_ROUTE
 }
 
@@ -121,6 +145,12 @@ export function routeHref(route: PortalRoute): string {
       return `#/words/${route.wordId}`
     case "archived":
       return `#/archived/${route.tab}`
+    case "dictations":
+      return "#/dictations"
+    case "dictationChild":
+      return `#/dictations/${encodeURIComponent(route.oid)}`
+    case "dictationRecord":
+      return `#/dictations/${encodeURIComponent(route.oid)}/${encodeURIComponent(route.id)}`
   }
 }
 
@@ -140,5 +170,9 @@ export function sectionOf(route: PortalRoute): PortalSection {
       return "words"
     case "archived":
       return "archived"
+    case "dictations":
+    case "dictationChild":
+    case "dictationRecord":
+      return "dictations"
   }
 }

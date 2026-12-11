@@ -1,5 +1,11 @@
 import type { Hono, MiddlewareHandler } from "hono"
 
+import {
+  DICTATION_MAX_BYTES,
+  DICTATION_WORD_LIMIT,
+  type DictationPhotoType,
+  type DictationRecord,
+} from "../shared/dictation"
 import { parseExamSubmission } from "../shared/exam"
 import { MAX_IMPORT_BODY_BYTES, parseLegacyImport } from "../shared/legacyImport"
 import { validateServerSessionPayload } from "../shared/sessionPayload"
@@ -14,8 +20,16 @@ import {
 import { requireAuth } from "./auth"
 import type { TokenVerifier } from "./auth"
 import type { WorkerConfig } from "./config"
-import { requireAvatars, requireDb } from "./config"
+import { requireAvatars, requireDb, requireDictationPhotos } from "./config"
+import { readContentRows, toContentBundle } from "./content"
 import type { AppEnv } from "./context"
+import {
+  insertDictation,
+  learnedWordIds,
+  readDictation,
+  type DictationRow,
+} from "./db/dictation"
+import { registerOwnerDictationReviewRoutes } from "./dictationReview"
 import { readExamStates, readTopicExam, submitExam } from "./db/exams"
 import {
   avatarExists,
@@ -34,6 +48,7 @@ import {
 } from "./db/queries"
 import {
   ClockOutOfRangeError,
+  NotFoundError,
   ProfileNotFoundError,
   ValidationFailedError,
 } from "./errors"
@@ -256,6 +271,139 @@ export function registerMeRoutes(
     return c.json({ profile })
   })
 
+  app.post("/v1/me/dictations", async (c) => {
+    const db = requireDb(c.env)
+    const bucket = requireDictationPhotos(c.env)
+    const principal = c.get("principal")
+    const oid = principal.oid
+
+    // A multipart wrapper is larger than the file; refuse an obviously large
+    // body before parsing it, then the exact file size after.
+    const declared = c.req.header("content-length")
+    if (declared !== undefined) {
+      const size = Number(declared)
+      if (
+        Number.isFinite(size) &&
+        size > DICTATION_MAX_BYTES + MULTIPART_OVERHEAD
+      ) {
+        throw new ValidationFailedError("The photo exceeds 5 MB.")
+      }
+    }
+
+    let form: Record<string, string | File>
+    try {
+      form = await c.req.parseBody()
+    } catch {
+      throw new ValidationFailedError(
+        "The request must be multipart/form-data.",
+      )
+    }
+
+    const id = typeof form["id"] === "string" ? form["id"].trim() : ""
+    if (!DICTATION_ID.test(id)) {
+      throw new ValidationFailedError("The record id must be a UUID.")
+    }
+
+    // A retry of a saved run returns it unchanged; an id owned by someone
+    // else must not disclose that it exists.
+    const existing = await readDictation(db, id)
+    if (existing !== null) {
+      if (existing.user_id !== oid) throw new NotFoundError()
+      return c.json(toDictationRecord(existing), 200)
+    }
+
+    const topicId =
+      typeof form["topicId"] === "string" ? form["topicId"].trim() : ""
+    const wordIds = parseDictationWordIds(
+      typeof form["words"] === "string" ? form["words"] : "",
+    )
+
+    const file = form["file"]
+    if (!(file instanceof File)) {
+      throw new ValidationFailedError("Attach exactly one `file` field.")
+    }
+    if (file.size > DICTATION_MAX_BYTES) {
+      throw new ValidationFailedError("The photo exceeds 5 MB.")
+    }
+
+    const now = Date.now()
+    await ensureUser(db, oid, principal, now)
+
+    const bundle = toContentBundle(await readContentRows(db))
+    const topic = bundle.topics.find((row) => row.id === topicId)
+    if (topic === undefined) {
+      throw new ValidationFailedError("Unknown topic.")
+    }
+
+    const wordsById = new Map(bundle.words.map((word) => [word.id, word]))
+    for (const wordId of wordIds) {
+      const word = wordsById.get(wordId)
+      if (word === undefined || !word.topicIds.includes(topicId)) {
+        throw new ValidationFailedError(`Word "${wordId}" is not in this topic.`)
+      }
+    }
+
+    const learned = await learnedWordIds(db, oid, wordIds)
+    if (wordIds.some((wordId) => !learned.has(wordId))) {
+      throw new ValidationFailedError(
+        "Every dictated word must already be learned.",
+      )
+    }
+
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const detected = detectImageType(bytes)
+    if (detected === null) {
+      throw new ValidationFailedError(
+        "Only JPEG, PNG, and WebP images are accepted.",
+      )
+    }
+
+    const key = dictationPhotoKey(oid, id)
+    await bucket.put(key, bytes, {
+      httpMetadata: {
+        contentType: detected.mime,
+        cacheControl: "private, no-store",
+      },
+    })
+
+    const row: DictationRow = {
+      id,
+      user_id: oid,
+      topic_id: topic.id,
+      topic_title: topic.title,
+      topic_title_zh: topic.titleZh,
+      words: JSON.stringify(
+        wordIds.map((wordId) => ({
+          wordId,
+          text: wordsById.get(wordId)!.text,
+        })),
+      ),
+      photo_key: key,
+      photo_type: detected.mime,
+      photo_bytes: bytes.length,
+      created_at: now,
+    }
+
+    try {
+      if (await insertDictation(db, row)) {
+        return c.json(toDictationRecord(row), 201)
+      }
+    } catch (caught) {
+      await bucket.delete(key).catch(() => undefined)
+      throw caught
+    }
+
+    const winner = await readDictation(db, id)
+    if (winner === null) {
+      throw new Error("The dictation row vanished after the insert conflict.")
+    }
+    if (winner.user_id !== oid) {
+      await bucket.delete(key).catch(() => undefined)
+      throw new NotFoundError()
+    }
+    return c.json(toDictationRecord(winner), 200)
+  })
+
   app.post("/v1/me/avatar", async (c) => {
     const db = requireDb(c.env)
     const bucket = requireAvatars(c.env)
@@ -326,6 +474,8 @@ export function registerMeRoutes(
     return c.json({ key })
   })
 
+  registerOwnerDictationReviewRoutes(app)
+
   app.delete("/v1/me/avatar", async (c) => {
     const db = requireDb(c.env)
     const bucket = requireAvatars(c.env)
@@ -348,6 +498,65 @@ export function registerMeRoutes(
 
 /** Room for multipart boundaries and part headers around the 2 MiB file. */
 const MULTIPART_OVERHEAD = 64 * 1024
+
+const DICTATION_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function parseDictationWordIds(raw: string): string[] {
+  let parsed: unknown
+
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw new ValidationFailedError("The word list must be a JSON array.")
+  }
+
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new ValidationFailedError("The word list must not be empty.")
+  }
+  if (parsed.length > DICTATION_WORD_LIMIT) {
+    throw new ValidationFailedError(
+      `A dictation holds at most ${DICTATION_WORD_LIMIT} words.`,
+    )
+  }
+
+  const ids: string[] = []
+  const seen = new Set<string>()
+
+  for (const entry of parsed) {
+    if (typeof entry !== "string" || entry.trim() === "") {
+      throw new ValidationFailedError("Every word id must be a non-empty string.")
+    }
+
+    const wordId = entry.trim()
+    if (seen.has(wordId)) {
+      throw new ValidationFailedError("The word ids must be distinct.")
+    }
+
+    seen.add(wordId)
+    ids.push(wordId)
+  }
+
+  return ids
+}
+
+/** A deterministic key: a retry overwrites the same object, never orphans one. */
+function dictationPhotoKey(oid: string, id: string): string {
+  return `dictation/${oid}/${id}`
+}
+
+function toDictationRecord(row: DictationRow): DictationRecord {
+  return {
+    id: row.id,
+    topicId: row.topic_id,
+    createdAt: row.created_at,
+    wordCount: (JSON.parse(row.words) as unknown[]).length,
+    photo: {
+      contentType: row.photo_type as DictationPhotoType,
+      bytes: row.photo_bytes,
+    },
+  }
+}
 
 function describe(issues: readonly string[]): string {
   return `The request body is not valid: ${[...new Set(issues)].join(", ")}.`

@@ -1,0 +1,115 @@
+import { useEffect } from "react"
+
+import { Icon } from "../components/Icon"
+import { useSpeechAvailability } from "../components/useSpeechAvailability"
+import { useDictation } from "../dictation/DictationProvider"
+import { useLocale } from "../i18n/LocaleProvider"
+import { useRouter } from "../router/RouterContext"
+
+/** Feature 42: the instructions and the one user gesture that starts speech. */
+export function DictationLandingScreen() {
+  const { t } = useLocale()
+  const { navigate } = useRouter()
+  const { ready, loadError, pool, phase, start, reload } = useDictation()
+  const speech = useSpeechAvailability()
+
+  // A direct visit to run/summary without a selection returns here; an active
+  // run that somehow reaches this screen continues on its own route.
+  useEffect(() => {
+    if (phase === "reading" || phase === "writing" || phase === "speech-error") {
+      navigate({ id: "session-dictation-run" })
+    } else if (phase === "summary" || phase === "saved") {
+      navigate({ id: "session-dictation-summary" })
+    }
+  }, [navigate, phase])
+
+  if (!ready) {
+    return (
+      <section className="session-intro">
+        <p role="status" className="session-loading">
+          {t("common.loading")}
+        </p>
+      </section>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <section className="session-intro">
+        <p role="alert">{t("dictation.loadError")}</p>
+        <button type="button" className="button primary" onClick={reload}>
+          {t("common.retry")}
+        </button>
+      </section>
+    )
+  }
+
+  if (pool.length === 0) {
+    return (
+      <section className="session-intro">
+        <h2 className="session-title">{t("dictation.emptyTitle")}</h2>
+        <p className="session-lead">{t("dictation.noWords")}</p>
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => navigate({ id: "session-hub" })}
+        >
+          {t("dictation.backHome")}
+        </button>
+      </section>
+    )
+  }
+
+  if (!speech.available) {
+    return (
+      <section className="session-intro">
+        <h2 className="session-title">{t("dictation.hubTitle")}</h2>
+        <p role="alert" className="session-lead">
+          {t("dictation.noSpeech")}
+        </p>
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => navigate({ id: "session-hub" })}
+        >
+          {t("dictation.backHome")}
+        </button>
+      </section>
+    )
+  }
+
+  return (
+    <section className="session-intro">
+      <div className="session-orbit" aria-hidden="true">
+        <Icon name="volume" size={38} />
+      </div>
+
+      <span className="eyebrow">{t("dictation.eyebrow")}</span>
+      <h2 className="session-title">{t("dictation.landingTitle")}</h2>
+      <p className="session-lead">{t("dictation.landingLead")}</p>
+
+      <p className="session-lead">
+        {t("dictation.poolSize", { count: pool.length })}
+      </p>
+
+      <button
+        type="button"
+        className="button primary"
+        onClick={() => {
+          if (start()) {
+            navigate({ id: "session-dictation-run" })
+          }
+        }}
+      >
+        {t("dictation.start")}
+      </button>
+      <button
+        type="button"
+        className="button secondary"
+        onClick={() => navigate({ id: "session-hub" })}
+      >
+        {t("dictation.backHome")}
+      </button>
+    </section>
+  )
+}

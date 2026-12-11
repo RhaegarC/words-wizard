@@ -36,6 +36,7 @@ export type ContentIssueCode =
   | "topic-no-packs"
   | "pack-no-words"
   | "pack-duplicate-word"
+  | "topic-duplicate-word"
   | "word-no-topic"
   | "word-text-duplicate"
   | "bad-level"

@@ -15,6 +15,11 @@ import type {
   WordPatchPayload,
 } from "../shared/adminWrite"
 import type { ContentIssue } from "../shared/content/types"
+import type {
+  DictationDetail,
+  DictationPage,
+  DictationProfile,
+} from "../shared/dictation"
 
 /**
  * The admin API client. A non-2xx response is an error the screen acts on:
@@ -126,6 +131,15 @@ export interface AdminApi {
     ids: readonly string[],
     contentVersion: string,
   ): Promise<MembershipWriteResult>
+
+  /** Read-only dictation review (feature 43). */
+  searchProfiles(query: string): Promise<{ profiles: DictationProfile[] }>
+  listChildDictations(
+    oid: string,
+    before?: string | null,
+  ): Promise<DictationPage>
+  getChildDictation(oid: string, id: string): Promise<DictationDetail>
+  getChildDictationPhoto(oid: string, id: string): Promise<Blob>
 }
 
 interface ErrorPayload {
@@ -218,6 +232,29 @@ export function createAdminApi(
       path,
       jsonInit(method, body, contentVersion),
     )
+
+  const photo = async (path: string): Promise<Blob> => {
+    let response: Response
+
+    try {
+      response = await request(`${apiBaseUrl}${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    } catch {
+      throw new AdminRequestError(0, "The server could not be reached.")
+    }
+
+    if (!response.ok) {
+      const payload = await readError(response)
+      throw new AdminRequestError(
+        response.status,
+        payload.message ?? "The photo could not be loaded.",
+        payload.code,
+      )
+    }
+
+    return response.blob()
+  }
 
   return {
     access: () => get<AdminAccess>("/v1/admin/access"),
@@ -314,6 +351,25 @@ export function createAdminApi(
         "PUT",
         { ids: [...ids] },
         contentVersion,
+      ),
+
+    searchProfiles: (query) =>
+      get<{ profiles: DictationProfile[] }>(
+        `/v1/admin/profiles?q=${encodeURIComponent(query)}`,
+      ),
+    listChildDictations: (oid, before = null) =>
+      get<DictationPage>(
+        `/v1/admin/profiles/${encodeURIComponent(oid)}/dictations${
+          before === null ? "" : `?before=${encodeURIComponent(before)}`
+        }`,
+      ),
+    getChildDictation: (oid, id) =>
+      get<DictationDetail>(
+        `/v1/admin/profiles/${encodeURIComponent(oid)}/dictations/${encodeURIComponent(id)}`,
+      ),
+    getChildDictationPhoto: (oid, id) =>
+      photo(
+        `/v1/admin/profiles/${encodeURIComponent(oid)}/dictations/${encodeURIComponent(id)}/photo`,
       ),
   }
 }

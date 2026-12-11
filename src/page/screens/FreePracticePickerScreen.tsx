@@ -1,8 +1,12 @@
 import { Icon } from "../components/Icon"
 import { useProfileProgress } from "../components/useProfileProgress"
 import { getAllPacks, getAllWords } from "../content"
-import { unlockedPacksFor } from "@shared/freePractice"
-import type { Pack, Profile } from "@shared/types"
+import { config } from "@shared/config"
+import {
+  introducedPackWords,
+  unlockedPacksFor,
+} from "@shared/freePractice"
+import type { Pack, Profile, Word } from "@shared/types"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
 
@@ -57,19 +61,27 @@ export function FreePracticePickerScreen({ profile }: { profile: Profile }) {
     introducedByPack.set(row.packId, set)
   }
 
+  const wordsById = new Map(words.map((word) => [word.id, word]))
   const counts = new Map<string, { introduced: number; total: number }>()
+  const previews = new Map<string, readonly Word[]>()
 
   for (const pack of packs) {
     const introduced = introducedByPack.get(pack.id) ?? new Set<string>()
-    const ids = [...new Set(pack.wordIds)].filter((wordId) =>
-      wordIds.has(wordId),
-    )
+    // The cap is the builder's: a card must not promise words the session
+    // would leave out.
+    const eligible = introducedPackWords(
+      pack,
+      wordsById,
+      introduced,
+      progressIds,
+    ).slice(0, config.freePractice.cap)
 
+    previews.set(pack.id, eligible)
     counts.set(pack.id, {
-      introduced: ids.filter(
-        (wordId) => introduced.has(wordId) && progressIds.has(wordId),
+      introduced: eligible.length,
+      total: [...new Set(pack.wordIds)].filter((wordId) =>
+        wordIds.has(wordId),
       ).length,
-      total: ids.length,
     })
   }
 
@@ -103,6 +115,7 @@ export function FreePracticePickerScreen({ profile }: { profile: Profile }) {
               pack={pack}
               locale={locale}
               count={counts.get(pack.id) ?? { introduced: 0, total: 0 }}
+              words={previews.get(pack.id) ?? []}
               onChoose={() =>
                 navigate({ id: "session-free-pack", packId: pack.id })
               }
@@ -118,11 +131,13 @@ function PackCard({
   pack,
   locale,
   count,
+  words,
   onChoose,
 }: {
   pack: Pack
   locale: "en" | "zh"
   count: { introduced: number; total: number }
+  words: readonly Word[]
   onChoose: () => void
 }) {
   const { t } = useLocale()
@@ -146,6 +161,15 @@ function PackCard({
             total: count.total,
           })}
         </b>
+        {words.length === 0 ? null : (
+          <span className="free-pack-words">
+            {words.map((word) => (
+              <span key={word.id} className="free-pack-word">
+                {word.text}
+              </span>
+            ))}
+          </span>
+        )}
       </span>
       <Icon name="arrow" />
     </button>

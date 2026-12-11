@@ -10,7 +10,7 @@ Words Wizard teaches English vocabulary to Chinese-speaking children aged 9–12
 topics, packs, and words — lives in a database and drives every session a child plays.
 
 Today a vocabulary change means an engineer writing SQL. The **Admin Portal** replaces that: a
-separate web app, used at **admin.words.nioh.uk**, where teachers and administrators browse, create,
+separate web app, used at **wordsadmin.nioh.uk**, where teachers and administrators browse, create,
 edit, archive, and restore vocabulary directly. A change saved in the portal is live for the child
 app on its next refresh. There is no publish step.
 
@@ -50,6 +50,8 @@ Topic  (e.g. “Craft & Build”)
   meanings, definitions, examples), a level, tags, an emoji, and an optional image.
 - A word can belong to **many packs**, across different topics. Editing “box” in the word library
   changes it everywhere it appears.
+- Within one topic, a word appears in **at most one live pack**. The pack picker does not offer a
+  word another live pack of the topic already holds; sharing across topics stays allowed.
 - A pack's words are **ordered**; the order is what a child sees.
 
 Lifecycle rules the interface must express:
@@ -74,6 +76,7 @@ a menu button on narrow screens.
 │  Topics       │                                                  │
 │  Words        │   content area for the selected screen           │
 │  Archived     │                                                  │
+│  Dictations   │                                                  │
 │               │                                                  │
 │               │                                                  │
 └───────────────┴──────────────────────────────────────────────────┘
@@ -99,6 +102,9 @@ Words
 Archived
   ├── Archived topics
   └── Archived packs
+Dictations
+  ├── Child history
+  └── Record
 ```
 
 The sidebar highlights the current section. Drilling into a topic or pack keeps **Topics**
@@ -218,7 +224,9 @@ words** button. Then an ordered list of word rows:
 
 **Add words** opens a search dialog: a search field (English or Chinese), a scrollable list of
 library words with checkbox selection, showing which are already in the pack (disabled), and an
-**Add selected** button. Words can be added in bulk.
+**Add selected** button. Words can be added in bulk. A word another live pack of the same topic
+already holds is not offered, with a note under the search saying so; the same word in another
+topic remains available.
 
 The list is a working draft: reordering, adding, and removing change the list immediately, and a
 sticky footer offers **Save changes** (primary) and **Discard changes** (secondary). Leaving with
@@ -321,6 +329,22 @@ visible again immediately.”
 
 States: active tab empty (“Nothing is archived.”), loading, error banner, restore confirmation
 (lightweight, with **Restore** and **Cancel**).
+
+### 5.11 Dictations (staff review)
+
+Purpose: read-only handwriting review. This is the first staff-facing view of child data, so the
+screen offers no edit or delete control.
+
+Sidebar item **Dictations**. The first screen is a child search: a name field requiring at least
+two characters, and a result list showing the character name and last-seen date. Opening a child
+shows their history, newest first, 20 per page with **Load more**: date, topic title and word count.
+Opening a record shows the ordered word snapshot beside the handwriting photo, with **Back to the
+history**.
+
+The photo is fetched with the staff bearer token and rendered from an object URL; no photo URL is
+ever written into an `<img src>`. Any teacher or admin may read any child's records until classes
+exist; that interim scope and its privacy review are recorded in
+[features/archive/mission-5/43-dictation-review.md](features/archive/mission-5/43-dictation-review.md).
 
 ## 6. Shared behaviours
 

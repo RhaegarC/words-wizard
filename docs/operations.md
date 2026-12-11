@@ -30,7 +30,7 @@ are configured by the operator and were not run from the repository.
 | Piece | Value |
 |---|---|
 | App | `https://words.nioh.uk` — Cloudflare Pages, hash routes |
-| Admin portal | `https://admin.words.nioh.uk` — a second Cloudflare Pages project, hash routes |
+| Admin portal | `https://wordsadmin.nioh.uk` — a second Cloudflare Pages project, hash routes |
 | API | `https://wordsapi.nioh.uk` — Cloudflare Worker, serving both front ends |
 | Production D1 | `words-wizard`, binding `DB` |
 | Test D1 | `words-wizard-test`, used only by the gated remote tier |
@@ -49,7 +49,7 @@ are configured by the operator and were not run from the repository.
    Add all four redirect URIs under **Authentication → Single-page application**:
    - `https://words.nioh.uk/`
    - `http://localhost:8443/`
-   - `https://admin.words.nioh.uk/`
+   - `https://wordsadmin.nioh.uk/`
    - `http://localhost:8444/`
 
    The child app and the admin portal share this one registration: same client
@@ -113,7 +113,7 @@ The Worker validates the access token against the tenant's JWKS endpoint:
 | `TOKEN_ISSUER` | `https://login.microsoftonline.com/common/v2.0` |
 | `EXPECTED_AUDIENCE` | the API application (client) id |
 | `EXPECTED_TENANT` | the **home tenant** id — the only tenant whose app roles are trusted |
-| `ALLOWED_ORIGINS` | `https://words.nioh.uk,http://localhost:8443,https://admin.words.nioh.uk,http://localhost:8444` |
+| `ALLOWED_ORIGINS` | `https://words.nioh.uk,http://localhost:8443,https://wordsadmin.nioh.uk,http://localhost:8444` |
 
 The `common` issuer selects multi-tenant validation: a token from any Entra
 tenant or personal Microsoft account is accepted when its `tid` is a GUID and
@@ -192,7 +192,8 @@ not a secret):
 ```jsonc
 "r2_buckets": [
   { "binding": "AVATARS", "bucket_name": "words-wizard-avatars" },
-  { "binding": "WORD_IMAGES", "bucket_name": "words-wizard-images" }
+  { "binding": "WORD_IMAGES", "bucket_name": "words-wizard-images" },
+  { "binding": "DICTATION_PHOTOS", "bucket_name": "words-wizard-dictation-photos" }
 ]
 ```
 
@@ -243,6 +244,33 @@ object. Deleting rows by hand does **not**: R2 has no foreign key to D1, so
 inspect `words.image`, derive the key after `/v1/images/`, and remove the
 object explicitly if a manual rollback retires a picture.
 
+### Dictation photos
+
+Handwriting photos live in a **private** bucket with no public domain and no
+custom host. Create it and keep the binding in `src/worker/wrangler.jsonc`:
+
+```bash
+cd src
+pnpm exec wrangler r2 bucket create words-wizard-dictation-photos
+```
+
+```jsonc
+{ "binding": "DICTATION_PHOTOS", "bucket_name": "words-wizard-dictation-photos" }
+```
+
+Objects are written as `dictation/<oid>/<recordId>` with **no extension**; the
+detected content type and byte count are stored in `dictation_sessions`. The
+bucket must never be given a public domain: feature 43 streams an object through
+the Worker for the owner or staff. Uploads are capped at 5 MiB and only JPEG,
+PNG, and WebP magic bytes are accepted. A missing binding fails
+`POST /v1/me/dictations` with `config_missing` naming `DICTATION_PHOTOS`.
+
+The owner can delete a record from the child app. The Worker removes the D1 row
+first, then the object best-effort; a failed object delete leaves an
+unreferenced object that is never publicly readable. The operator prefix
+cleanup under `dictation/<oid>/` is the backstop. Staff can read but never
+delete.
+
 ## Workers Builds
 
 Connect `RhaegarC/words-wizard` to the Worker:
@@ -269,7 +297,7 @@ Connect the Pages project to the same repository:
 
 | Setting | Value |
 |---|---|
-| Project | `words-wizard` |
+| Project | `words-wizard-user` |
 | Production branch | `master` |
 | Root directory | `src` |
 | Build command | `pnpm build` |
@@ -313,9 +341,42 @@ tenant id**; it does not read `VITE_ENTRA_TENANT_ID=common`. The portal is
 single-tenant: Entra refuses a personal Microsoft account or an account from
 another tenant at sign-in. A home-tenant member without a teacher/admin app
 role is stored as `user` and shows Access Denied. Attach the custom domain
-`admin.words.nioh.uk`; sign-in requires the redirect URI
-`https://admin.words.nioh.uk/` on the shared registration. The portal never
+`wordsadmin.nioh.uk`; sign-in requires the redirect URI
+`https://wordsadmin.nioh.uk/` on the shared registration. The portal never
 stores data of its own — it reads the same D1 database through the Worker.
+
+### Pack content checks
+
+A word may appear in at most one live pack of a topic; the same word in packs
+of different topics is allowed. The rule is enforced when a proposal is
+validated, so a pre-existing duplicate would block unrelated admin saves. Run
+this read-only audit against production **before** the rule is enabled, and
+again after any bulk content import:
+
+```sql
+SELECT t.id AS topic_id, pw.word_id, COUNT(*) AS pack_count,
+       GROUP_CONCAT(p.id) AS pack_ids
+FROM pack_words pw
+JOIN packs p ON p.id = pw.pack_id
+JOIN topics t ON t.id = p.topic_id
+JOIN words w ON w.id = pw.word_id
+WHERE p.archived_at IS NULL
+  AND t.archived_at IS NULL
+  AND w.archived_at IS NULL
+GROUP BY t.id, pw.word_id
+HAVING COUNT(*) > 1;
+```
+
+```bash
+cd src
+pnpm exec wrangler d1 execute DB --remote --config worker/wrangler.jsonc \
+  --command "<the SELECT above>"
+```
+
+An empty result is the expected state. For each returned row, open the named
+packs in the admin portal and remove the word from all but one; membership is
+saved as a full ordered list. Record the audit date and result in the change
+that enables or re-checks the rule.
 
 ## CI
 
@@ -365,7 +426,7 @@ pnpm exec wrangler tail --config worker/wrangler.jsonc
 
 - **Worker:** Workers & Pages → `words-wizard-api` → Deployments → previous
   deployment → Rollback.
-- **Pages:** Workers & Pages → `words-wizard` → Deployments → previous
+- **Pages:** Workers & Pages → `words-wizard-user` → Deployments → previous
   deployment → Rollback.
 - **Database:** migrations are not rolled back. Write a forward migration and
   redeploy. A rollback that crosses a bad migration still needs that forward
@@ -378,13 +439,18 @@ procedure, run against production only with explicit approval.
 
 1. Confirm the request belongs to the account holder. The only user key is the
    Entra `oid`; never accept an email address or display name as the key.
-2. Read the rows first. Capture `user_avatar_key` before deleting anything;
-   the R2 object is outside D1 and is not covered by the cascade:
+2. Read the rows first. Capture `user_avatar_key` and every dictation
+   `photo_key` before deleting anything; the R2 objects are outside D1 and are
+   not covered by the cascade:
 
    ```bash
    cd src
    pnpm exec wrangler d1 execute DB --remote --config worker/wrangler.jsonc \
-     --command "SELECT u.oid, u.created_at, u.last_seen_at, p.user_avatar_key FROM users u LEFT JOIN profiles p ON p.user_id = u.oid WHERE u.oid = '<oid>';"
+     --command "SELECT u.oid, u.created_at, u.last_seen_at, p.user_avatar_key,
+       (SELECT GROUP_CONCAT(d.photo_key, '|') FROM dictation_sessions d
+         WHERE d.user_id = u.oid) AS dictation_keys
+       FROM users u LEFT JOIN profiles p ON p.user_id = u.oid
+       WHERE u.oid = '<oid>';"
    ```
 
 3. Delete the user row. Every user-owned table declares
@@ -395,16 +461,20 @@ procedure, run against production only with explicit approval.
      --command "DELETE FROM users WHERE oid = '<oid>';"
    ```
 
-4. Delete the recorded photo object, if there is one:
+4. Delete the recorded photo objects, if there are any:
 
    ```bash
    pnpm exec wrangler r2 object delete \
      words-wizard-avatars/<user_avatar_key> --remote
+
+   pnpm exec wrangler r2 object delete \
+     words-wizard-dictation-photos/<dictation_photo_key> --remote
    ```
 
-   Only keys under `avatars/<oid>/` belong to this account. If the key is empty
-   or the object was already replaced, list the account's prefix and delete any
-   object still under it. Never delete a key taken from client input.
+   Run the second command once per key in `dictation_keys`. Only keys under
+   `avatars/<oid>/` and `dictation/<oid>/` belong to this account. If the avatar
+   key is empty or the object was already replaced, list the account's prefix and
+   delete any object still under it. Never delete a key taken from client input.
 
 5. Confirm no orphan rows remain:
 
@@ -418,9 +488,10 @@ procedure, run against production only with explicit approval.
    personal data in the log.
 
 The cascade covers `profiles`, `progress`, `pack_introductions`, `metrics`,
-`sessions`, `session_metrics`, `metric_events`, `topic_exam_progress`, and
-`exam_attempts`. Content tables are not user-owned and are not touched. R2 has
-no foreign key to D1, which is why step 4 is a separate manual action.
+`sessions`, `session_metrics`, `metric_events`, `topic_exam_progress`,
+`exam_attempts`, and `dictation_sessions`. Content tables are not user-owned and
+are not touched. R2 has no foreign key to D1, which is why step 4 is a separate
+manual action.
 
 ## Secrets
 

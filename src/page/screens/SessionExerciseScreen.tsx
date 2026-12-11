@@ -124,11 +124,11 @@ export function SessionExerciseScreen() {
   if (state.feedback === "hint") {
     if (state.attempt.hintLevel >= 2) {
       hint = t("feedback.hint2", { clue: wordMeaning(word, locale) })
-    } else if (mode === "spellingBuilder") {
+    } else if (shown.mode === "spellingBuilder") {
       hint = t("feedback.hint1Spelling", {
         letter: firstLetterOf(shown) ?? word.text.charAt(0),
       })
-    } else if (mode === "fillBlank") {
+    } else if (shown.mode === "fillBlank") {
       hint = t("feedback.hint1FillBlank", {
         letter: firstLetterOf(shown) ?? word.text.charAt(0),
       })
@@ -161,7 +161,7 @@ export function SessionExerciseScreen() {
 
       <div className="exercise">
         <div className="exercise-meta">
-          <span className="eyebrow">{t(MODE_KEYS[mode])}</span>
+          <span className="eyebrow">{t(MODE_KEYS[shown.mode])}</span>
           <span className="session-badge">
             {planned.kind === "new"
               ? t("session.badgeNew")
