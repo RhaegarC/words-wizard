@@ -10,7 +10,7 @@ Connect the Pages project to `RhaegarC/words-wizard` with these settings:
 
 | Setting | Value |
 |---|---|
-| Project name | `words-wizard` |
+| Project name | `words-wizard-user` |
 | Production branch | `master` |
 | Root directory | `src` |
 | Build command | `pnpm build` |
