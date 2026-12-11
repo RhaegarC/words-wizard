@@ -1,6 +1,6 @@
 # Feature 47 — Free Practice word icons
 
-> Priority: High · Mission 6 · **Status: In review**
+> Priority: High · Mission 6 · **Status: In review — [PR #158](https://github.com/RhaegarC/words-wizard/pull/158)**
 > Depends on: 34 (Free Practice picker), 44 (the introduced-word chips).
 > Blocks: none.
 > Source of truth: [Mission 6 sprint](00-mission-6-sprint.md).
