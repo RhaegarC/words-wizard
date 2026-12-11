@@ -98,7 +98,7 @@ Mission 4 ends at feature 38, so Mission 5 claims **39 onwards**.
 | 41 | [Pack validation](archive/mission-5/41-pack-validation.md) — one word per pack sequence within a topic, enforced on save and restore | Done — [PR #142](https://github.com/RhaegarC/words-wizard/pull/142) merged | 29–30 |
 | 42 | [Dictation](archive/mission-5/42-dictation.md) — hub card, 20 learned words, three readings and 10 seconds, required private photo | Done — [PR #146](https://github.com/RhaegarC/words-wizard/pull/146) merged | 08–09, 12, 22–23, 30–31, 34 |
 | 43 | [Dictation review](archive/mission-5/43-dictation-review.md) — child/parent and staff review of saved dictations | Done — [PR #148](https://github.com/RhaegarC/words-wizard/pull/148) merged | 42 |
-| 44 | [Free Practice word lists](44-free-practice-word-list.md) — each enabled pack card lists the words its session will use | In review | 12, 34 |
+| 44 | [Free Practice word lists](44-free-practice-word-list.md) — each enabled pack card lists the words its session will use | In review — [PR #150](https://github.com/RhaegarC/words-wizard/pull/150) | 12, 34 |
 
 Features 39–43 now live in `archive/mission-5/`; feature 44 remains beside this index.
 
