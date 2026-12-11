@@ -1209,9 +1209,16 @@ a:focus-visible,
 }
 
 .hero {
+  /* The padding reserves this column; the pet's own width and inset are the
+     single source of the reservation, so the two cannot drift apart. */
+  --hero-pet-size: 270px;
+  --hero-pet-inset: 24px;
+  --hero-pet-gap: 20px;
+
   position: relative;
   min-height: 230px;
-  padding: 32px 38px 30px 310px;
+  padding: 32px 38px 30px
+    calc(var(--hero-pet-inset) + var(--hero-pet-size) + var(--hero-pet-gap));
   display: flex;
   align-items: center;
   gap: 20px;
@@ -1234,10 +1241,10 @@ a:focus-visible,
 
 .hero-pet {
   position: absolute;
-  left: 24px;
+  left: var(--hero-pet-inset);
   bottom: -23px;
-  width: 270px;
-  height: 270px;
+  width: var(--hero-pet-size);
+  height: var(--hero-pet-size);
 }
 
 .hero-stage {
@@ -3674,11 +3681,8 @@ img.buddy-stage {
   }
 
   .hero {
-    padding-left: 260px;
-  }
-
-  .hero-pet {
-    left: 3px;
+    --hero-pet-size: 220px;
+    --hero-pet-inset: 8px;
   }
 
   .word-grid {

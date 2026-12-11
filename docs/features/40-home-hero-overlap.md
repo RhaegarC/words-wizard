@@ -1,6 +1,6 @@
 # Feature 40 — Home hero overlap
 
-> Priority: Medium (bug) · Mission 5 · **Status: Specced**
+> Priority: Medium (bug) · Mission 5 · **Status: In review — [PR #140](https://github.com/RhaegarC/words-wizard/pull/140)**
 > Depends on: 11 (Home).
 > Blocks: none.
 > Source of truth: [Mission 5 sprint](00-mission-5-sprint.md).
@@ -92,11 +92,11 @@ layout must match today's.
 
 ## Acceptance criteria
 
-- [ ] At every width from 320px to 1440px, no text or control overlaps the buddy artwork.
-- [ ] The avatar column is derived from the avatar size, not duplicated as a padding literal.
-- [ ] At 900px the copy has at least the computed gap after the art.
-- [ ] The ≤650px stacked layout is visually unchanged.
-- [ ] No horizontal scrollbar appears on Home at any tested width.
+- [x] At every width from 320px to 1440px, no text or control overlaps the buddy artwork.
+- [x] The avatar column is derived from the avatar size, not duplicated as a padding literal.
+- [x] At 900px the copy has at least the computed gap after the art.
+- [x] The ≤650px stacked layout is visually unchanged.
+- [x] No horizontal scrollbar appears on Home at any tested width.
 
 ## Test plan
 
