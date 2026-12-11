@@ -179,8 +179,9 @@ manually in the browser, as for the child app.
 
 ## Build and deploy
 
-1. Open a pull request against `develop`. CI runs `typecheck`, `test`, `build`, `build:portal`, and
-   `check:dist`.
+1. Open a pull request against `develop`. CI runs `typecheck`, the tests of the changed part
+   (`src/portal` here), `build`, `build:portal` and `check:dist`. A release PR to `master` runs the
+   full suite.
 2. Merge the pull request, then promote `develop` → `master`. The merge into `master` is the release
    action.
 3. Pages rebuilds **both** projects. Watch the portal under

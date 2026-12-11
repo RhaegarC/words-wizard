@@ -10,7 +10,55 @@ permissions:
   contents: read
 
 jobs:
+  # The four parts own their tests. A PR to develop runs only the suites of the
+  # parts it touched; a release PR to master runs the full suite in `verify`.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      page: ${{ steps.parts.outputs.page }}
+      portal: ${{ steps.parts.outputs.portal }}
+      shared: ${{ steps.parts.outputs.shared }}
+      worker: ${{ steps.parts.outputs.worker }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: parts
+        name: Detect changed parts
+        run: |
+          set -euo pipefail
+
+          changed="$(git diff --name-only \
+            "${{ github.event.pull_request.base.sha }}" \
+            "${{ github.event.pull_request.head.sha }}")"
+
+          # A src-level config change (package manifest, lockfile, tsconfig,
+          # vitest config) can affect every part, so it enables all four.
+          page=false
+          portal=false
+          shared=false
+          worker=false
+
+          while IFS= read -r file; do
+            [ -n "${file}" ] || continue
+
+            case "${file}" in
+              src/page/*) page=true ;;
+              src/portal/*) portal=true ;;
+              src/shared/*) shared=true ;;
+              src/worker/*) worker=true ;;
+              src/*) page=true; portal=true; shared=true; worker=true ;;
+            esac
+          done <<< "${changed}"
+
+          echo "page=${page}" >> "${GITHUB_OUTPUT}"
+          echo "portal=${portal}" >> "${GITHUB_OUTPUT}"
+          echo "shared=${shared}" >> "${GITHUB_OUTPUT}"
+          echo "worker=${worker}" >> "${GITHUB_OUTPUT}"
+
   verify:
+    needs: changes
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -31,7 +79,37 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm test
+
+      # A release PR to master always runs everything.
+      - name: Run the full suite on a release PR
+        if: github.base_ref == 'master'
+        run: pnpm test
+
+      - name: Test the page part
+        if: github.base_ref == 'develop' && needs.changes.outputs.page == 'true'
+        run: pnpm exec vitest run page/test
+
+      - name: Test the portal part
+        if: github.base_ref == 'develop' && needs.changes.outputs.portal == 'true'
+        run: pnpm exec vitest run portal/test
+
+      - name: Test the shared part
+        if: github.base_ref == 'develop' && needs.changes.outputs.shared == 'true'
+        run: pnpm exec vitest run shared/test
+
+      - name: Test the worker part
+        if: github.base_ref == 'develop' && needs.changes.outputs.worker == 'true'
+        run: pnpm exec vitest run worker/test
+
+      - name: Report that no part changed
+        if: >-
+          github.base_ref == 'develop' &&
+          needs.changes.outputs.page != 'true' &&
+          needs.changes.outputs.portal != 'true' &&
+          needs.changes.outputs.shared != 'true' &&
+          needs.changes.outputs.worker != 'true'
+        run: echo "::notice title=Tests skipped::No files under src/page, src/portal, src/shared or src/worker changed."
+
       - run: pnpm build
       - run: pnpm build:portal
       - run: pnpm check:dist
