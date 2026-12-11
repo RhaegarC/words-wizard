@@ -1,6 +1,6 @@
 # Feature 48 — Dictation image and meaning
 
-> Priority: High · Mission 6 · **Status: In review**
+> Priority: High · Mission 6 · **Status: In review — [PR #160](https://github.com/RhaegarC/words-wizard/pull/160)**
 > Depends on: 42 (the dictation run and provider).
 > Blocks: none.
 > Source of truth: [Mission 6 sprint](00-mission-6-sprint.md).
