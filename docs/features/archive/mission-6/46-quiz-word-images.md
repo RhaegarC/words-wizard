@@ -1,9 +1,9 @@
 # Feature 46 — Quiz word images
 
-> Priority: High · Mission 6 · **Status: In review — [PR #155](https://github.com/RhaegarC/words-wizard/pull/155)**
+> Priority: High · Mission 6 · **Status: Done — merged in [PR #155](https://github.com/RhaegarC/words-wizard/pull/155)**
 > Depends on: 12 (word content), 30 (portal pack contents), 31 (word images).
 > Blocks: none.
-> Source of truth: [Mission 6 sprint](00-mission-6-sprint.md).
+> Source of truth: [Mission 6 sprint](../../00-mission-6-sprint.md).
 
 ## Summary
 
