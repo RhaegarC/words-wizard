@@ -1833,6 +1833,22 @@ a:focus-visible,
   gap: 10px;
 }
 
+.free-pack-words {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.free-pack-word {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f0ecfb;
+  color: var(--purple);
+  font-size: 10px;
+  font-weight: 800;
+}
+
 .dictation-list {
   margin: 18px 0;
   padding: 0;

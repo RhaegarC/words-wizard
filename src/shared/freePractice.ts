@@ -20,6 +20,39 @@ import type { Pack, Profile, Progress, Word } from "./types"
 
 export { unlockedPacksFor } from "./session"
 
+/**
+ * The pack's introduced words a free session may use: pack order, distinct,
+ * present in the content, introduced in this pack, and backed by a progress
+ * row. This is the single selection behind the card's chips, its introduced
+ * count, and the builder.
+ */
+export function introducedPackWords(
+  pack: Pack,
+  wordsById: ReadonlyMap<string, Word>,
+  introduced: ReadonlySet<string>,
+  learned: ReadonlySet<string>,
+): Word[] {
+  const seen = new Set<string>()
+  const words: Word[] = []
+
+  for (const wordId of pack.wordIds) {
+    if (seen.has(wordId)) continue
+    seen.add(wordId)
+
+    const word = wordsById.get(wordId)
+
+    if (
+      word !== undefined &&
+      introduced.has(wordId) &&
+      learned.has(wordId)
+    ) {
+      words.push(word)
+    }
+  }
+
+  return words
+}
+
 export interface BuildFreePracticeInput {
   profile: Pick<Profile, "id" | "currentTopicId">
   packs: readonly Pack[]
@@ -59,16 +92,15 @@ export function buildFreePractice(input: BuildFreePracticeInput): SessionPlan {
       .filter((row) => row.profileId === input.profile.id)
       .map((row) => row.wordId),
   )
-  const inContent = new Set(input.words.map((word) => word.id))
-
-  const wordIds = [...new Set(pack.wordIds)]
-    .filter(
-      (wordId) =>
-        inContent.has(wordId) &&
-        introduced.has(wordId) &&
-        withProgress.has(wordId),
-    )
+  const wordsById = new Map(input.words.map((word) => [word.id, word]))
+  const wordIds = introducedPackWords(
+    pack,
+    wordsById,
+    introduced,
+    withProgress,
+  )
     .slice(0, config.freePractice.cap)
+    .map((word) => word.id)
 
   if (wordIds.length === 0) {
     return EMPTY_PLAN

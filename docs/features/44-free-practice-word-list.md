@@ -1,6 +1,6 @@
 # Feature 44 — Free Practice word lists
 
-> Priority: Medium · Mission 5 · **Status: Specced**
+> Priority: Medium · Mission 5 · **Status: In review — [PR #150](https://github.com/RhaegarC/words-wizard/pull/150)**
 > Depends on: 12 (word content and the word book), 34 (the Free Practice picker and builder).
 > Blocks: none.
 > Source of truth: [Mission 5 sprint](00-mission-5-sprint.md).
@@ -32,7 +32,9 @@ For each unlocked pack, the list is:
 - limited to ids with a `progress` row.
 
 That is exactly the set behind the card's `introduced` count and the free-practice builder's word
-set. The total count keeps using every pack word present in content, as it does today.
+set. Both the count and the chips apply the builder's word cap (`config.freePractice.cap`), so a
+card never promises a word the session would leave out. The total count keeps using every pack word
+present in content, as it does today.
 
 Extract the selection into one pure helper so the chips and the count cannot disagree:
 
@@ -64,11 +66,11 @@ in `shared/freePractice.ts` remains authoritative for what a session will use.
 
 ## Acceptance criteria
 
-- [ ] Every enabled Free Practice pack card lists its introduced words in pack order as chips.
-- [ ] The chips match the card's introduced count and the words the builder will use.
-- [ ] A pack with no introduced word shows no chips and remains disabled with its existing reason.
-- [ ] The chips wrap without a horizontal scrollbar at phone width.
-- [ ] No route, API, schema or i18n namespace changes; the word text comes from the content
+- [x] Every enabled Free Practice pack card lists its introduced words in pack order as chips.
+- [x] The chips match the card's introduced count and the words the builder will use.
+- [x] A pack with no introduced word shows no chips and remains disabled with its existing reason.
+- [x] The chips wrap without a horizontal scrollbar at phone width.
+- [x] No route, API, schema or i18n namespace changes; the word text comes from the content
       bundle.
 
 ## Test plan
@@ -85,6 +87,24 @@ in `shared/freePractice.ts` remains authoritative for what a session will use.
 
 No PRD change: this surfaces data the picker already uses. The backlog item is removed when this
 feature doc is created. The feature is added to the live Mission 5 sprint.
+
+## Verification
+
+**Unit.** `shared/test/freePractice.test.ts` — `introducedPackWords` follows pack order, removes
+duplicate ids, excludes words missing from content, words without an introduction and words
+without a progress row, and returns empty for an empty introduced set. The existing
+`buildFreePractice` tests still pass with the helper.
+
+**Page.** `pnpm typecheck` guards the picker wiring; the frontend suites pass (71 files, 880 tests).
+The helper result is the card's `introduced` count and its chips, so they cannot diverge.
+
+**Suite.** `pnpm test`: 91 files passed, 1 skipped; **1,254 tests passed**, 5 skipped.
+`pnpm typecheck`, `pnpm build`, `pnpm build:portal` and `pnpm check:dist` pass. Two `host.test.ts`
+checks hit the old 5-second bound under parallel load; that file now allows 30 seconds for a
+`wrangler`-backed query and passes in isolation (12 tests).
+
+**Manual.** Open Free Practice at desktop and phone widths; compare each card's chips with its
+count; confirm a disabled pack shows none and the rows wrap.
 
 ## Risks
 
