@@ -2,6 +2,7 @@ import type { Hono, MiddlewareHandler } from "hono"
 
 import { readAdminSnapshot } from "./adminContent"
 import { registerAdminWriteRoutes } from "./adminWrite"
+import { registerAdminDictationReviewRoutes } from "./dictationReview"
 import { requireAuth, requireRole } from "./auth"
 import type { TokenVerifier } from "./auth"
 import { requireDb } from "./config"
@@ -50,4 +51,7 @@ export function registerAdminRoutes(
 
   // Writes run behind the same no-store → auth → role chain registered above.
   registerAdminWriteRoutes(app)
+
+  // Read-only dictation review: child search, records, and private photos.
+  registerAdminDictationReviewRoutes(app)
 }

@@ -31,6 +31,8 @@ export interface ApiFormRequestOptions {
 
 export interface ApiClient {
   request<T>(path: string, options?: ApiRequestOptions): Promise<T>
+  /** Bytes under the bearer token; `blob.type` is the response content type. */
+  requestBlob(path: string, options?: ApiFormRequestOptions): Promise<Blob>
   /**
    * A multipart upload. The browser owns the boundary and the `Content-Type`,
    * so this path sets no `Content-Type` of its own.
@@ -98,6 +100,24 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     }
   }
 
+  const sendBlob = async (
+    path: string,
+    token: string,
+    signal: AbortSignal | undefined,
+  ): Promise<Response> => {
+    try {
+      return await fetchFn(`${baseUrl}${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+      })
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        throw error
+      }
+      throw new ApiError("network", 0, "The API could not be reached.")
+    }
+  }
+
   const sendForm = async (
     path: string,
     form: FormData,
@@ -120,12 +140,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 
   /**
-   * One request, with the single refresh-and-retry a 401 earns. Both the JSON
-   * and multipart paths share it so they cannot drift.
+   * One request, with the single refresh-and-retry a 401 earns. Every response
+   * path shares it so they cannot drift.
    */
-  const run = async <T>(
+  const runResponse = async (
     sendOnce: (token: string) => Promise<Response>,
-  ): Promise<T> => {
+  ): Promise<Response> => {
     let response = await sendOnce(await options.getToken())
     if (response.status === 401) {
       // One silent refresh, one retry. A second refusal is the end of the
@@ -142,6 +162,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       throw await toApiError(response)
     }
 
+    return response
+  }
+
+  const run = async <T>(
+    sendOnce: (token: string) => Promise<Response>,
+  ): Promise<T> => {
+    const response = await runResponse(sendOnce)
+
     if (response.status === 204) {
       return undefined as T
     }
@@ -157,6 +185,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       requestOptions: ApiRequestOptions = {},
     ): Promise<T> {
       return run((token) => send(path, requestOptions, token))
+    },
+    async requestBlob(
+      path: string,
+      blobOptions: ApiFormRequestOptions = {},
+    ): Promise<Blob> {
+      const response = await runResponse((token) =>
+        sendBlob(path, token, blobOptions.signal),
+      )
+
+      return response.blob()
     },
     requestMultipart<T>(
       path: string,

@@ -57,6 +57,19 @@ describe("parsePortalHash", () => {
     })
   })
 
+  it("reads the dictation review routes", () => {
+    expect(parsePortalHash("#/dictations")).toEqual({ screen: "dictations" })
+    expect(parsePortalHash("#/dictations/oid-1")).toEqual({
+      screen: "dictationChild",
+      oid: "oid-1",
+    })
+    expect(parsePortalHash("#/dictations/oid-1/d-1")).toEqual({
+      screen: "dictationRecord",
+      oid: "oid-1",
+      id: "d-1",
+    })
+  })
+
   it("reads the two archived tabs", () => {
     expect(parsePortalHash("#/archived/topics")).toEqual({
       screen: "archived",
@@ -114,6 +127,9 @@ describe("routeHref", () => {
       { screen: "word", wordId: "w-brave" },
       { screen: "archived", tab: "topics" },
       { screen: "archived", tab: "packs" },
+      { screen: "dictations" },
+      { screen: "dictationChild", oid: "oid-1" },
+      { screen: "dictationRecord", oid: "oid-1", id: "d-1" },
     ] as const
 
     for (const route of routes) {
@@ -161,6 +177,16 @@ describe("sectionOf", () => {
   it("marks the words and archived sections", () => {
     expect(sectionOf({ screen: "words" })).toBe("words")
     expect(sectionOf({ screen: "archived", tab: "packs" })).toBe("archived")
+  })
+
+  it("keeps every dictation review route under Dictations", () => {
+    expect(sectionOf({ screen: "dictations" })).toBe("dictations")
+    expect(sectionOf({ screen: "dictationChild", oid: "oid-1" })).toBe(
+      "dictations",
+    )
+    expect(
+      sectionOf({ screen: "dictationRecord", oid: "oid-1", id: "d-1" }),
+    ).toBe("dictations")
   })
 
   it("keeps word routes under Words but pack contents under Topics", () => {

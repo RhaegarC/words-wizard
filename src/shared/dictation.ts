@@ -69,3 +69,106 @@ export interface DictationSaveInput {
   readonly wordIds: readonly string[]
   readonly photo: Blob
 }
+
+/* Feature 43 — review reads. */
+
+export interface DictationSummary {
+  readonly id: string
+  readonly topicTitle: string
+  readonly topicTitleZh: string
+  readonly wordCount: number
+  readonly createdAt: number
+  readonly photoType: DictationPhotoType
+}
+
+export interface DictationWordSnapshot {
+  readonly wordId: string
+  readonly text: string
+}
+
+export interface DictationDetail extends DictationSummary {
+  readonly topicId: string
+  readonly words: readonly DictationWordSnapshot[]
+  readonly photo: {
+    readonly contentType: DictationPhotoType
+    readonly bytes: number
+  }
+}
+
+export interface DictationPage {
+  readonly items: readonly DictationSummary[]
+  /** Opaque; pass it as `before` to read the next page. */
+  readonly nextCursor: string | null
+}
+
+/** A child in the staff directory; deliberately no email address. */
+export interface DictationProfile {
+  readonly oid: string
+  readonly name: string
+  readonly characterName: string
+  readonly createdAt: number
+  readonly lastSeenAt: number
+}
+
+export interface DictationCursor {
+  readonly createdAt: number
+  readonly id: string
+}
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const
+
+/** A stable local-date label for the review lists. */
+export function formatDictationDate(
+  createdAt: number,
+  locale: "en" | "zh",
+): string {
+  const date = new Date(createdAt)
+
+  if (locale === "zh") {
+    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
+  }
+
+  return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]} ${date.getFullYear()}`
+}
+
+/** `(created_at, id)` as a URL-safe, opaque token. */
+export function encodeDictationCursor(cursor: DictationCursor): string {
+  return btoa(JSON.stringify([cursor.createdAt, cursor.id]))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "")
+}
+
+export function decodeDictationCursor(value: string): DictationCursor | null {
+  try {
+    const base64 = value.replace(/-/g, "+").replace(/_/g, "/")
+    const padding = "=".repeat((4 - (base64.length % 4)) % 4)
+    const parsed: unknown = JSON.parse(atob(base64 + padding))
+
+    if (!Array.isArray(parsed) || parsed.length !== 2) return null
+
+    const [createdAt, id] = parsed
+
+    if (typeof createdAt !== "number" || !Number.isFinite(createdAt)) {
+      return null
+    }
+    if (typeof id !== "string" || id === "") return null
+
+    return { createdAt, id }
+  } catch {
+    return null
+  }
+}

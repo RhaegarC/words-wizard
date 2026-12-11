@@ -30,7 +30,10 @@ stores, where it lives, and how deletion works. The same notice is published at
   time of the run, and a required **photo of the handwriting paper**. The photo
   contains whatever the child wrote; it is stored in a private Cloudflare R2
   bucket with no public address. Dictation records are not progress: they add no
-  XP, streak, session count, Care Token or badge fact.
+  XP, streak, session count, Care Token or badge fact. The account holder can
+  delete a record and its photo from the Dictations page. Teachers and admins
+  can read the records read-only for handwriting review; they cannot delete
+  them.
 - **Topic exam progress**: the parts passed, the number of attempts, the content
   version the exam covered, when a topic was completed, and the id of the word
   that ended a failed part. We do not store the spelling answers the child

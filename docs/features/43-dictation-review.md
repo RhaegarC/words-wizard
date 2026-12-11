@@ -1,6 +1,6 @@
 # Feature 43 — Dictation review
 
-> Priority: Low · Mission 5 · **Status: Specced**
+> Priority: Low · Mission 5 · **Status: In review — [PR #148](https://github.com/RhaegarC/words-wizard/pull/148)**
 > Depends on: 42 (the records and the private photo bucket), 26 (Profile), 28 (admin portal), 23
 > (user API and role gate).
 > Blocks: none.
@@ -120,18 +120,18 @@ the planner refuses the tie-break, add a covering index in a later migration rat
 
 ## Acceptance criteria
 
-- [ ] The Profile page links to `#/dictations`; the list shows the owner's records newest first with
+- [x] The Profile page links to `#/dictations`; the list shows the owner's records newest first with
       pagination and an empty state.
-- [ ] A detail shows the exact ordered word list from the snapshot and the photo.
-- [ ] Photos are fetched with the bearer token, rendered from an object URL, and revoked on unmount;
+- [x] A detail shows the exact ordered word list from the snapshot and the photo.
+- [x] Photos are fetched with the bearer token, rendered from an object URL, and revoked on unmount;
       no public or unsigned URL is used.
-- [ ] The owner can delete a record; the row disappears from the list and the object is removed.
-- [ ] Another user's id answers `404` on every owner route.
-- [ ] A teacher/admin can search a child by name and read that child's records and photos from the
+- [x] The owner can delete a record; the row disappears from the list and the object is removed.
+- [x] Another user's id answers `404` on every owner route.
+- [x] A teacher/admin can search a child by name and read that child's records and photos from the
       portal; a signed-in `user` gets `403`; anonymous gets `401`.
-- [ ] Staff cannot delete.
-- [ ] Photo responses carry `private, no-store`, the stored content type and `nosniff`.
-- [ ] Both locales cover the namespace; route round-trips and parent chains are tested.
+- [x] Staff cannot delete.
+- [x] Photo responses carry `private, no-store`, the stored content type and `nosniff`.
+- [x] Both locales cover the namespace; route round-trips and parent chains are tested.
 
 ## Test plan
 
@@ -159,6 +159,48 @@ the planner refuses the tie-break, add a covering index in a later migration rat
   surface.
 - `docs/operations.md`: the owner delete and the orphan-object cleanup note.
 - README and the backlog: item 15 is removed when the feature lands.
+
+## Privacy review
+
+This feature is the first staff-facing view of child data, so the scope is recorded explicitly:
+
+- A teacher or admin can search by character name and read any child's dictation records and
+  handwriting photos. There is no class or teacher scoping because the role model has no classes.
+- Staff are read-only. Owner deletion is the only per-record delete; account deletion remains the
+  operator procedure.
+- The child search returns only the oid, character name and timestamps — no email address — and
+  offers no edit surface.
+- Photos are never publicly addressable. Every response is authenticated, `private, no-store`,
+  with the stored content type and `nosniff`.
+- There is no application-level audit trail beyond Cloudflare's platform logs.
+
+**Decision:** accepted as an interim scope for Mission 5; it must be narrowed when Class Mode or a
+parent dashboard lands. The published privacy notice and `docs/privacy.md` state the staff read
+access and the owner delete.
+
+## Verification
+
+**Host.** `worker/test/dictationReview.test.ts` (15 tests): the owner list is newest first and
+excludes another user; detail returns the ordered snapshot; the photo carries the private headers
+and exact bytes; another user's id is `404` on list detail, photo and delete; pagination walks
+25 records in two pages without repeats; a malformed cursor is `422`; delete removes the row and the
+object and a second delete is `404`; staff search returns the child without email; a short query is
+`422`; teacher and admin reads succeed; a record under the wrong oid is `404`; anonymous is `401`
+and a signed-in `user` is `403`; staff delete is absent.
+
+**Unit.** Cursor encode/decode round-trips, is URL-safe and rejects malformed input.
+`formatDictationDate` formats a local date in both languages. The child and portal route
+round-trips and parent chains are updated; the word count uses the i18n plural keys in both
+catalogs.
+
+**Suite.** `pnpm typecheck`, `pnpm build`, `pnpm build:portal` and `pnpm check:dist` pass; the
+frontend suites pass (71 files, 872 tests). `pnpm test`: 91 files passed, 1 skipped; **1,247 tests
+passed**, 5 skipped. Two `host.test.ts` checks timed out at their 5-second bound under full-suite
+load and pass on an isolated re-run (12 tests).
+
+**Manual.** Child list/detail/delete on phone and desktop; teacher search and photo review in the
+portal; Access Denied for a `user` account; confirm the network panel never shows a public photo
+request.
 
 ## Risks
 

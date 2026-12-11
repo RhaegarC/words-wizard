@@ -76,6 +76,7 @@ a menu button on narrow screens.
 │  Topics       │                                                  │
 │  Words        │   content area for the selected screen           │
 │  Archived     │                                                  │
+│  Dictations   │                                                  │
 │               │                                                  │
 │               │                                                  │
 └───────────────┴──────────────────────────────────────────────────┘
@@ -101,6 +102,9 @@ Words
 Archived
   ├── Archived topics
   └── Archived packs
+Dictations
+  ├── Child history
+  └── Record
 ```
 
 The sidebar highlights the current section. Drilling into a topic or pack keeps **Topics**
@@ -325,6 +329,22 @@ visible again immediately.”
 
 States: active tab empty (“Nothing is archived.”), loading, error banner, restore confirmation
 (lightweight, with **Restore** and **Cancel**).
+
+### 5.11 Dictations (staff review)
+
+Purpose: read-only handwriting review. This is the first staff-facing view of child data, so the
+screen offers no edit or delete control.
+
+Sidebar item **Dictations**. The first screen is a child search: a name field requiring at least
+two characters, and a result list showing the character name and last-seen date. Opening a child
+shows their history, newest first, 20 per page with **Load more**: date, topic title and word count.
+Opening a record shows the ordered word snapshot beside the handwriting photo, with **Back to the
+history**.
+
+The photo is fetched with the staff bearer token and rendered from an object URL; no photo URL is
+ever written into an `<img src>`. Any teacher or admin may read any child's records until classes
+exist; that interim scope and its privacy review are recorded in
+[features/43-dictation-review.md](features/43-dictation-review.md).
 
 ## 6. Shared behaviours
 

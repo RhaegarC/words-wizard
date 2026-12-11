@@ -236,6 +236,91 @@ describe("word images", () => {
   })
 })
 
+describe("dictation review", () => {
+  it("searches children at the encoded query path", async () => {
+    const { api, calls } = apiWith(() =>
+      jsonResponse({
+        profiles: [
+          {
+            oid: "oid-1",
+            name: "Nova",
+            characterName: "Nova",
+            createdAt: 0,
+            lastSeenAt: 0,
+          },
+        ],
+      }),
+    )
+
+    const result = await api.searchProfiles("no va")
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/profiles?q=no%20va",
+    )
+    expect(headersOf(calls[0]!.init)).toMatchObject({
+      Authorization: "Bearer token-abc",
+    })
+    expect(result.profiles[0]?.characterName).toBe("Nova")
+  })
+
+  it("reads a child's history with the cursor", async () => {
+    const { api, calls } = apiWith(() =>
+      jsonResponse({ items: [], nextCursor: null }),
+    )
+
+    await api.listChildDictations("oid/1", "cursor-1")
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/profiles/oid%2F1/dictations?before=cursor-1",
+    )
+  })
+
+  it("reads one record at its parameterised path", async () => {
+    const { api, calls } = apiWith(() =>
+      jsonResponse({
+        id: "d-1",
+        topicId: "t-1",
+        topicTitle: "Topic",
+        topicTitleZh: "主题",
+        wordCount: 1,
+        createdAt: 0,
+        photoType: "image/png",
+        words: [],
+        photo: { contentType: "image/png", bytes: 1 },
+      }),
+    )
+
+    await api.getChildDictation("oid-1", "d-1")
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/profiles/oid-1/dictations/d-1",
+    )
+  })
+
+  it("fetches the private photo bytes with the token", async () => {
+    const { api, calls } = apiWith(
+      () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        }),
+    )
+
+    const blob = await api.getChildDictationPhoto("oid-1", "d-1")
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/profiles/oid-1/dictations/d-1/photo",
+    )
+    expect(headersOf(calls[0]!.init)).toMatchObject({
+      Authorization: "Bearer token-abc",
+    })
+    expect(blob.type).toBe("image/png")
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    )
+  })
+})
+
 describe("errors the screen acts on", () => {
   it("carries the conflict code from a stale version", async () => {
     const { api } = apiWith(() =>

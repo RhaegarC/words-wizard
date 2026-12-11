@@ -684,6 +684,26 @@ persisted.
 - **Speech:** dictation autoplays speech; the Start tap is the user gesture. This is the one
   deliberate exception to the tap-to-hear/no-autoplay rule.
 
+### 7.11 Dictation Review
+
+- **Child and parent:** Profile links to **Dictations**. The list is newest first, 20 per page
+  with **Load more**, showing the date, the topic title in the UI language, the word count and a
+  private-photo thumbnail. A detail shows the ordered word snapshot beside the photo and offers
+  **Delete this dictation**. The owner's delete removes the row first, then the R2 object
+  best-effort; the operator prefix cleanup is the backstop. An empty history points to the Practice
+  hub.
+- **Staff:** the admin portal gains a read-only **Dictations** section. Search a child by character
+  name (at least two characters), open the child's list and a record with its photo. Only teachers
+  and admins may read; a signed-in `user` is refused and anonymous is unauthenticated. Staff
+  cannot delete; owner deletion is the only per-record delete.
+- **Interim access scope:** any teacher or admin can read any child's dictations. There is no class
+  scoping because classes do not exist; this is a recorded privacy decision to narrow when Class
+  Mode or a parent dashboard lands.
+- **Photo delivery:** the bucket has no public address. The app and portal fetch the bytes with the
+  bearer token and render an object URL that is revoked on unmount. The photo response carries
+  `Cache-Control: private, no-store`, the stored content type, `Content-Disposition: inline`, and
+  `X-Content-Type-Options: nosniff`. A record id owned by another user answers `404`, never `403`.
+
 ---
 
 ## 8. Technical Architecture
@@ -1189,6 +1209,9 @@ reporting. There is no aggregate view across users.
 | 25 | **Dictation** | Instructions and Start; up to 20 learned words | Practice hub | Mission 5 |
 | 26 | **Dictation Run** | Three readings, a 10-second countdown, Next; no spelling shown | Dictation | Mission 5 |
 | 27 | **Dictation Summary** | Completion and the required photo | End of run | Mission 5 |
+| 28 | **Dictations** | The owner's saved records, newest first, with Load more | Profile | Mission 5 |
+| 29 | **Dictation Detail** | Ordered words beside the private photo; owner delete | Dictations | Mission 5 |
+| 30 | **Staff Dictations** | Child search and read-only review of records and photos | Portal sidebar | Mission 5 |
 
 There is no profile switcher in v1.
 
@@ -1208,6 +1231,7 @@ Boot
         │                                                        └──> #/session/summary ──> #/home
         ├──> #/session/free ──> #/session/free/:packId ──> exercise ⇄ feedback ──> summary
         ├──> #/session/dictation ──> #/session/dictation/run ──> #/session/dictation/summary
+        ├──> #/dictations ──> #/dictations/:id
         └──> #/session/exam ──> #/session/exam/part/:index ──> #/session/exam/summary
         ──> #/words?tab=collection | #/words?tab=wordbook ──> #/words/:wordId ──> back
         ──> #/character
@@ -1236,6 +1260,7 @@ Sign-in; it never falls through to Character Creation.
 | Topic Exam | Gate not met | "Learn every word in this topic to unlock the exam." | Show introduced / total; card disabled |
 | Dictation | No learned word in the topic | "Learn some words in this topic first." | Card disabled with the reason |
 | Dictation | No English speech voice | "This device has no English voice." | Card disabled with the reason |
+| Dictations | No saved records | "No dictations yet. Start one from the Practice hub." | Link to the Practice hub |
 | Badges | No badge unlocked | "Your first medal is one session away." | Badges page invites practice |
 | Speech | No English voice | "Listen is unavailable on this device." | Show IPA; substitute a non-audio mode |
 | Tricky Words (P2) | 0 | "No tricky words yet — nice!" | — |

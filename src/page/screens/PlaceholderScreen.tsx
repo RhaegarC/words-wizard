@@ -20,6 +20,8 @@ const FEATURE_FOR_ROUTE: Record<Route["id"], string> = {
   "session-dictation": "42",
   "session-dictation-run": "42",
   "session-dictation-summary": "42",
+  dictations: "43",
+  "dictation-detail": "43",
   words: "12",
   "word-detail": "12",
   character: "10",

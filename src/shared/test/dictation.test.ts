@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest"
 
 import {
   DICTATION_WORD_LIMIT,
+  decodeDictationCursor,
   dictationPool,
+  encodeDictationCursor,
+  formatDictationDate,
   selectDictationWords,
   type DictationWord,
 } from "../dictation"
@@ -37,6 +40,37 @@ describe("dictationPool", () => {
 
   it("returns an empty pool when nothing is learned", () => {
     expect(dictationPool(WORDS, new Set(), "t-a")).toEqual([])
+  })
+})
+
+describe("dictation cursor", () => {
+  it("round-trips the created time and id", () => {
+    const cursor = { createdAt: 1_797_000_000_000, id: "dictation-1" }
+
+    expect(decodeDictationCursor(encodeDictationCursor(cursor))).toEqual(cursor)
+  })
+
+  it("is URL-safe and opaque", () => {
+    const encoded = encodeDictationCursor({ createdAt: 1, id: "w+/=" })
+
+    expect(encoded).not.toMatch(/[+/=]/)
+    expect(encoded).not.toContain("dictation")
+  })
+
+  it("rejects a malformed cursor", () => {
+    expect(decodeDictationCursor("")).toBeNull()
+    expect(decodeDictationCursor("not-base64!!")).toBeNull()
+    expect(decodeDictationCursor(btoa("[]"))).toBeNull()
+    expect(decodeDictationCursor(btoa('["x","y"]'))).toBeNull()
+  })
+})
+
+describe("formatDictationDate", () => {
+  it("formats a local date in English and Chinese", () => {
+    const noon = new Date(2026, 9, 21, 12).getTime()
+
+    expect(formatDictationDate(noon, "en")).toBe("21 Oct 2026")
+    expect(formatDictationDate(noon, "zh")).toBe("2026年10月21日")
   })
 })
 
