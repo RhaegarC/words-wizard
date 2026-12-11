@@ -1,6 +1,6 @@
 # Feature 45 — Random Free Practice
 
-> Priority: High · Mission 6 · **Status: In review**
+> Priority: High · Mission 6 · **Status: In review — [PR #154](https://github.com/RhaegarC/words-wizard/pull/154)**
 > Depends on: 07–09 (the session builder and reducer), 34 (Free Practice).
 > Blocks: none.
 > Source of truth: [Mission 6 sprint](00-mission-6-sprint.md).

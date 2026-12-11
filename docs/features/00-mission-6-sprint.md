@@ -65,7 +65,7 @@ Mission 5 ends at feature 44, so Mission 6 claims **45 onwards**.
 
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
-| 45 | [Random Free Practice](45-random-free-practice.md) — a fresh mode assignment on every run | In review | 07–09, 34 |
+| 45 | [Random Free Practice](45-random-free-practice.md) — a fresh mode assignment on every run | In review — [PR #154](https://github.com/RhaegarC/words-wizard/pull/154) | 07–09, 34 |
 | 46 | [Quiz word images](46-quiz-word-images.md) — authored images in quizzes and portal pack rows, emoji only as fallback | Specced | 12, 31, 30 |
 | 47 | [Free Practice word icons](47-free-practice-word-icons.md) — an image/emoji icon on each word chip | Specced | 34, 44 |
 | 48 | [Dictation image and meaning](48-dictation-image-meaning.md) — show the picture and Chinese meaning during the run, never the spelling | Specced | 42 |
