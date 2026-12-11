@@ -1,7 +1,7 @@
 # Mission 5 — Sprint Goal: "Right counts, clean content, paper practice"
 
-> Status: **In progress — features 39–42 are done and archived; feature 43 is specced.** Each
-> feature moves to Done as its implementation PR merges, then is archived under
+> Status: **In progress — features 39–43 are done and archived; the mission close is pending.**
+> Each feature moves to Done as its implementation PR merges, then is archived under
 > `archive/mission-5/`.
 > Depends on: Mission 4 (features 34–38) complete; the session engine (07–09), the practice hub
 > (34), the Worker and D1 (21–23), R2 image handling (30–31), and the admin pack editors (29–30).
@@ -94,9 +94,9 @@ Mission 4 ends at feature 38, so Mission 5 claims **39 onwards**.
 | 40 | [Home hero overlap](archive/mission-5/40-home-hero-overlap.md) — the buddy art and copy never collide across breakpoints | Done — [PR #140](https://github.com/RhaegarC/words-wizard/pull/140) merged | 11 |
 | 41 | [Pack validation](archive/mission-5/41-pack-validation.md) — one word per pack sequence within a topic, enforced on save and restore | Done — [PR #142](https://github.com/RhaegarC/words-wizard/pull/142) merged | 29–30 |
 | 42 | [Dictation](archive/mission-5/42-dictation.md) — hub card, 20 learned words, three readings and 10 seconds, required private photo | Done — [PR #146](https://github.com/RhaegarC/words-wizard/pull/146) merged | 08–09, 12, 22–23, 30–31, 34 |
-| 43 | [Dictation review](43-dictation-review.md) — child/parent and staff review of saved dictations | In review — [PR #148](https://github.com/RhaegarC/words-wizard/pull/148) | 42 |
+| 43 | [Dictation review](archive/mission-5/43-dictation-review.md) — child/parent and staff review of saved dictations | Done — [PR #148](https://github.com/RhaegarC/words-wizard/pull/148) merged | 42 |
 
-Features 39–42 now live in `archive/mission-5/`; feature 43 remains beside this index.
+Features 39–43 now live in `archive/mission-5/`.
 
 ## Sequencing caveats
 
