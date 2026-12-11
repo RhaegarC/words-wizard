@@ -56,6 +56,7 @@ function clientReturning(
 ): ApiClient & { request: ReturnType<typeof vi.fn> } {
   return {
     request: vi.fn().mockResolvedValue(value),
+    requestBlob: vi.fn(),
     requestMultipart: vi.fn(),
   }
 }

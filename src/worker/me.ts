@@ -29,6 +29,7 @@ import {
   readDictation,
   type DictationRow,
 } from "./db/dictation"
+import { registerOwnerDictationReviewRoutes } from "./dictationReview"
 import { readExamStates, readTopicExam, submitExam } from "./db/exams"
 import {
   avatarExists,
@@ -472,6 +473,8 @@ export function registerMeRoutes(
 
     return c.json({ key })
   })
+
+  registerOwnerDictationReviewRoutes(app)
 
   app.delete("/v1/me/avatar", async (c) => {
     const db = requireDb(c.env)

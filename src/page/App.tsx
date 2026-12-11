@@ -30,9 +30,11 @@ import { CreateScreen } from "./screens/CreateScreen"
 import { ExamLandingScreen } from "./screens/ExamLandingScreen"
 import { ExamPartScreen } from "./screens/ExamPartScreen"
 import { ExamSummaryScreen } from "./screens/ExamSummaryScreen"
+import { DictationDetailScreen } from "./screens/DictationDetailScreen"
 import { DictationLandingScreen } from "./screens/DictationLandingScreen"
 import { DictationRunScreen } from "./screens/DictationRunScreen"
 import { DictationSummaryScreen } from "./screens/DictationSummaryScreen"
+import { DictationsScreen } from "./screens/DictationsScreen"
 import { FreePracticeLandingScreen } from "./screens/FreePracticeLandingScreen"
 import { FreePracticePickerScreen } from "./screens/FreePracticePickerScreen"
 import { HomeScreen } from "./screens/HomeScreen"
@@ -378,6 +380,10 @@ export default function App() {
       <DictationRunScreen />
     ) : route.id === "session-dictation-summary" ? (
       <DictationSummaryScreen />
+    ) : route.id === "dictations" ? (
+      <DictationsScreen />
+    ) : route.id === "dictation-detail" ? (
+      <DictationDetailScreen dictationId={route.dictationId} />
     ) : route.id === "review" ? (
       <ReviewLandingScreen />
     ) : route.id === "review-exercise" ? (

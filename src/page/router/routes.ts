@@ -47,6 +47,8 @@ export type Route =
   | { id: "session-dictation" }
   | { id: "session-dictation-run" }
   | { id: "session-dictation-summary" }
+  | { id: "dictations" }
+  | { id: "dictation-detail"; dictationId: string }
   | WordsRoute
   | WordDetailRoute
   | { id: "character" }
@@ -81,6 +83,8 @@ export const ROUTE_SAMPLES: readonly Route[] = [
   { id: "session-dictation" },
   { id: "session-dictation-run" },
   { id: "session-dictation-summary" },
+  { id: "dictations" },
+  { id: "dictation-detail", dictationId: "dictation-1" },
   { id: "words", tab: "collection" },
   { id: "words", tab: "wordbook" },
   { id: "word-detail", wordId: "w-build" },
@@ -104,6 +108,7 @@ const SIMPLE_HASHES: Record<
     | "session-free-exercise"
     | "session-free-summary"
     | "session-exam-part"
+    | "dictation-detail"
   >,
   string
 > = {
@@ -120,6 +125,7 @@ const SIMPLE_HASHES: Record<
   "session-dictation": "#/session/dictation",
   "session-dictation-run": "#/session/dictation/run",
   "session-dictation-summary": "#/session/dictation/summary",
+  dictations: "#/dictations",
   character: "#/character",
   review: "#/review",
   "review-exercise": "#/review/exercise",
@@ -149,6 +155,8 @@ const TITLE_KEYS: Record<Exclude<RouteId, "words">, MessageKey> = {
   "session-dictation": "common.screen.dictation",
   "session-dictation-run": "common.screen.dictation",
   "session-dictation-summary": "common.screen.dictation",
+  dictations: "common.screen.dictations",
+  "dictation-detail": "common.screen.dictations",
   "word-detail": "common.screen.wordDetail",
   character: "common.screen.character",
   review: "common.screen.review",
@@ -180,6 +188,10 @@ export function buildHash(route: Route): string {
 
   if (route.id === "session-exam-part") {
     return `#/session/exam/part/${route.index}`
+  }
+
+  if (route.id === "dictation-detail") {
+    return `#/dictations/${encodeURIComponent(route.dictationId)}`
   }
 
   if (
@@ -261,6 +273,11 @@ export function parseHash(hash: string): Route | null {
       return parseSession(segments)
     case "words":
       return parseWords(segments, split.query)
+    case "dictations":
+      if (onlyOneSegment(segments)) return { id: "dictations" }
+      if (segments.length !== 2 || segments[1] === "") return null
+
+      return { id: "dictation-detail", dictationId: segments[1] }
     default:
       return null
   }
@@ -307,6 +324,8 @@ export function parentOf(route: Route): Route | null {
     case "session-free-exercise":
     case "session-free-summary":
       return { id: "session-free-pack", packId: route.packId }
+    case "dictation-detail":
+      return { id: "dictations" }
     case "review-exercise":
       return { id: "review" }
     case "topics":
@@ -319,6 +338,7 @@ export function parentOf(route: Route): Route | null {
     case "character":
     case "review":
     case "badges":
+    case "dictations":
       return { id: "settings" }
     case "review-summary":
     case "settings":

@@ -1,3 +1,5 @@
+import type { DictationCursor, DictationProfile } from "../../shared/dictation"
+
 import type { D1Database } from "./d1"
 
 export interface DictationRow {
@@ -52,6 +54,125 @@ export async function insertDictation(
     .run()
 
   return (result.meta?.changes ?? 0) === 1
+}
+
+export interface DictationListRow extends DictationRow {
+  word_count: number
+}
+
+export interface DictationListResult {
+  readonly rows: DictationListRow[]
+  readonly nextCursor: DictationCursor | null
+}
+
+/**
+ * The owner's records, newest first, one page. The cursor is the last row's
+ * `(created_at, id)`; the query asks for one extra row to know whether another
+ * page exists.
+ */
+export async function listDictations(
+  db: D1Database,
+  userId: string,
+  limit: number,
+  before: DictationCursor | null,
+): Promise<DictationListResult> {
+  const filter =
+    before === null
+      ? ""
+      : "AND (created_at < ? OR (created_at = ? AND id < ?))"
+  const statement = db
+    .prepare(
+      `SELECT ${COLUMNS}, json_array_length(words) AS word_count
+         FROM dictation_sessions
+        WHERE user_id = ? ${filter}
+        ORDER BY created_at DESC, id DESC
+        LIMIT ?`,
+    )
+    .bind(
+      userId,
+      ...(before === null ? [] : [before.createdAt, before.createdAt, before.id]),
+      limit + 1,
+    )
+  const { results } = await statement.all<DictationListRow>()
+  const rows = results.slice(0, limit)
+  const last = rows[rows.length - 1]
+
+  return {
+    rows,
+    nextCursor:
+      results.length > limit && last !== undefined
+        ? { createdAt: last.created_at, id: last.id }
+        : null,
+  }
+}
+
+export async function readDictationForUser(
+  db: D1Database,
+  userId: string,
+  id: string,
+): Promise<DictationRow | null> {
+  return db
+    .prepare(
+      `SELECT ${COLUMNS} FROM dictation_sessions
+        WHERE user_id = ? AND id = ?`,
+    )
+    .bind(userId, id)
+    .first<DictationRow>()
+}
+
+/** Deletes the row first and returns its photo key for the best-effort delete. */
+export async function deleteDictationForUser(
+  db: D1Database,
+  userId: string,
+  id: string,
+): Promise<string | null> {
+  const row = await readDictationForUser(db, userId, id)
+
+  if (row === null) return null
+
+  const result = await db
+    .prepare("DELETE FROM dictation_sessions WHERE user_id = ? AND id = ?")
+    .bind(userId, id)
+    .run()
+
+  return (result.meta?.changes ?? 0) === 1 ? row.photo_key : null
+}
+
+/** Case-insensitive character-name search for the staff directory. */
+export async function searchDictationProfiles(
+  db: D1Database,
+  query: string,
+  limit: number,
+): Promise<DictationProfile[]> {
+  const escaped = query
+    .replace(/\\/g, "\\\\")
+    .replace(/%/g, "\\%")
+    .replace(/_/g, "\\_")
+  const { results } = await db
+    .prepare(
+      `SELECT p.user_id AS oid, p.character_name, p.created_at,
+              u.last_seen_at
+         FROM profiles p
+         JOIN users u ON u.oid = p.user_id
+        WHERE p.character_name LIKE ? ESCAPE '\\' COLLATE NOCASE
+        ORDER BY p.character_name COLLATE NOCASE
+        LIMIT ?`,
+    )
+    .bind(`%${escaped}%`, limit)
+    .all<{
+      oid: string
+      character_name: string
+      created_at: number
+      last_seen_at: number
+    }>()
+
+  return results.map((row) => ({
+    oid: row.oid,
+    name: row.character_name,
+    characterName: row.character_name,
+    createdAt: row.created_at,
+    lastSeenAt: row.last_seen_at,
+  }))
 }
 
 /** The subset of `wordIds` that has a progress row for this identity. */

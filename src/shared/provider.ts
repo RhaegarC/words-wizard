@@ -8,7 +8,12 @@ import type {
   TopicExamState,
 } from "./exam"
 import type { LegacyImportOutcome, LegacyImportPayload } from "./legacyImport"
-import type { DictationRecord, DictationSaveInput } from "./dictation"
+import type {
+  DictationDetail,
+  DictationPage,
+  DictationRecord,
+  DictationSaveInput,
+} from "./dictation"
 
 /** A profile as created by feature 06; the API fixes the id from the token. */
 export type NewProfile = Omit<Profile, "id">
@@ -94,6 +99,14 @@ export interface ProgressProvider {
   applyCare(action: CareAction): Promise<Profile>
   /** Store one completed dictation run and its required photo (feature 42). */
   saveDictation(input: DictationSaveInput): Promise<DictationRecord>
+  /** The owner's records, newest first; `before` is the opaque cursor. */
+  listDictations(before?: string | null): Promise<DictationPage>
+  getDictation(id: string): Promise<DictationDetail>
+  /** The private photo; `blob.type` is the stored content type. */
+  getDictationPhoto(
+    id: string,
+  ): Promise<{ blob: Blob; contentType: string }>
+  deleteDictation(id: string): Promise<void>
   /** Store a photo and return the profile carrying its new key. */
   uploadAvatar(file: File): Promise<Profile>
   /** Remove the stored photo; returns the profile with no key. */

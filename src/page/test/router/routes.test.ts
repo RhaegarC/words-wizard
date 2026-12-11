@@ -112,6 +112,18 @@ describe("parseHash / buildHash", () => {
     expect(parentOf(summary)).toEqual(pack)
   })
 
+  it("builds and parses the dictation review routes", () => {
+    expect(buildHash({ id: "dictations" })).toBe("#/dictations")
+    expect(parseHash("#/dictations")).toEqual({ id: "dictations" })
+
+    const detail = { id: "dictation-detail" as const, dictationId: "dictation-1" }
+    expect(buildHash(detail)).toBe("#/dictations/dictation-1")
+    expect(parseHash("#/dictations/dictation-1")).toEqual(detail)
+
+    expect(parentOf(detail)).toEqual({ id: "dictations" })
+    expect(parentOf({ id: "dictations" })).toEqual({ id: "settings" })
+  })
+
   it("decodes a free-practice pack id and rejects an empty one", () => {
     expect(parseHash("#/session/free/craft%201")).toEqual({
       id: "session-free-pack",

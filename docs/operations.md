@@ -265,6 +265,12 @@ the Worker for the owner or staff. Uploads are capped at 5 MiB and only JPEG,
 PNG, and WebP magic bytes are accepted. A missing binding fails
 `POST /v1/me/dictations` with `config_missing` naming `DICTATION_PHOTOS`.
 
+The owner can delete a record from the child app. The Worker removes the D1 row
+first, then the object best-effort; a failed object delete leaves an
+unreferenced object that is never publicly readable. The operator prefix
+cleanup under `dictation/<oid>/` is the backstop. Staff can read but never
+delete.
+
 ## Workers Builds
 
 Connect `RhaegarC/words-wizard` to the Worker:
