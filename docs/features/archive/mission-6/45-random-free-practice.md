@@ -3,7 +3,7 @@
 > Priority: High · Mission 6 · **Status: Done — merged in [PR #154](https://github.com/RhaegarC/words-wizard/pull/154)**
 > Depends on: 07–09 (the session builder and reducer), 34 (Free Practice).
 > Blocks: none.
-> Source of truth: [Mission 6 sprint](../../00-mission-6-sprint.md).
+> Source of truth: [Mission 6 sprint](00-mission-6-sprint.md).
 
 ## Summary
 
