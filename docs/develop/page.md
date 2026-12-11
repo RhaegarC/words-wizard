@@ -195,8 +195,9 @@ no nonce and keep their deterministic plan for the local day.
 
 The child app renders every word visual through `WordArtwork`: the authored image when one exists,
 the emoji as the fallback. The portal's pack history and picker use `wordThumbnail`
-(`src/portal/thumbnail.ts`) through one `WordThumb`, with the same image-first rule. The session
-intro/landing is unchanged; feature 46 did not add artwork there.
+(`src/portal/thumbnail.ts`) through one `WordThumb`, with the same image-first rule. The Free
+Practice word chips use the same `WordArtwork` rule at a 16px size. The session intro/landing is
+unchanged; feature 46 did not add artwork there.
 
 ## Deploy
 

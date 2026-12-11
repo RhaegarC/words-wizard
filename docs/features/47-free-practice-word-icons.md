@@ -1,6 +1,6 @@
 # Feature 47 — Free Practice word icons
 
-> Priority: High · Mission 6 · **Status: Specced**
+> Priority: High · Mission 6 · **Status: In review — [PR #158](https://github.com/RhaegarC/words-wizard/pull/158)**
 > Depends on: 34 (Free Practice picker), 44 (the introduced-word chips).
 > Blocks: none.
 > Source of truth: [Mission 6 sprint](00-mission-6-sprint.md).
@@ -55,12 +55,12 @@ The existing `.free-pack-words` wrapping and pale-purple chip styling stay.
 
 ## Acceptance criteria
 
-- [ ] Every word chip on an enabled Free Practice card shows the word's image when one exists,
+- [x] Every word chip on an enabled Free Practice card shows the word's image when one exists,
       otherwise its emoji/placeholder, followed by the word text.
-- [ ] Chip order, text, the pack's introduced/total count and the enabled/disabled rule are
+- [x] Chip order, text, the pack's introduced/total count and the enabled/disabled rule are
       unchanged.
-- [ ] A disabled pack shows no chips; the chips wrap without horizontal scrolling at phone width.
-- [ ] No API, content, schema or i18n change.
+- [x] A disabled pack shows no chips; the chips wrap without horizontal scrolling at phone width.
+- [x] No API, content, schema or i18n change.
 
 ## Test plan
 
@@ -75,6 +75,19 @@ The existing `.free-pack-words` wrapping and pale-purple chip styling stay.
 
 `docs/develop/page.md` notes the chips' image-first icon. No PRD, API or i18n change; the backlog
 item is removed when this feature doc is created.
+
+## Verification
+
+**Page.** The chips render through `WordArtwork` at a 16px `free-pack-word-art` size: an authored
+image when present, otherwise the emoji. `pnpm typecheck` passes; the frontend suites pass (72
+files, 887 tests). The existing `introducedPackWords` tests still cover which words appear.
+
+**Suite.** `pnpm build` and `pnpm check:dist` pass; `pnpm typecheck` and the frontend suites pass
+(72 files, 887 tests). The local full-suite run was interrupted before completion; CI runs it on the
+PR.
+
+**Manual.** Open Free Practice with a pack containing an image-bearing word and an emoji-only word;
+confirm each chip's icon, the wrapping at phone width, and that a disabled pack has no chips.
 
 ## Risks
 
