@@ -53,8 +53,12 @@ powershell -ExecutionPolicy Bypass -File .\delete-preview-deployment.ps1 -Projec
 
 ## What both scripts do
 
-1. List the project's deployments with Wrangler.
-2. Find the production deployment and abort if there is none.
-3. Delete every deployment whose environment is `Preview` with `--force`.
-   Production and any other environment value are retained.
-4. Exit non-zero and print the ids of any deployments that failed to delete.
+1. Fetch the production deployment with `--environment production` and abort
+   if there is none.
+2. Repeatedly list Preview deployments with `--environment preview`, delete
+   them with `--force`, and list again until none remain. Wrangler returns at
+   most 25 per call, so a single pass would miss the rest of a large project.
+3. Only `Preview` is deleted. Production and any other environment value are
+   retained.
+4. Exit non-zero and print the ids that failed. A failed id is not retried, so
+   a persistent failure cannot make the loop spin.

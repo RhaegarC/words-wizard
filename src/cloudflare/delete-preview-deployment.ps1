@@ -5,53 +5,70 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# 1. Get all deployments
-Write-Host "Fetching deployments for project: $ProjectName ..."
-$rawJson = npx --no-install wrangler pages deployment list --project-name $ProjectName --json
-if ($LASTEXITCODE -ne 0) { throw "Failed to list deployments." }
+function Get-Deployments([string]$Environment) {
+    $raw = npx --no-install wrangler pages deployment list --project-name $ProjectName --environment $Environment --json
+    if ($LASTEXITCODE -ne 0) {
+        [Console]::Error.WriteLine("Failed to list $Environment deployments for '$ProjectName'.")
+        exit 1
+    }
 
-$deployments = $rawJson | ConvertFrom-Json
-
-# 2. Find Production deployment (retain, do not delete)
-$prod = $deployments | Where-Object { $_.Environment -eq "Production" } | Select-Object -First 1
-if (-not $prod) {
-    throw "No production deployment found for '$ProjectName'. Aborting to avoid accidental deletion of online version."
+    # Assign first: returning an inline pipeline of ConvertFrom-Json emits the
+    # JSON array as one object, which would make .Count report 1.
+    $rows = $raw | ConvertFrom-Json
+    return $rows
 }
-$prodId = $prod.Id
+
+Write-Host "Fetching the production deployment for $ProjectName ..."
+$production = @(Get-Deployments "production") |
+    Where-Object { $_.Environment -eq "Production" } |
+    Select-Object -First 1
+if (-not $production) {
+    [Console]::Error.WriteLine("No production deployment found for '$ProjectName' - aborting.")
+    [Console]::Error.WriteLine("This script retains the production deployment; please confirm the project name and re-run.")
+    exit 1
+}
+
+$prodId = $production.Id
 Write-Host "Production deployment (retained): $prodId"
 
-# 3. Filter Preview deployments. The @() keeps .Count valid for a single row.
-# Only an explicit Preview environment is deleted; anything else is retained.
-$previews = @($deployments | Where-Object { $_.Environment -eq "Preview" })
-if ($previews.Count -eq 0) {
-    Write-Host "No preview deployments to delete."
-    exit 0
-}
-
-Write-Host "Found $($previews.Count) preview deployment(s) to delete."
-
-# 4. Loop to delete
+$deleted = 0
 $failed = @()
-$index = 0
-foreach ($d in $previews) {
-    $index++
-    $id = $d.Id
-    Write-Host "[$index/$($previews.Count)] Deleting $id ..."
 
-    # --force skips confirmation prompt and alias check; </dev/null equivalent in PowerShell is $null pipe
-    $null | npx --no-install wrangler pages deployment delete $id --project-name $ProjectName --force 2>&1 | Out-Null
+# Wrangler returns one page of at most 25 deployments and exposes no page
+# flag. Deleting a page shifts the next page into view, so list and delete
+# until the Preview list is empty. Failed ids are excluded from later pages
+# and reported at the end; a page with no success stops instead of spinning.
+while ($true) {
+    $previews = @(
+        Get-Deployments "preview" |
+            Where-Object { $_.Environment -eq "Preview" -and $failed -notcontains $_.Id }
+    )
+    if ($previews.Count -eq 0) { break }
 
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Failed to delete: $id"
-        $failed += $id
+    $pageDeleted = 0
+    $index = 0
+    foreach ($d in $previews) {
+        $index++
+        $id = $d.Id
+        Write-Host "[$index/$($previews.Count)] Deleting $id ..."
+
+        $null | npx --no-install wrangler pages deployment delete $id --project-name $ProjectName --force 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Failed to delete: $id"
+            $failed += $id
+        } else {
+            $pageDeleted++
+            $deleted++
+        }
     }
+
+    if ($pageDeleted -eq 0) { break }
 }
 
-# 5. Summary
 if ($failed.Count -gt 0) {
     Write-Warning "The following deployments failed to delete:"
     $failed | ForEach-Object { Write-Warning $_ }
     exit 1
-} else {
-    Write-Host "Done. Deleted $($previews.Count) preview deployment(s), production deployment retained."
 }
+
+Write-Host "Done. Deleted $deleted preview deployment(s), production deployment retained."
