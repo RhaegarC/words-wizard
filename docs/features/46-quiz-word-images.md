@@ -1,6 +1,6 @@
 # Feature 46 — Quiz word images
 
-> Priority: High · Mission 6 · **Status: Specced**
+> Priority: High · Mission 6 · **Status: In review**
 > Depends on: 12 (word content), 30 (portal pack contents), 31 (word images).
 > Blocks: none.
 > Source of truth: [Mission 6 sprint](00-mission-6-sprint.md).
@@ -64,12 +64,12 @@ feature does not touch the session intro/landing.
 
 ## Acceptance criteria
 
-- [ ] Every child quiz/practice visual shows an authored image when one exists and the emoji only as
+- [x] Every child quiz/practice visual shows an authored image when one exists and the emoji only as
       the fallback.
-- [ ] The portal's pack history and picker rows show the image when one exists, otherwise the
+- [x] The portal's pack history and picker rows show the image when one exists, otherwise the
       emoji/placeholder.
-- [ ] The session intro/starting screen is unchanged; no new artwork is added there.
-- [ ] No API, schema, content or i18n change.
+- [x] The session intro/starting screen is unchanged; no new artwork is added there.
+- [x] No API, schema, content or i18n change.
 
 ## Test plan
 
@@ -85,6 +85,24 @@ feature does not touch the session intro/landing.
 
 `docs/develop/page.md` (the image-first rule) and `docs/Portal.md` (pack rows show the image). No
 PRD change; the backlog item is removed when this feature doc is created.
+
+## Verification
+
+**Audit.** The child app's picture-match prompt/options, spelling-builder clue and listening picture
+options all render through `WordArtwork`; the word-to-meaning and fill-blank options are text by
+design; the session intro/landing is unchanged. No direct emoji rendering remains outside
+`WordArtwork`.
+
+**Portal.** `portal/test/thumbnail.test.ts` — an authored image wins, the emoji is the fallback, the
+book placeholder is used when both are absent, and a blank image is treated as absent. Both
+`PackContents` sites render through the same `WordThumb`.
+
+**Suite.** `pnpm typecheck`, `pnpm build`, `pnpm build:portal` and `pnpm check:dist` pass; the
+frontend suites pass (72 files, 885 tests). `pnpm test`: 93 files passed, 1 skipped; **1,261 tests
+passed**, 5 skipped.
+
+**Manual.** Open a picture-match and spelling-builder exercise for an image-bearing word and for an
+emoji-only word; compare a pack row in the portal's history and picker.
 
 ## Risks
 

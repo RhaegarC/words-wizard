@@ -182,6 +182,13 @@ quality 0.85) and uploads it through `ProgressProvider.saveDictation`. The recor
 once when the run starts, so a retry after a failed upload reuses it. The private bucket is
 emulated by `wrangler dev`; see [operations.md](../operations.md) for the production bucket.
 
+## Word visuals
+
+The child app renders every word visual through `WordArtwork`: the authored image when one exists,
+the emoji as the fallback. The portal's pack history and picker use `wordThumbnail`
+(`src/portal/thumbnail.ts`) through one `WordThumb`, with the same image-first rule. The session
+intro/landing is unchanged; feature 46 did not add artwork there.
+
 ## Deploy
 
 1. Open a pull request against `develop`. CI runs `typecheck`, `test`, `build`, and

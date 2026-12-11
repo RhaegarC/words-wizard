@@ -226,7 +226,8 @@ words** button. Then an ordered list of word rows:
 library words with checkbox selection, showing which are already in the pack (disabled), and an
 **Add selected** button. Words can be added in bulk. A word another live pack of the same topic
 already holds is not offered, with a note under the search saying so; the same word in another
-topic remains available.
+topic remains available. Both the ordered list and the picker use the image-first thumbnail: the
+authored image when the word has one, otherwise its emoji.
 
 The list is a working draft: reordering, adding, and removing change the list immediately, and a
 sticky footer offers **Save changes** (primary) and **Discard changes** (secondary). Leaving with

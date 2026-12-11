@@ -1,7 +1,7 @@
 # Mission 6 — Sprint Goal: "Fresh practice, visible words"
 
-> Status: **Specced — features 45–48 are ready for implementation.** Each feature moves to Done as
-> its implementation PR merges, then is archived under `archive/mission-6/`.
+> Status: **In progress — features 45–46 are in review; features 47–48 are specced.** Each feature
+> moves to Done as its implementation PR merges, then is archived under `archive/mission-6/`.
 > Depends on: Mission 5 (features 39–44) complete; the session builder and Free Practice (34, 44),
 > `WordArtwork` and the content word record (12, 31), the dictation run (42), and the admin portal
 > pack contents (30).
@@ -66,7 +66,7 @@ Mission 5 ends at feature 44, so Mission 6 claims **45 onwards**.
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
 | 45 | [Random Free Practice](45-random-free-practice.md) — a fresh mode assignment on every run | Specced | 07–09, 34 |
-| 46 | [Quiz word images](46-quiz-word-images.md) — authored images in quizzes and portal pack rows, emoji only as fallback | Specced | 12, 31, 30 |
+| 46 | [Quiz word images](46-quiz-word-images.md) — authored images in quizzes and portal pack rows, emoji only as fallback | In review | 12, 31, 30 |
 | 47 | [Free Practice word icons](47-free-practice-word-icons.md) — an image/emoji icon on each word chip | Specced | 34, 44 |
 | 48 | [Dictation image and meaning](48-dictation-image-meaning.md) — show the picture and Chinese meaning during the run, never the spelling | Specced | 42 |
 

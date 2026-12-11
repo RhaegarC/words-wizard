@@ -10,6 +10,7 @@ import {
 } from "../membership"
 import { moveId } from "../order"
 import { setLeaveGuard } from "../unsaved"
+import { WordThumb } from "../components/WordThumb"
 import {
   INPUT_CLASS,
   NotFoundPanel,
@@ -264,9 +265,15 @@ export function PackContents({
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[var(--admin-canvas)] text-xs font-black text-[var(--admin-muted)]">
                     {index + 1}
                   </span>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-lg bg-[var(--admin-canvas)]">
+                    <WordThumb
+                      word={word}
+                      className="h-full w-full object-cover"
+                    />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold text-[var(--admin-ink)]">
-                      {word?.emoji ?? "📘"} {word?.text ?? wordId}
+                      {word?.text ?? wordId}
                     </span>
                     <span className="block truncate text-[11px] text-[var(--admin-muted)]">
                       {word?.meaningZh ?? "Unknown word"}
@@ -353,8 +360,11 @@ export function PackContents({
                     key={word.id}
                     className="flex items-center gap-3 border-b border-[var(--admin-line)] px-3 py-2.5 last:border-0"
                   >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--admin-purple-pale)]">
-                      {word.emoji ?? "📘"}
+                    <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-[var(--admin-purple-pale)]">
+                      <WordThumb
+                        word={word}
+                        className="h-full w-full object-cover"
+                      />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-bold">{word.text}</span>
