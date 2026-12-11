@@ -13,8 +13,8 @@ and Worker API. Mission 4 is **complete** — features 34–38 are done and arch
 [docs/features/archive/mission-4/00-mission-4-sprint.md](docs/features/archive/mission-4/00-mission-4-sprint.md).
 Mission 5 is **complete** — features 39–44 are done and archived, in
 [docs/features/archive/mission-5/00-mission-5-sprint.md](docs/features/archive/mission-5/00-mission-5-sprint.md).
-Mission 6 is **in progress** — features 45–46 are done and archived, and features 47 (Free Practice
-word icons) and 48 (dictation picture/meaning clues) are in review, in
+Mission 6 is **in progress** — features 45–47 are done and archived, and feature 48 (dictation
+picture/meaning clues) is in review, in
 [docs/features/00-mission-6-sprint.md](docs/features/00-mission-6-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
