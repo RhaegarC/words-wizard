@@ -1,6 +1,6 @@
 # Bug 10 — The Home hero copy overlaps the buddy artwork at the 900px breakpoint
 
-> Severity: Normal · Status: In review — [PR #140](https://github.com/RhaegarC/words-wizard/pull/140)
+> Severity: Normal · Status: Fixed — [PR #140](https://github.com/RhaegarC/words-wizard/pull/140) merged
 > Reported: 2026-12-11 · Feature: 11 (Home)
 
 ## Summary

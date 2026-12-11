@@ -1,9 +1,9 @@
 # Feature 40 — Home hero overlap
 
-> Priority: Medium (bug) · Mission 5 · **Status: In review — [PR #140](https://github.com/RhaegarC/words-wizard/pull/140)**
+> Priority: Medium (bug) · Mission 5 · **Status: Done — merged in [PR #140](https://github.com/RhaegarC/words-wizard/pull/140)**
 > Depends on: 11 (Home).
 > Blocks: none.
-> Source of truth: [Mission 5 sprint](00-mission-5-sprint.md).
+> Source of truth: [Mission 5 sprint](../../00-mission-5-sprint.md).
 
 ## Summary
 
