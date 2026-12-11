@@ -1,9 +1,9 @@
 # Feature 39 — Session intro icon count
 
-> Priority: High (bug) · Mission 5 · **Status: In review — [PR #138](https://github.com/RhaegarC/words-wizard/pull/138)**
+> Priority: High (bug) · Mission 5 · **Status: Done — merged in [PR #138](https://github.com/RhaegarC/words-wizard/pull/138)**
 > Depends on: 07 (the session plan), 11 (Home and the session landing), 34 (the practice hub).
 > Blocks: none.
-> Source of truth: [Mission 5 sprint](00-mission-5-sprint.md).
+> Source of truth: [Mission 5 sprint](../../00-mission-5-sprint.md).
 
 ## Summary
 
