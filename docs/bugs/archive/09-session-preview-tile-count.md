@@ -1,6 +1,6 @@
 # Bug 09 — The session landing previews more words than the plan has
 
-> Severity: Normal · Status: In review — [PR #138](https://github.com/RhaegarC/words-wizard/pull/138)
+> Severity: Normal · Status: Fixed — [PR #138](https://github.com/RhaegarC/words-wizard/pull/138) merged
 > Reported: 2026-12-11 · Feature: 07 (session plan), 11 (Home and session landing), 34 (practice hub)
 
 ## Summary
