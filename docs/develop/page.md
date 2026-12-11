@@ -175,12 +175,31 @@ cover a run in progress or a summary before save.
 Speech uses `speakAsync` in `src/page/speech.ts`, which resolves `ended`, `failed` or `cancelled`
 and treats a silent engine as a failure after 10 seconds. The voices-changed hook lives in
 `src/page/components/useSpeechAvailability.ts`, shared with `SessionProvider`. The spelling is never
-rendered during the run.
+rendered during the run. The current word's authored image (or emoji) and Chinese meaning are shown
+from the first reading until the window ends or Next; the cue fields are in memory only, and the
+saved snapshot remains `{wordId, text}`.
 
 The summary normalises the chosen image in `src/page/domain/photo.ts` (longest edge 1600px, JPEG
 quality 0.85) and uploads it through `ProgressProvider.saveDictation`. The record id is generated
 once when the run starts, so a retry after a failed upload reuses it. The private bucket is
 emulated by `wrangler dev`; see [operations.md](../operations.md) for the production bucket.
+
+## Free Practice runs
+
+`SessionProvider` builds a Free Practice plan from
+`sessionSeed(profile, now, "free", contentVersion, packId, nonce)`. The nonce is generated once per
+mount of the Free Practice family, so every entry into a pack draws a fresh sample; a re-render or
+resume keeps it. `buildFreePractice` passes `randomizeModes: true` to `assignSessionWords`, which
+shuffles the available modes from `sessionSeedKey(seed)`. Daily sessions and monthly reviews pass
+no nonce and keep their deterministic plan for the local day.
+
+## Word visuals
+
+The child app renders every word visual through `WordArtwork`: the authored image when one exists,
+the emoji as the fallback. The portal's pack history and picker use `wordThumbnail`
+(`src/portal/thumbnail.ts`) through one `WordThumb`, with the same image-first rule. The Free
+Practice word chips use the same `WordArtwork` rule at a 16px size. The session intro/landing is
+unchanged; feature 46 did not add artwork there.
 
 ## Deploy
 

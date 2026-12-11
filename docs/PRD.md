@@ -673,7 +673,9 @@ persisted.
 - **Run:** up to **20 distinct learned words** from the current topic, chosen at random on every
   run; all of them when the pool is smaller. Each word is read **three times** with a short pause,
   then a **10-second** writing window; the run advances automatically, and **Next word** skips only
-  the remaining window. There is no replay, and the spelling is never shown.
+  the remaining window. There is no replay, and the spelling is never shown. The word's authored
+  image (or its emoji) and its Chinese meaning are visible for the whole reading and writing
+  window; the English spelling, phonetic and definitions are never rendered.
 - **Assessment only:** dictation writes no progress, XP, streak, completed-session count, Care
   Token cadence or badge fact. Its only output is a dictation record.
 - **Photo:** a photo of the paper is **required** after the last word. The browser normalises it
@@ -1088,6 +1090,7 @@ export const config = {
 | **MVP** | Character creation gate; strong install prompt; topics and day-sized packs with no fixed counts; bilingual content and UI; all 5 practice modes; per-pack word introductions; escalating hints; Collection + Word Book tabs; streaks with 7-day grace; derived character with XP/stage and sleep/wake; Care Tokens (freeze and quick wake); SM-2-lite and daily session builder; Monthly Review (28 days, cap 20); D1 content and user storage; Web Speech + IPA fallback; word images (R2 URL) with emoji fallback and 8 buddy portraits; per-user metrics for badges; Cloudflare Pages and Worker hosting; hash routing; Vitest domain, model, database, and host tiers. |
 | **Mission 4** | Free Practice (feature 34), Exam Mode (35), Topic Status (36), and Badges (37) per this amendment. |
 | **Mission 5** | Session and Home defects (39–40), pack validation (41), paper dictation with its review (42–43), and Free Practice word lists (44) per this amendment. |
+| **Mission 6** | Random Free Practice (45), quiz word images (46), Free Practice word icons (47), and dictation picture/meaning clues (48) per this amendment. |
 | **Phase 2** | Tricky Words; additional topics/packs; richer stage animations; spaced-repetition refinements; notification-free reminders. |
 | **Phase 3** | Facilitator panel (focus list, custom words, import); story mode; timed challenges; speaking practice; phrases and sentences; native packaging. |
 | **Future** | Co-op/team mode; parent/teacher reporting over the Mission 3 admin portal. |

@@ -18,6 +18,10 @@ export interface DictationWord {
   readonly text: string
   /** Derived from live pack membership; used to keep the pool in one topic. */
   readonly topicIds: readonly string[]
+  /** The run clues; in memory only, never sent to the Worker. */
+  readonly image?: string | null
+  readonly emoji?: string
+  readonly meaningZh?: string
 }
 
 /** The words of `topicId` that already have a progress row. */

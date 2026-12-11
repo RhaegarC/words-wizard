@@ -1802,6 +1802,34 @@ a:focus-visible,
   font-size: 23px;
 }
 
+.dictation-clue {
+  margin: 10px 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.dictation-clue-art {
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
+
+.dictation-clue-emoji {
+  font-size: 64px;
+  line-height: 1;
+}
+
+.dictation-clue-meaning {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 800;
+}
+
 .dictation-countdown {
   margin: 8px 0;
   color: var(--purple);
@@ -1842,11 +1870,21 @@ a:focus-visible,
 
 .free-pack-word {
   padding: 2px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border-radius: 999px;
   background: #f0ecfb;
   color: var(--purple);
   font-size: 10px;
   font-weight: 800;
+}
+
+.free-pack-word .word-artwork {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  font-size: 11px;
 }
 
 .dictation-list {
