@@ -1,4 +1,5 @@
 import { Icon } from "../components/Icon"
+import { WordArtwork } from "../components/WordArtwork"
 import { useProfileProgress } from "../components/useProfileProgress"
 import { getAllPacks, getAllWords } from "../content"
 import { config } from "@shared/config"
@@ -165,6 +166,11 @@ function PackCard({
           <span className="free-pack-words">
             {words.map((word) => (
               <span key={word.id} className="free-pack-word">
+                <WordArtwork
+                  word={word}
+                  alt=""
+                  className="free-pack-word-art"
+                />
                 {word.text}
               </span>
             ))}

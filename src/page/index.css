@@ -1842,11 +1842,21 @@ a:focus-visible,
 
 .free-pack-word {
   padding: 2px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border-radius: 999px;
   background: #f0ecfb;
   color: var(--purple);
   font-size: 10px;
   font-weight: 800;
+}
+
+.free-pack-word .word-artwork {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  font-size: 11px;
 }
 
 .dictation-list {
