@@ -344,7 +344,7 @@ history**.
 The photo is fetched with the staff bearer token and rendered from an object URL; no photo URL is
 ever written into an `<img src>`. Any teacher or admin may read any child's records until classes
 exist; that interim scope and its privacy review are recorded in
-[features/43-dictation-review.md](features/43-dictation-review.md).
+[features/archive/mission-5/43-dictation-review.md](features/archive/mission-5/43-dictation-review.md).
 
 ## 6. Shared behaviours
 
