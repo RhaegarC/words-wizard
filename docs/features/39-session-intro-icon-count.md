@@ -1,6 +1,6 @@
 # Feature 39 — Session intro icon count
 
-> Priority: High (bug) · Mission 5 · **Status: Specced**
+> Priority: High (bug) · Mission 5 · **Status: In review — [PR #138](https://github.com/RhaegarC/words-wizard/pull/138)**
 > Depends on: 07 (the session plan), 11 (Home and the session landing), 34 (the practice hub).
 > Blocks: none.
 > Source of truth: [Mission 5 sprint](00-mission-5-sprint.md).
@@ -93,12 +93,12 @@ Rejected alternatives:
 
 ## Acceptance criteria
 
-- [ ] A five-word daily plan renders exactly five tiles; a one-word plan renders one; a ten-word
+- [x] A five-word daily plan renders exactly five tiles; a one-word plan renders one; a ten-word
       plan renders six.
-- [ ] A comprehensive entry never adds a tile for a word that is already represented.
-- [ ] Tiles follow plan order and are distinct by `wordId`.
-- [ ] The count labels, chips and estimated minutes are unchanged.
-- [ ] The helper is covered by unit tests and the screen uses it; no second slice remains.
+- [x] A comprehensive entry never adds a tile for a word that is already represented.
+- [x] Tiles follow plan order and are distinct by `wordId`.
+- [x] The count labels, chips and estimated minutes are unchanged.
+- [x] The helper is covered by unit tests and the screen uses it; no second slice remains.
 
 ## Test plan
 

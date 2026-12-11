@@ -13,6 +13,7 @@ import {
   isLastExercise,
   localDateKey,
   previewSession,
+  previewWordIds,
   screenCount,
   sessionReducer,
   sessionSeed,
@@ -21,6 +22,7 @@ import {
   type SessionPlan,
   type SessionSeed,
   type SessionState,
+  type SessionWordKind,
 } from "../session"
 import type {
   Pack,
@@ -642,6 +644,87 @@ describe("previewSession", () => {
       repeatCount: 5,
       caughtUp: false,
     })
+  })
+})
+
+/** A plan made only of the word entries the preview reads. */
+function planOfEntries(
+  entries: readonly (readonly [string, SessionWordKind])[],
+): SessionPlan {
+  return {
+    words: entries.map(([wordId, kind]) => ({ wordId, kind, modes: [] })),
+    caughtUp: false,
+    introductions: [],
+  }
+}
+
+describe("previewWordIds", () => {
+  it("returns one id per word when comprehensive entries repeat them", () => {
+    const plan = planOfEntries([
+      ["w1", "new"],
+      ["w2", "new"],
+      ["w3", "new"],
+      ["w4", "new"],
+      ["w5", "new"],
+      ["w1", "comprehensive"],
+      ["w2", "comprehensive"],
+      ["w3", "comprehensive"],
+      ["w4", "comprehensive"],
+      ["w5", "comprehensive"],
+    ])
+
+    expect(previewWordIds(plan)).toEqual(["w1", "w2", "w3", "w4", "w5"])
+  })
+
+  it("caps the preview at six distinct words", () => {
+    const plan = planOfEntries([
+      ["w1", "new"],
+      ["w2", "new"],
+      ["w3", "new"],
+      ["w4", "new"],
+      ["w5", "new"],
+      ["w6", "new"],
+      ["w7", "new"],
+      ["w8", "new"],
+      ["w9", "new"],
+      ["w10", "new"],
+    ])
+
+    expect(previewWordIds(plan)).toEqual(["w1", "w2", "w3", "w4", "w5", "w6"])
+  })
+
+  it("follows plan order", () => {
+    const plan = planOfEntries([
+      ["w2", "new"],
+      ["w2", "comprehensive"],
+      ["w1", "new"],
+      ["w3", "review"],
+    ])
+
+    expect(previewWordIds(plan)).toEqual(["w2", "w1", "w3"])
+  })
+
+  it("returns a repeated non-comprehensive word once", () => {
+    const plan = planOfEntries([
+      ["w1", "new"],
+      ["w1", "review"],
+    ])
+
+    expect(previewWordIds(plan)).toEqual(["w1"])
+  })
+
+  it("honours a custom limit", () => {
+    const plan = planOfEntries([
+      ["w1", "new"],
+      ["w2", "new"],
+      ["w3", "new"],
+    ])
+
+    expect(previewWordIds(plan, 2)).toEqual(["w1", "w2"])
+  })
+
+  it("returns an empty array for an empty plan", () => {
+    expect(previewWordIds(planOfEntries([]))).toEqual([])
   })
 })
 

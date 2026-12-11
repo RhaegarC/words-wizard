@@ -13,3 +13,4 @@ Bugs are tracked separately from features. One file per bug; resolved bugs move 
 | 06 | [My Words collection stays empty after a session](archive/06-words-collection-empty.md) | Normal | Fixed — [PR #104](https://github.com/RhaegarC/words-wizard/pull/104) merged |
 | 07 | [The app cannot be installed to the home screen](archive/07-pwa-install.md) | Normal | Fixed — [PR #126](https://github.com/RhaegarC/words-wizard/pull/126) merged |
 | 08 | [A plural example blanks the fill-blank exercise and the page](archive/08-plural-example-blank-page.md) | Normal | Fixed — [PR #134](https://github.com/RhaegarC/words-wizard/pull/134) merged |
+| 09 | [The session landing previews more words than the plan has](09-session-preview-tile-count.md) | Normal | In review — [PR #138](https://github.com/RhaegarC/words-wizard/pull/138) |
