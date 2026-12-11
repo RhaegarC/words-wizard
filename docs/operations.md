@@ -269,7 +269,7 @@ Connect the Pages project to the same repository:
 
 | Setting | Value |
 |---|---|
-| Project | `words-wizard` |
+| Project | `words-wizard-user` |
 | Production branch | `master` |
 | Root directory | `src` |
 | Build command | `pnpm build` |
@@ -365,7 +365,7 @@ pnpm exec wrangler tail --config worker/wrangler.jsonc
 
 - **Worker:** Workers & Pages → `words-wizard-api` → Deployments → previous
   deployment → Rollback.
-- **Pages:** Workers & Pages → `words-wizard` → Deployments → previous
+- **Pages:** Workers & Pages → `words-wizard-user` → Deployments → previous
   deployment → Rollback.
 - **Database:** migrations are not rolled back. Write a forward migration and
   redeploy. A rollback that crosses a bad migration still needs that forward
