@@ -1,6 +1,6 @@
 # Feature 48 — Dictation image and meaning
 
-> Priority: High · Mission 6 · **Status: Specced**
+> Priority: High · Mission 6 · **Status: In review**
 > Depends on: 42 (the dictation run and provider).
 > Blocks: none.
 > Source of truth: [Mission 6 sprint](00-mission-6-sprint.md).
@@ -70,13 +70,13 @@ anywhere.
 
 ## Acceptance criteria
 
-- [ ] During a run, the image (or emoji/placeholder) and the Chinese meaning are visible from the
+- [x] During a run, the image (or emoji/placeholder) and the Chinese meaning are visible from the
       first reading until the window ends or Next is pressed.
-- [ ] No English spelling, phonetic, or English definition is rendered at any point in the run.
-- [ ] The saved record, the Worker payload and the review screens are unchanged; the cue fields are
+- [x] No English spelling, phonetic, or English definition is rendered at any point in the run.
+- [x] The saved record, the Worker payload and the review screens are unchanged; the cue fields are
       not persisted.
-- [ ] The speech-failure retry keeps the clue visible.
-- [ ] No API, schema, route or content change.
+- [x] The speech-failure retry keeps the clue visible.
+- [x] No API, schema, route or content change.
 
 ## Test plan
 
@@ -93,6 +93,23 @@ anywhere.
 The PRD §7.10 dictation display rule is amended: the image/emoji and Chinese meaning are shown
 during the run; the spelling is not. `docs/develop/page.md` describes the clue fields and the run
 screen. No privacy change: the clue is content, not new personal data.
+
+## Verification
+
+**Unit.** `shared/test/dictation.test.ts` — the pool and selector preserve the image, emoji and
+`meaningZh` cue fields; the existing selection/order/cap tests are unchanged.
+
+**Page.** `DictationProvider` maps the cue fields from the topic's `Word`; the run screen renders
+`DictationClue` in both the reading/writing and speech-failure states, using the image, else the
+emoji, else 📘, with the Chinese meaning and an empty image alt.
+
+**Suite.** `pnpm typecheck`, `pnpm build`, `pnpm build:portal` and `pnpm check:dist` pass; the
+frontend suites pass (72 files, 888 tests). `pnpm test`: 93 files passed, 1 skipped; **1,264 tests
+passed**, 5 skipped.
+
+**Manual.** On desktop and phone, read the clue through all three readings and the countdown, press
+Next early, and force a speech failure; confirm the clue stays and no English spelling, phonetic or
+definition appears.
 
 ## Risks
 

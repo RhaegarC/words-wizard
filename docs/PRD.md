@@ -673,7 +673,9 @@ persisted.
 - **Run:** up to **20 distinct learned words** from the current topic, chosen at random on every
   run; all of them when the pool is smaller. Each word is read **three times** with a short pause,
   then a **10-second** writing window; the run advances automatically, and **Next word** skips only
-  the remaining window. There is no replay, and the spelling is never shown.
+  the remaining window. There is no replay, and the spelling is never shown. The word's authored
+  image (or its emoji) and its Chinese meaning are visible for the whole reading and writing
+  window; the English spelling, phonetic and definitions are never rendered.
 - **Assessment only:** dictation writes no progress, XP, streak, completed-session count, Care
   Token cadence or badge fact. Its only output is a dictation record.
 - **Photo:** a photo of the paper is **required** after the last word. The browser normalises it

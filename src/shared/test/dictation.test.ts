@@ -41,6 +41,18 @@ describe("dictationPool", () => {
   it("returns an empty pool when nothing is learned", () => {
     expect(dictationPool(WORDS, new Set(), "t-a")).toEqual([])
   })
+
+  it("preserves the run cue fields through the pool and selector", () => {
+    const cue = {
+      ...WORDS[0],
+      image: "https://images.example.test/apple.webp",
+      emoji: "🍎",
+      meaningZh: "苹果",
+    }
+
+    expect(dictationPool([cue], new Set([cue.id]), "t-a")).toEqual([cue])
+    expect(selectDictationWords([cue], 1, createRng(1))).toEqual([cue])
+  })
 })
 
 describe("dictation cursor", () => {

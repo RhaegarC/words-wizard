@@ -1,12 +1,14 @@
 import { useEffect } from "react"
 
+import type { DictationWord } from "@shared/dictation"
+
 import { useDictation } from "../dictation/DictationProvider"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
 
 /**
- * The run never renders the spelling: a word position, a countdown and the
- * Next control are the whole screen. Speech is the only exposure.
+ * The run never renders the spelling. The picture (or emoji) and the Chinese
+ * meaning are the visible clues; the countdown and Next complete the screen.
  */
 export function DictationRunScreen() {
   const { t } = useLocale()
@@ -33,6 +35,7 @@ export function DictationRunScreen() {
   }
 
   const total = selected.length
+  const word = selected[index]
 
   if (phase === "speech-error") {
     return (
@@ -40,6 +43,7 @@ export function DictationRunScreen() {
         <span className="eyebrow">
           {t("dictation.wordOf", { current: index + 1, total })}
         </span>
+        {word === undefined ? null : <DictationClue word={word} />}
         <h2 className="session-title">{t("dictation.speechFailedTitle")}</h2>
         <p className="session-lead">{t("dictation.speechFailedBody")}</p>
         <button type="button" className="button primary" onClick={retrySpeech}>
@@ -60,6 +64,8 @@ export function DictationRunScreen() {
           : t("dictation.writing")}
       </h2>
 
+      {word === undefined ? null : <DictationClue word={word} />}
+
       {phase === "writing" ? (
         <p
           className="dictation-countdown"
@@ -79,5 +85,29 @@ export function DictationRunScreen() {
         {t("dictation.nextWord")}
       </button>
     </section>
+  )
+}
+
+/**
+ * The visible clue for the current word: image, else emoji, else the book
+ * placeholder, plus the Chinese meaning. The image is decorative so the
+ * accessible name never reveals the English spelling.
+ */
+function DictationClue({ word }: { word: DictationWord }) {
+  return (
+    <div className="dictation-clue">
+      {word.image ? (
+        <img src={word.image} alt="" className="dictation-clue-art" />
+      ) : (
+        <span className="dictation-clue-emoji" aria-hidden="true">
+          {word.emoji ?? "📘"}
+        </span>
+      )}
+      {word.meaningZh ? (
+        <p className="dictation-clue-meaning" lang="zh">
+          {word.meaningZh}
+        </p>
+      ) : null}
+    </div>
   )
 }

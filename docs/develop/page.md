@@ -175,7 +175,9 @@ cover a run in progress or a summary before save.
 Speech uses `speakAsync` in `src/page/speech.ts`, which resolves `ended`, `failed` or `cancelled`
 and treats a silent engine as a failure after 10 seconds. The voices-changed hook lives in
 `src/page/components/useSpeechAvailability.ts`, shared with `SessionProvider`. The spelling is never
-rendered during the run.
+rendered during the run. The current word's authored image (or emoji) and Chinese meaning are shown
+from the first reading until the window ends or Next; the cue fields are in memory only, and the
+saved snapshot remains `{wordId, text}`.
 
 The summary normalises the chosen image in `src/page/domain/photo.ts` (longest edge 1600px, JPEG
 quality 0.85) and uploads it through `ProgressProvider.saveDictation`. The record id is generated
