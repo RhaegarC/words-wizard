@@ -1,13 +1,11 @@
 # Mission 6 — Sprint Goal: "Fresh practice, visible words"
 
-> Status: **In progress — features 45–47 are done and archived; feature 48 is in review.** Each
-> feature moves to Done as its implementation PR merges, then is archived under
-> `archive/mission-6/`.
+> Status: **Mission 6 is complete.** Features 45–48 are done and archived beside this index.
 > Depends on: Mission 5 (features 39–44) complete; the session builder and Free Practice (34, 44),
 > `WordArtwork` and the content word record (12, 31), the dictation run (42), and the admin portal
 > pack contents (30).
-> Source of truth: [docs/PRD.md](../PRD.md) as amended by this mission. Where this file and a later
-> Mission 6 feature doc disagree, the feature doc wins once its design is locked.
+> Source of truth: [docs/PRD.md](../../../PRD.md) as amended by this mission. Where this file and
+> a later Mission 6 feature doc disagree, the feature doc wins once its design is locked.
 
 ## Goal
 
@@ -46,18 +44,18 @@ session seeding and rendering, plus one direct-emoji surface in the admin portal
 
 ## Definition of Done
 
-- [ ] Two consecutive Free Practice runs for the same profile, pack and day show a different mode
+- [x] Two consecutive Free Practice runs for the same profile, pack and day show a different mode
       assignment; a re-render or resume of one run keeps its own.
-- [ ] Daily sessions and monthly reviews keep their deterministic plan for the local day.
-- [ ] Every quiz/practice surface shows an authored image when one exists and the emoji only as the
+- [x] Daily sessions and monthly reviews keep their deterministic plan for the local day.
+- [x] Every quiz/practice surface shows an authored image when one exists and the emoji only as the
       fallback; the session intro/starting screen is unchanged.
-- [ ] The admin portal's pack contents rows show the image when one exists, otherwise the emoji.
-- [ ] Every Free Practice word chip shows its word's image or emoji beside the text; disabled cards
+- [x] The admin portal's pack contents rows show the image when one exists, otherwise the emoji.
+- [x] Every Free Practice word chip shows its word's image or emoji beside the text; disabled cards
       show none.
-- [ ] During a dictation run the image/emoji and Chinese meaning are visible for the whole reading
+- [x] During a dictation run the image/emoji and Chinese meaning are visible for the whole reading
       and writing window, and no spelling, phonetic or English definition is ever shown.
-- [ ] Both locales still pass parity; no schema, API or content change.
-- [ ] Each feature has tests in its tier, and the PRD and developer docs are updated with its
+- [x] Both locales still pass parity; no schema, API or content change.
+- [x] Each feature has tests in its tier, and the PRD and developer docs are updated with its
       implementation.
 
 ## Features
@@ -66,12 +64,12 @@ Mission 5 ends at feature 44, so Mission 6 claims **45 onwards**.
 
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
-| 45 | [Random Free Practice](archive/mission-6/45-random-free-practice.md) — a fresh mode assignment on every run | Done — [PR #154](https://github.com/RhaegarC/words-wizard/pull/154) merged | 07–09, 34 |
-| 46 | [Quiz word images](archive/mission-6/46-quiz-word-images.md) — authored images in quizzes and portal pack rows, emoji only as fallback | Done — [PR #155](https://github.com/RhaegarC/words-wizard/pull/155) merged | 12, 31, 30 |
-| 47 | [Free Practice word icons](archive/mission-6/47-free-practice-word-icons.md) — an image/emoji icon on each word chip | Done — [PR #158](https://github.com/RhaegarC/words-wizard/pull/158) merged | 34, 44 |
-| 48 | [Dictation image and meaning](48-dictation-image-meaning.md) — show the picture and Chinese meaning during the run, never the spelling | In review — [PR #160](https://github.com/RhaegarC/words-wizard/pull/160) | 42 |
+| 45 | [Random Free Practice](45-random-free-practice.md) — a fresh mode assignment on every run | Done — [PR #154](https://github.com/RhaegarC/words-wizard/pull/154) merged | 07–09, 34 |
+| 46 | [Quiz word images](46-quiz-word-images.md) — authored images in quizzes and portal pack rows, emoji only as fallback | Done — [PR #155](https://github.com/RhaegarC/words-wizard/pull/155) merged | 12, 31, 30 |
+| 47 | [Free Practice word icons](47-free-practice-word-icons.md) — an image/emoji icon on each word chip | Done — [PR #158](https://github.com/RhaegarC/words-wizard/pull/158) merged | 34, 44 |
+| 48 | [Dictation image and meaning](48-dictation-image-meaning.md) — show the picture and Chinese meaning during the run, never the spelling | Done — [PR #160](https://github.com/RhaegarC/words-wizard/pull/160) merged | 42 |
 
-Features 45–47 live in `archive/mission-6/`; feature 48 remains beside this index.
+Features 45–48 live beside this index in `archive/mission-6/`.
 
 ## Sequencing caveats
 
