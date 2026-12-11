@@ -259,6 +259,9 @@ Topic
   practice; a longer pack simply spans several days.
 - **A word may belong to packs of several topics.** It is introduced anew in each pack;
   mastery and scheduling stay at word level, keyed by `wordId`.
+- **Within one topic, a word belongs to at most one live pack.** The topic sequence introduces it
+  once; the admin write path and the content validator both enforce the rule. Sharing the same
+  word across different topics remains allowed.
 - All topics are choosable from the start unless archived.
 - Within a topic, packs are ordered by `packs.sort_order` (the API calls it `Pack.order`). The
   first is open; each later pack unlocks when **every word of the previous pack has been
@@ -366,7 +369,8 @@ Pack {
   as migration SQL.
 - **Validation** runs against the assembled D1 bundle. Structural rules always apply: unique
   ids, unique case-insensitive headwords, resolving references, non-empty bilingual fields,
-  paired examples, levels 1–3, every served word in at least one pack, contiguous positions.
+  paired examples, levels 1–3, every served word in at least one pack, contiguous positions, and
+  one live pack per word per topic.
   Editorial rules apply at `dataset = 'final'`: Cambridge allowlist, abstract/emotional coverage,
   first example containing the headword, forbidden IP terms. There are no fixed topic, pack, or
   word counts.

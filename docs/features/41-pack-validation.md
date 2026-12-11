@@ -1,6 +1,6 @@
 # Feature 41 — Pack validation
 
-> Priority: Medium · Mission 5 · **Status: Specced**
+> Priority: Medium · Mission 5 · **Status: In review**
 > Depends on: 29 (topics and packs), 30 (word library and membership), 21–23 (Worker, D1 and the
 > admin write path).
 > Blocks: none, but it should land before 42 so a topic's dictation pool never repeats a word.
@@ -124,18 +124,18 @@ section. The query is documented in `docs/operations.md` beside the content chec
 
 ## Acceptance criteria
 
-- [ ] `validateContent` reports a `topic-duplicate-word` structural error when one word is in two
+- [x] `validateContent` reports a `topic-duplicate-word` structural error when one word is in two
       live packs of one topic.
-- [ ] The same word in packs of two different topics is allowed with no error.
-- [ ] The same word twice in one pack still reports `pack-duplicate-word`, not the new code.
-- [ ] `PUT /packs/:id/membership` rejects a save that introduces a duplicate with `422` and the
+- [x] The same word in packs of two different topics is allowed with no error.
+- [x] The same word twice in one pack still reports `pack-duplicate-word`, not the new code.
+- [x] `PUT /packs/:id/membership` rejects a save that introduces a duplicate with `422` and the
       issue message; an unrelated membership save still succeeds.
-- [ ] Restoring a pack or topic whose membership would create a duplicate is refused with the same
+- [x] Restoring a pack or topic whose membership would create a duplicate is refused with the same
       message; restoring it when there is no duplicate still succeeds, even with unrelated
       warnings.
-- [ ] The pack picker does not offer an active word that another live pack of the same topic
+- [x] The pack picker does not offer an active word that another live pack of the same topic
       already holds, and explains why.
-- [ ] The production audit is empty before the rule is enabled.
+- [x] The production audit is empty before the rule is enabled.
 
 ## Test plan
 
@@ -176,6 +176,40 @@ section. The query is documented in `docs/operations.md` beside the content chec
   `pack_words` and `packs`, which SQLite cannot express without a trigger or a denormalized topic
   column. The rule is therefore save-time, not a database constraint; the audit and the picker keep
   the window small. This seam is stated rather than hidden.
+
+## Verification
+
+**Production audit.** 2026-12-11, against `v3-prod` with the query above:
+
+```bash
+pnpm exec wrangler d1 execute DB --remote --config worker/wrangler.jsonc --command "<the SELECT>"
+```
+
+The result set was **empty** (`[]`, 1,100 rows read), so no pre-existing duplicate blocks the rule.
+
+**Tests.**
+
+- `shared/test/content/validate.test.ts` — same-topic duplicate is a structural
+  `topic-duplicate-word` naming the word, both packs and the topic; a cross-topic share stays
+  valid; the existing exact-array assertion keeps an in-pack repeat on `pack-duplicate-word`.
+- `worker/test/content.test.ts` — an archived pack's duplicate membership is dropped by the bundle
+  mapper, so the validator never sees it.
+- `portal/test/membership.test.ts` — the topic-assigned set excludes the current pack, archived
+  packs and other topics.
+- `worker/test/admin.test.ts` — a conflicting membership save answers `422` with the issue and
+  writes nothing; a cross-topic save succeeds; a conflicting pack or topic restore is refused; a
+  restore whose only finding is a warning still succeeds.
+
+**Suite.** `pnpm test`: 86 files passed, 1 skipped; 1,203 tests passed, 5 skipped. Two
+environment failures under parallel load — a 5-second timeout in `host.test.ts` and a Windows
+`EBUSY` on temp cleanup in `clientSeam.test.ts` — both pass on an isolated re-run (13 tests).
+`pnpm typecheck`, `pnpm build`, `pnpm build:portal` and `pnpm check:dist` pass.
+
+**Manual.** In the portal, search a word held by another pack of the same topic and confirm it is
+not offered; save the same word with a stale client and confirm the issue list renders the server
+message; restore a conflicting archived pack and confirm the refusal.
+
+No schema or migration change.
 
 ## Out of scope
 

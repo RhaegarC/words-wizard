@@ -315,6 +315,23 @@ function warningsOnly(rows: ContentRows): readonly ContentIssue[] {
   return checkProposal(toContentBundle(rows)).warnings
 }
 
+/**
+ * A restore is allowed to surface pre-existing imperfections, but it must not
+ * make a same-topic duplicate live. Only that finding blocks; everything else
+ * stays a warning so an imperfect row is never trapped in the archive.
+ */
+function requireNoTopicDuplicates(
+  rows: ContentRows,
+): readonly ContentIssue[] {
+  const check = checkProposal(toContentBundle(rows))
+  const duplicates = check.errors.filter(
+    (issue) => issue.code === "topic-duplicate-word",
+  )
+
+  if (duplicates.length > 0) throw new ContentValidationError(duplicates)
+  return check.warnings
+}
+
 function sameIds(left: readonly string[], right: readonly string[]): boolean {
   if (left.length !== right.length) return false
 
@@ -1021,7 +1038,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
     }
 
     const proposed = replaceMembership(rows, pack.id, input.ids)
-    const warnings = warningsOnly(proposed)
+    const warnings = requireValidProposal(proposed)
     const current = membershipIds(rows, pack.id)
 
     if (sameOrder(current, input.ids)) {
@@ -1112,7 +1129,7 @@ function registerArchiveRoutes<T extends TopicRow | PackRow>(
 
     const now = Date.now()
     const restored: T = { ...row, archived_at: null }
-    const warnings = warningsOnly(target.replace(rows, restored))
+    const warnings = requireNoTopicDuplicates(target.replace(rows, restored))
     const nextVersion = bumpContentVersion(version)
 
     await db.batch([

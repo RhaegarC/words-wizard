@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from "react"
 
 import type { AdminSnapshot } from "../../shared/admin"
 import { MAX_MEMBERSHIP } from "../../shared/adminWrite"
-import { addMembers, isDirty, removeMember } from "../membership"
+import {
+  addMembers,
+  isDirty,
+  removeMember,
+  topicAssignedWordIds,
+} from "../membership"
 import { moveId } from "../order"
 import { setLeaveGuard } from "../unsaved"
 import {
@@ -74,9 +79,25 @@ export function PackContents({
     return () => window.removeEventListener("beforeunload", onBeforeUnload)
   }, [dirty])
 
+  const topicAssigned = useMemo(
+    () =>
+      pack === undefined
+        ? new Set<string>()
+        : topicAssignedWordIds(
+            snapshot.packs,
+            snapshot.memberships,
+            pack.topicId,
+            pack.id,
+          ),
+    [snapshot.packs, snapshot.memberships, pack],
+  )
+
   const candidates = useMemo(
-    () => (pack === undefined ? [] : pickerWords(snapshot, draft, query)),
-    [snapshot, draft, query, pack],
+    () =>
+      pack === undefined
+        ? []
+        : pickerWords(snapshot, draft, query, topicAssigned),
+    [snapshot, draft, query, pack, topicAssigned],
   )
 
   const words = useMemo(
@@ -312,11 +333,14 @@ export function PackContents({
             placeholder="Search headword, meaning, or tag…"
             aria-label="Search the word library"
           />
+          <p className="mt-1 text-[11px] text-[var(--admin-muted)]">
+            Words already in another pack in this topic are not offered.
+          </p>
 
           {candidates.length === 0 ? (
             <p className="mt-4 text-xs text-[var(--admin-muted)]">
               {query.trim() === ""
-                ? "Every library word is already in this pack."
+                ? "Every library word is already in this pack or in another pack of this topic."
                 : "No library word matches. Create it above if it is new."}
             </p>
           ) : (
@@ -402,17 +426,27 @@ function membershipOf(snapshot: AdminSnapshot, packId: string): string[] {
   ]
 }
 
-/** Active words not already in the draft, filtered by the search text. */
+/**
+ * Active words not already in the draft or assigned to another live pack of
+ * the same topic, filtered by the search text. A word held by an archived
+ * pack stays offerable; the restore is what refuses the conflict.
+ */
 function pickerWords(
   snapshot: AdminSnapshot,
   draft: readonly string[],
   query: string,
+  topicAssigned: ReadonlySet<string>,
 ): AdminSnapshot["words"] {
   const key = query.trim().toLowerCase()
   const inDraft = new Set(draft)
 
   return snapshot.words
-    .filter((word) => word.archivedAt === null && !inDraft.has(word.id))
+    .filter(
+      (word) =>
+        word.archivedAt === null &&
+        !inDraft.has(word.id) &&
+        !topicAssigned.has(word.id),
+    )
     .filter(
       (word) =>
         key === "" ||

@@ -157,6 +157,33 @@ export function validateContent(
     }
   }
 
+  // A word appears in at most one live pack per topic. Cross-topic sharing is
+  // by design, so the key is (topicId, wordId), not wordId alone.
+  const firstPackByTopicWord = new Map<string, Map<string, string>>()
+
+  for (const pack of bundle.packs) {
+    const assigned =
+      firstPackByTopicWord.get(pack.topicId) ?? new Map<string, string>()
+
+    for (const wordId of pack.wordIds) {
+      const firstPackId = assigned.get(wordId)
+
+      if (firstPackId === undefined) {
+        assigned.set(wordId, pack.id)
+      } else if (firstPackId !== pack.id) {
+        // A repeat inside one pack is the older, narrower rule above.
+        error(
+          "topic-duplicate-word",
+          "packs",
+          pack.id,
+          `Word "${wordId}" appears in packs "${firstPackId}" and "${pack.id}" of topic "${pack.topicId}".`,
+        )
+      }
+    }
+
+    firstPackByTopicWord.set(pack.topicId, assigned)
+  }
+
   for (const word of bundle.words) {
     if (word.topicIds.length === 0) {
       error(
