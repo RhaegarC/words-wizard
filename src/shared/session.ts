@@ -219,6 +219,34 @@ export function estimatedMinutes(plan: SessionPlan): number {
   return Math.max(5, Math.ceil(seconds / 60 / 5) * 5)
 }
 
+/**
+ * One id per distinct practice word, in plan order, capped at `limit`.
+ *
+ * The plan carries a comprehensive entry per word in addition to the learning
+ * entries, so counting plan entries would promise more artwork tiles than the
+ * session has words. Deduplicating by id also covers any future kind that
+ * repeats a word.
+ */
+export function previewWordIds(plan: SessionPlan, limit = 6): string[] {
+  const seen = new Set<string>()
+  const ids: string[] = []
+
+  for (const entry of plan.words) {
+    if (entry.kind === "comprehensive" || seen.has(entry.wordId)) {
+      continue
+    }
+
+    seen.add(entry.wordId)
+    ids.push(entry.wordId)
+
+    if (ids.length >= limit) {
+      break
+    }
+  }
+
+  return ids
+}
+
 export function answerAttempt(
   state: AttemptState,
   correct: boolean,

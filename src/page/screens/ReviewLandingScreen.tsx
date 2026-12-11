@@ -1,6 +1,7 @@
 import { Icon } from "../components/Icon"
 import { WordArtwork } from "../components/WordArtwork"
 import { getWord } from "../content"
+import { previewWordIds } from "@shared/session"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
 import { useSession } from "../session/SessionProvider"
@@ -54,9 +55,8 @@ export function ReviewLandingScreen() {
     )
   }
 
-  const previewWords = plan.words
-    .slice(0, 6)
-    .map((entry) => getWord(entry.wordId))
+  const previewWords = previewWordIds(plan)
+    .map((wordId) => getWord(wordId))
     .filter((word) => word !== undefined)
 
   return (
