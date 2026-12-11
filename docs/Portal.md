@@ -50,6 +50,8 @@ Topic  (e.g. “Craft & Build”)
   meanings, definitions, examples), a level, tags, an emoji, and an optional image.
 - A word can belong to **many packs**, across different topics. Editing “box” in the word library
   changes it everywhere it appears.
+- Within one topic, a word appears in **at most one live pack**. The pack picker does not offer a
+  word another live pack of the topic already holds; sharing across topics stays allowed.
 - A pack's words are **ordered**; the order is what a child sees.
 
 Lifecycle rules the interface must express:
@@ -218,7 +220,9 @@ words** button. Then an ordered list of word rows:
 
 **Add words** opens a search dialog: a search field (English or Chinese), a scrollable list of
 library words with checkbox selection, showing which are already in the pack (disabled), and an
-**Add selected** button. Words can be added in bulk.
+**Add selected** button. Words can be added in bulk. A word another live pack of the same topic
+already holds is not offered, with a note under the search saying so; the same word in another
+topic remains available.
 
 The list is a working draft: reordering, adding, and removing change the list immediately, and a
 sticky footer offers **Save changes** (primary) and **Discard changes** (secondary). Leaving with

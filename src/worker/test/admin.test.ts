@@ -346,6 +346,40 @@ function insertArchivedWord(id: string, text: string): void {
   )
 }
 
+/** A pack row in a state only a pre-feature database could hold. */
+function insertArchivedPack(
+  id: string,
+  topicId: string,
+  wordId: string,
+): void {
+  worker.query(
+    `INSERT INTO packs (id, topic_id, title, title_zh, sort_order, created_at, updated_at, archived_at) VALUES ('${id}', '${topicId}', '${id}', '${id}', 900, 0, 0, 900);`,
+  )
+  worker.query(
+    `INSERT INTO pack_words (pack_id, word_id, position) VALUES ('${id}', '${wordId}', 1);`,
+  )
+}
+
+function insertArchivedTopic(id: string): void {
+  worker.query(
+    `INSERT INTO topics (id, title, title_zh, icon, description, description_zh, sort_order, created_at, updated_at, archived_at) VALUES ('${id}', '${id}', '${id}', 'T', 'd', 'd', 900, 0, 0, 900);`,
+  )
+}
+
+function insertLivePack(id: string, topicId: string): void {
+  worker.query(
+    `INSERT INTO packs (id, topic_id, title, title_zh, sort_order, created_at, updated_at, archived_at) VALUES ('${id}', '${topicId}', '${id}', '${id}', 900, 0, 0, NULL);`,
+  )
+}
+
+interface ValidationErrorBody {
+  readonly error?: {
+    readonly code?: string
+    readonly message?: string
+    readonly issues?: ReadonlyArray<{ code: string; message: string }>
+  }
+}
+
 interface WordWriteResult {
   readonly contentVersion: string
   readonly warnings: ReadonlyArray<{ code: string; message: string }>
@@ -1148,6 +1182,162 @@ describe("pack membership", () => {
 
     expect(response.status).toBe(200)
     expect(result.contentVersion).toBe(before)
+    expect(await currentVersion()).toBe(before)
+  })
+})
+
+describe("topic duplicate words", () => {
+  it("rejects membership that duplicates a word from another live pack in the topic", async () => {
+    const topic = await createTopic("Feature 41 Membership Duplicate")
+    const first = await createPack(topic.topic!.id, "First Pack")
+    const second = await createPack(topic.topic!.id, "Second Pack")
+    const word = await createWord("Numbat")
+
+    expect(
+      (
+        await saveMembership(
+          first.pack!.id,
+          [word.word!.id],
+          await currentVersion(),
+        )
+      ).status,
+    ).toBe(200)
+
+    const before = await currentVersion()
+    const response = await saveMembership(
+      second.pack!.id,
+      [word.word!.id],
+      before,
+    )
+    const body = (await response.json()) as ValidationErrorBody
+
+    expect(response.status).toBe(422)
+    expect(body.error?.code).toBe("validation_failed")
+
+    const issue = body.error?.issues?.find(
+      (candidate) => candidate.code === "topic-duplicate-word",
+    )
+    expect(issue?.message).toContain(first.pack!.id)
+    expect(issue?.message).toContain(second.pack!.id)
+    expect(issue?.message).toContain(word.word!.id)
+
+    expect(await currentVersion()).toBe(before)
+    const snapshot = await snapshotFor(teacherToken)
+    expect(membershipOf(snapshot, second.pack!.id)).toEqual([])
+  })
+
+  it("allows the same word in a pack of another topic", async () => {
+    const topicA = await createTopic("Feature 41 Share A")
+    const topicB = await createTopic("Feature 41 Share B")
+    const packA = await createPack(topicA.topic!.id, "A Pack")
+    const packB = await createPack(topicB.topic!.id, "B Pack")
+    const word = await createWord("Raccoon")
+
+    const first = await saveMembership(
+      packA.pack!.id,
+      [word.word!.id],
+      await currentVersion(),
+    )
+    expect(first.status).toBe(200)
+
+    const second = await saveMembership(
+      packB.pack!.id,
+      [word.word!.id],
+      await currentVersion(),
+    )
+    expect(second.status).toBe(200)
+  })
+
+  it("refuses to restore an archived pack that would duplicate a word", async () => {
+    const topic = await createTopic("Feature 41 Restore Pack")
+    const live = await createPack(topic.topic!.id, "Live Pack")
+    const word = await createWord("Salamander")
+
+    expect(
+      (
+        await saveMembership(
+          live.pack!.id,
+          [word.word!.id],
+          await currentVersion(),
+        )
+      ).status,
+    ).toBe(200)
+
+    const archivedId = "f41-p-archived-conflict"
+    insertArchivedPack(archivedId, topic.topic!.id, word.word!.id)
+
+    const before = await currentVersion()
+    const response = await call(`/v1/admin/packs/${archivedId}/restore`, {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: `"${before}"`,
+    })
+    const body = (await response.json()) as ValidationErrorBody
+
+    expect(response.status).toBe(422)
+    expect(
+      body.error?.issues?.some(
+        (candidate) => candidate.code === "topic-duplicate-word",
+      ),
+    ).toBe(true)
+    expect(await currentVersion()).toBe(before)
+
+    const snapshot = await snapshotFor(teacherToken)
+    expect(
+      snapshot.packs.find((row) => row.id === archivedId)?.archivedAt,
+    ).toEqual(expect.any(Number))
+  })
+
+  it("restores an archived pack when its only finding is a warning", async () => {
+    const topic = await createTopic("Feature 41 Restore Warnings")
+    const pack = await createPack(topic.topic!.id, "Empty Pack")
+
+    const archived = await call(`/v1/admin/packs/${pack.pack!.id}/archive`, {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: `"${await currentVersion()}"`,
+    })
+    expect(archived.status).toBe(200)
+
+    const restored = await call(`/v1/admin/packs/${pack.pack!.id}/restore`, {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: `"${await currentVersion()}"`,
+    })
+    const result = (await restored.json()) as MembershipWriteResult
+
+    expect(restored.status).toBe(200)
+    expect(result.warnings.map((warning) => warning.code)).toContain(
+      "pack-no-words",
+    )
+  })
+
+  it("refuses to restore an archived topic whose packs would duplicate a word", async () => {
+    const topicId = "f41-t-archived-conflict"
+    insertArchivedTopic(topicId)
+
+    const word = await createWord("Tarantula")
+    const firstPack = "f41-p-topic-first"
+    const secondPack = "f41-p-topic-second"
+    insertLivePack(firstPack, topicId)
+    insertLivePack(secondPack, topicId)
+    addToPack(firstPack, word.word!.id, 1)
+    addToPack(secondPack, word.word!.id, 1)
+
+    const before = await currentVersion()
+    const response = await call(`/v1/admin/topics/${topicId}/restore`, {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: `"${before}"`,
+    })
+    const body = (await response.json()) as ValidationErrorBody
+
+    expect(response.status).toBe(422)
+    expect(
+      body.error?.issues?.some(
+        (candidate) => candidate.code === "topic-duplicate-word",
+      ),
+    ).toBe(true)
     expect(await currentVersion()).toBe(before)
   })
 })

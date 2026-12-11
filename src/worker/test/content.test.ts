@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import { validateContent } from "../../shared/content/validate"
+
 import {
   ContentUnavailableError,
   contentEtag,
@@ -189,6 +191,17 @@ describe("toContentBundle", () => {
     const bundle = toContentBundle(rows())
 
     expect(bundle.packs.map((item) => item.id)).toEqual(["p1", "p2", "p3"])
+  })
+
+  it("drops an archived pack's duplicate membership before validation", () => {
+    // p1 and p-archived both list w1 in t1; only p1 is live.
+    const bundle = toContentBundle(rows())
+
+    expect(
+      validateContent(bundle).filter(
+        (issue) => issue.code === "topic-duplicate-word",
+      ),
+    ).toEqual([])
   })
 
   it("orders a pack's words by position, not by id or insertion", () => {

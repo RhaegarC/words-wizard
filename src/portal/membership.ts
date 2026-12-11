@@ -30,3 +30,46 @@ export function isDirty(
 
   return draft.some((id, index) => id !== saved[index])
 }
+
+export interface PackAssignment {
+  readonly id: string
+  readonly topicId: string
+  readonly archivedAt: number | null
+}
+
+export interface PackMembership {
+  readonly packId: string
+  readonly wordIds: readonly string[]
+}
+
+/**
+ * The words held by another live pack of `topicId`. The pack being edited is
+ * excluded because its draft replaces its saved list; archived packs are
+ * excluded because the validator ignores their membership.
+ */
+export function topicAssignedWordIds(
+  packs: readonly PackAssignment[],
+  memberships: readonly PackMembership[],
+  topicId: string,
+  currentPackId: string,
+): Set<string> {
+  const packIds = new Set(
+    packs
+      .filter(
+        (pack) =>
+          pack.topicId === topicId &&
+          pack.archivedAt === null &&
+          pack.id !== currentPackId,
+      )
+      .map((pack) => pack.id),
+  )
+  const assigned = new Set<string>()
+
+  for (const entry of memberships) {
+    if (!packIds.has(entry.packId)) continue
+
+    for (const wordId of entry.wordIds) assigned.add(wordId)
+  }
+
+  return assigned
+}

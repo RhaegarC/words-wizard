@@ -317,6 +317,39 @@ role is stored as `user` and shows Access Denied. Attach the custom domain
 `https://wordsadmin.nioh.uk/` on the shared registration. The portal never
 stores data of its own — it reads the same D1 database through the Worker.
 
+### Pack content checks
+
+A word may appear in at most one live pack of a topic; the same word in packs
+of different topics is allowed. The rule is enforced when a proposal is
+validated, so a pre-existing duplicate would block unrelated admin saves. Run
+this read-only audit against production **before** the rule is enabled, and
+again after any bulk content import:
+
+```sql
+SELECT t.id AS topic_id, pw.word_id, COUNT(*) AS pack_count,
+       GROUP_CONCAT(p.id) AS pack_ids
+FROM pack_words pw
+JOIN packs p ON p.id = pw.pack_id
+JOIN topics t ON t.id = p.topic_id
+JOIN words w ON w.id = pw.word_id
+WHERE p.archived_at IS NULL
+  AND t.archived_at IS NULL
+  AND w.archived_at IS NULL
+GROUP BY t.id, pw.word_id
+HAVING COUNT(*) > 1;
+```
+
+```bash
+cd src
+pnpm exec wrangler d1 execute DB --remote --config worker/wrangler.jsonc \
+  --command "<the SELECT above>"
+```
+
+An empty result is the expected state. For each returned row, open the named
+packs in the admin portal and remove the word from all but one; membership is
+saved as a full ordered list. Record the audit date and result in the change
+that enables or re-checks the rule.
+
 ## CI
 
 Pull requests to `develop` run `.github/workflows/ci.yml`:
