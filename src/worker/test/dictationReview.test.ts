@@ -172,14 +172,18 @@ beforeAll(async () => {
   ownerDelete = await postDictation(ownerToken, nextId(), ["r-w1"])
   otherRecord = await postDictation(otherToken, nextId(), ["r-w1"])
 
-  // 25 rows for the pagination walk; the list does not read the photo.
-  for (let index = 0; index < 25; index += 1) {
+  // 25 rows for the pagination walk; the list does not read the photo. One
+  // INSERT keeps this to a single wrangler process while the Worker is live.
+  const paginationRows = Array.from({ length: 25 }, (_, index) => {
     const id = `p-page-${String(index + 1).padStart(2, "0")}`
-    worker.query(
-      `INSERT INTO dictation_sessions (id, user_id, topic_id, topic_title, topic_title_zh, words, photo_key, photo_type, photo_bytes, created_at)
-       VALUES ('${id}', 'u-page', 'r-t1', 'Review topic', '复习主题', '[{"wordId":"r-w1","text":"apple"}]', 'dictation/u-page/${id}', 'image/png', 1, ${1000 + index});`,
-    )
-  }
+
+    return `('${id}', 'u-page', 'r-t1', 'Review topic', '复习主题', '[{"wordId":"r-w1","text":"apple"}]', 'dictation/u-page/${id}', 'image/png', 1, ${1000 + index})`
+  }).join(",\n")
+
+  worker.query(
+    `INSERT INTO dictation_sessions (id, user_id, topic_id, topic_title, topic_title_zh, words, photo_key, photo_type, photo_bytes, created_at)
+     VALUES ${paginationRows};`,
+  )
 }, 180_000)
 
 afterAll(async () => {
