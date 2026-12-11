@@ -66,6 +66,84 @@ export function listVoices(): readonly VoiceLike[] {
   return speechSupported() ? window.speechSynthesis.getVoices() : []
 }
 
+export type SpeechOutcome = "ended" | "failed" | "cancelled"
+
+/** Some engines never fire `onend`; a word longer than this has failed. */
+export const SPEECH_READ_TIMEOUT_MS = 10_000
+
+/**
+ * Speak one word and resolve when it ends, fails, or is cancelled. The
+ * timeout makes a silent engine a failure instead of a hung run.
+ */
+export function speakAsync(
+  text: string,
+  signal?: AbortSignal,
+): Promise<SpeechOutcome> {
+  if (signal?.aborted === true) {
+    return Promise.resolve("cancelled")
+  }
+  if (!speechSupported()) {
+    return Promise.resolve("failed")
+  }
+
+  const voices = listVoices()
+
+  if (!resolveSpeechAvailability(true, voices)) {
+    return Promise.resolve("failed")
+  }
+
+  const voice = pickEnglishVoice(voices)
+
+  return new Promise<SpeechOutcome>((resolve) => {
+    let settled = false
+    let timeout = 0
+
+    const finish = (outcome: SpeechOutcome) => {
+      if (settled) return
+      settled = true
+
+      window.clearTimeout(timeout)
+      signal?.removeEventListener("abort", onAbort)
+      utterance.onend = null
+      utterance.onerror = null
+
+      if (outcome !== "ended") {
+        window.speechSynthesis.cancel()
+      }
+
+      resolve(outcome)
+    }
+
+    const onAbort = () => finish("cancelled")
+
+    let utterance: SpeechSynthesisUtterance
+
+    try {
+      utterance = new window.SpeechSynthesisUtterance(text)
+    } catch {
+      resolve("failed")
+      return
+    }
+
+    timeout = window.setTimeout(() => finish("failed"), SPEECH_READ_TIMEOUT_MS)
+
+    utterance.lang = "en-US"
+    utterance.rate = config.speech.rate
+    utterance.pitch = config.speech.pitch
+
+    if (voice !== null) {
+      utterance.voice = voice as SpeechSynthesisVoice
+    }
+
+    utterance.onend = () => finish("ended")
+    utterance.onerror = () => finish("failed")
+    signal?.addEventListener("abort", onAbort, { once: true })
+
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(utterance)
+  })
+}
+
 /** Speak one word; returns false when the device cannot speak it. */
 export function speak(text: string): boolean {
   if (!speechSupported()) {

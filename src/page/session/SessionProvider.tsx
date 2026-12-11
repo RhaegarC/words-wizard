@@ -48,12 +48,8 @@ import type {
 import { useLocale } from "../i18n/LocaleProvider"
 import { buildHash, type Route } from "../router/routes"
 import { useRouter } from "../router/RouterContext"
-import {
-  listVoices,
-  resolveSpeechAvailability,
-  speak,
-  speechSupported,
-} from "../speech"
+import { useSpeechAvailability } from "../components/useSpeechAvailability"
+import { speak } from "../speech"
 
 import { commitSessionResult } from "./commit"
 
@@ -718,43 +714,4 @@ export function useSession(): SessionContextValue {
   }
 
   return value
-}
-
-type LiveSpeech = {
-  available: boolean
-  /** False while the browser has not produced any voices yet (iOS Safari). */
-  loaded: boolean
-}
-
-/**
- * Voices may arrive after mount (iOS Safari), so the flag is refreshed on
- * `voiceschanged`. A loaded list with no English voice disables listening.
- */
-function useSpeechAvailability(): LiveSpeech {
-  const read = (): LiveSpeech => {
-    const voices = listVoices()
-
-    return {
-      available: resolveSpeechAvailability(speechSupported(), voices),
-      loaded: voices.length > 0,
-    }
-  }
-
-  const [speech, setSpeech] = useState<LiveSpeech>(read)
-
-  useEffect(() => {
-    if (!speechSupported()) {
-      return
-    }
-
-    const update = () => setSpeech(read())
-
-    update()
-    window.speechSynthesis.addEventListener("voiceschanged", update)
-
-    return () =>
-      window.speechSynthesis.removeEventListener("voiceschanged", update)
-  }, [])
-
-  return speech
 }

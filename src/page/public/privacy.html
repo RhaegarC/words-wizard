@@ -77,6 +77,13 @@
         from progress we already keep.
       </li>
       <li>
+        Dictation records, only when a dictation run is completed: the topic
+        title, the ordered list of words, and a required photo of the handwriting
+        paper. The photo is stored in a private Cloudflare R2 bucket with no
+        public address and is visible only to the account holder and staff.
+        Dictation adds no XP, streak, session count, Care Token, or badge.
+      </li>
+      <li>
         A small set of device flags in your browser, such as whether the app is
         installed and whether read-aloud is available. These are not sent to the
         API.
@@ -91,7 +98,10 @@
       </li>
       <li>
         <strong>Cloudflare R2</strong> stores an uploaded profile photo, if there
-        is one. Cloudflare also serves the app and the API.
+        is one, and the handwriting photos of completed dictation runs. The
+        profile photo has a public read-only address; a dictation photo has no
+        public address and is streamed only to its owner or staff. Cloudflare
+        also serves the app and the API.
       </li>
       <li>
         <strong>Microsoft</strong> handles sign-in. The app never sees your
@@ -132,9 +142,10 @@
       There is no delete button in the app. A parent or account holder can ask
       for deletion through the repository issue tracker. The operator confirms
       the request, deletes the account's row in Cloudflare D1, removes the stored
-      profile photo from R2, and checks that no related rows remain. This removes
-      the profile, photo, progress, sessions, exam progress, and counters; the
-      learning content is not personal data.
+      profile photo and every dictation photo from R2, and checks that no related
+      rows remain. This removes the profile, photos, progress, sessions, exam
+      progress, counters, and dictation records; the learning content is not
+      personal data.
     </p>
     <p>
       Contact:
@@ -160,13 +171,14 @@
       <li>你选择的伙伴名字和头像、当前主题、语言、经验值、连续练习天数、关怀令牌状态，以及练习进度。</li>
       <li>练习记录，以及计数器，例如完成的练习次数、学会和掌握的单词数。计数器用于徽章和服务器规则；应用不再显示诊断页面。</li>
       <li>主题考试进度：通过了哪些部分、尝试次数、主题完成时间，以及导致某一部分失败的那个单词。我们不会保存你输入的拼写答案。徽章根据已有的进度计算。</li>
+      <li>听写记录：只有完成一次听写时才会保存，包括主题名称、按顺序排列的单词列表，以及必需的书写纸张照片。照片保存在没有公开地址的私有 Cloudflare R2 存储桶中，只有账户持有人和教职员工可以查看。听写不会增加经验值、连续天数、练习次数、关怀令牌或徽章。</li>
       <li>浏览器中的少量设备标记，例如是否已安装应用、是否支持朗读。这些不会发送到 API。</li>
     </ul>
 
     <h2>保存在哪里</h2>
     <ul>
       <li><strong>Cloudflare D1</strong> 保存 <code>oid</code>、电子邮件地址、角色、每位用户的记录，以及主题考试进度。</li>
-      <li><strong>Cloudflare R2</strong> 保存上传的头像照片（如果有）。Cloudflare 也提供应用和 API。</li>
+      <li><strong>Cloudflare R2</strong> 保存上传的头像照片（如果有），以及已完成听写的书写照片。头像照片有公开的只读地址；听写照片没有公开地址，只会提供给账户持有人或教职员工。Cloudflare 也提供应用和 API。</li>
       <li><strong>Microsoft</strong> 负责登录。应用不会看到你的密码。</li>
       <li>浏览器保存 Entra 登录状态、尚未发送的练习和设备标记。退出登录会清除这三项。</li>
     </ul>
@@ -186,7 +198,7 @@
 
     <h2>删除</h2>
     <p>
-      应用里没有删除按钮。家长或账户持有人可以通过仓库的问题页面提出删除请求。运维人员会确认请求，删除 Cloudflare D1 中该账户的记录，从 R2 移除保存的头像照片，并检查没有相关记录残留。这会删除个人档案、照片、进度、练习记录、考试进度和计数器；学习内容本身不是个人数据。
+      应用里没有删除按钮。家长或账户持有人可以通过仓库的问题页面提出删除请求。运维人员会确认请求，删除 Cloudflare D1 中该账户的记录，从 R2 移除保存的头像照片和所有听写照片，并检查没有相关记录残留。这会删除个人档案、照片、进度、练习记录、考试进度、计数器和听写记录；学习内容本身不是个人数据。
     </p>
     <p>
       联系方式：

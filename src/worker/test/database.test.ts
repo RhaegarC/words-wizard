@@ -356,13 +356,14 @@ VALUES ('${id}', '${oid}', '${kind}', '2026-10-30', '0.3.0', 0, 0, 0);`
 
 describe("user tables", () => {
   it(
-    "creates the ten user tables",
+    "creates the eleven user tables",
     () => {
       const tables = query<{ name: string }>(
         "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
       ).map((row) => row.name)
 
       for (const table of [
+        "dictation_sessions",
         "exam_attempts",
         "metric_events",
         "metrics",
@@ -539,6 +540,34 @@ describe("user tables", () => {
   )
 
   it(
+    "accepts dictation rows and enforces their checks",
+    () => {
+      execute(userInsert("db-user-dictation"))
+      execute(
+        `INSERT INTO dictation_sessions (id, user_id, topic_id, topic_title, topic_title_zh, words, photo_key, photo_type, photo_bytes, created_at)
+         VALUES ('db-dictation-ok', 'db-user-dictation', 't', 'T', 'T', '[]', 'dictation/db-user-dictation/db-dictation-ok', 'image/png', 1, 0);`,
+      )
+      expect(
+        query<{ present: number }>(
+          "SELECT COUNT(*) AS present FROM dictation_sessions WHERE id = 'db-dictation-ok'",
+        )[0]?.present,
+      ).toBe(1)
+
+      expectRefused(
+        `INSERT INTO dictation_sessions (id, user_id, topic_id, topic_title, topic_title_zh, words, photo_key, photo_type, photo_bytes, created_at)
+         VALUES ('db-dictation-type', 'db-user-dictation', 't', 'T', 'T', '[]', 'dictation/db-user-dictation/db-dictation-type', 'image/gif', 1, 0);`,
+        "SELECT COUNT(*) AS present FROM dictation_sessions WHERE id = 'db-dictation-type'",
+      )
+      expectRefused(
+        `INSERT INTO dictation_sessions (id, user_id, topic_id, topic_title, topic_title_zh, words, photo_key, photo_type, photo_bytes, created_at)
+         VALUES ('db-dictation-empty', 'db-user-dictation', 't', 'T', 'T', '[]', 'dictation/db-user-dictation/db-dictation-empty', 'image/png', 0, 0);`,
+        "SELECT COUNT(*) AS present FROM dictation_sessions WHERE id = 'db-dictation-empty'",
+      )
+    },
+    TIMEOUT,
+  )
+
+  it(
     "cascades every user-owned row when the user is deleted",
     () => {
       execute(userInsert("db-user-cascade"))
@@ -560,10 +589,15 @@ describe("user tables", () => {
       execute(
         "INSERT INTO metric_events (user_id, event_id, name, delta, created_at) VALUES ('db-user-cascade', 'event-1', 'care.freeze', 1, 0);",
       )
+      execute(
+        `INSERT INTO dictation_sessions (id, user_id, topic_id, topic_title, topic_title_zh, words, photo_key, photo_type, photo_bytes, created_at)
+         VALUES ('db-dictation-cascade', 'db-user-cascade', 't', 'T', 'T', '[]', 'dictation/db-user-cascade/db-dictation-cascade', 'image/png', 1, 0);`,
+      )
 
       execute("DELETE FROM users WHERE oid = 'db-user-cascade';")
 
       for (const table of [
+        "dictation_sessions",
         "profiles",
         "progress",
         "pack_introductions",

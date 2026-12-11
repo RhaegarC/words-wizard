@@ -14,6 +14,7 @@ export interface WorkerEnv {
   DB?: D1Database | undefined
   AVATARS?: R2Bucket | undefined
   WORD_IMAGES?: R2Bucket | undefined
+  DICTATION_PHOTOS?: R2Bucket | undefined
 }
 
 /** Validated configuration; handlers never read `WorkerEnv` directly. */
@@ -144,6 +145,12 @@ export function requireAvatars(env: WorkerEnv): R2Bucket {
 export function requireWordImages(env: WorkerEnv): R2Bucket {
   if (env.WORD_IMAGES === undefined) throw new ConfigError("WORD_IMAGES")
   return env.WORD_IMAGES
+}
+
+/** The private bucket for handwriting photos; never publicly addressable. */
+export function requireDictationPhotos(env: WorkerEnv): R2Bucket {
+  if (env.DICTATION_PHOTOS === undefined) throw new ConfigError("DICTATION_PHOTOS")
+  return env.DICTATION_PHOTOS
 }
 
 function parseOrigins(value: string): string[] {

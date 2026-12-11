@@ -11,8 +11,9 @@ teacher/admin content portal, shipped as features 28–31, recorded in
 under [src/portal/](src/portal/) at `wordsadmin.nioh.uk`, sharing the existing Entra registration
 and Worker API. Mission 4 is **complete** — features 34–38 are done and archived, in
 [docs/features/archive/mission-4/00-mission-4-sprint.md](docs/features/archive/mission-4/00-mission-4-sprint.md).
-Mission 5 is **specced** — features 39–43 cover two UI fixes, pack validation, dictation and its
-review, in [docs/features/00-mission-5-sprint.md](docs/features/00-mission-5-sprint.md).
+Mission 5 is **in progress** — features 39–41 are done and archived, feature 42 (dictation) is in
+review, and feature 43 (dictation review) remains specced, in
+[docs/features/00-mission-5-sprint.md](docs/features/00-mission-5-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
 export in [figma/](figma/) is a **read-only visual reference** — it is never edited, never imported,

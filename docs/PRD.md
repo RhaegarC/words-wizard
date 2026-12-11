@@ -150,7 +150,8 @@ more for that local day**:
 
 - English word text with the Chinese translation beside it, for example `box 盒子`
 - IPA / phonetic transcription
-- Tap-to-hear pronunciation (Web Speech API; no autoplay)
+- Tap-to-hear pronunciation (Web Speech API; no autoplay). Dictation autoplays after its Start
+  button, the one deliberate exception (§7.10).
 - Bundled illustration
 - Meaning (short gloss) and kid-friendly definition in **both English and Chinese**,
   whichever UI language is active
@@ -593,8 +594,8 @@ One token type, one currency, two spend options.
 
 ### 7.7 Free Practice
 
-- **Entry:** the Practice nav opens a hub with Daily session, Free Practice and Topic Exam.
-  Free Practice targets the **current topic**.
+- **Entry:** the Practice nav opens a hub with Daily session, Dictation, Free Practice and Topic
+  Exam. Free Practice targets the **current topic**.
 - **Selection:** the child chooses exactly **one unlocked pack** of that topic.
 - **Word set:** only words already introduced in that pack. Free Practice never introduces a
   word, shows no intro card, and does not consume the daily new-word quota.
@@ -664,6 +665,25 @@ persisted.
   the Profile title. Session and exam summaries show badges newly earned by that result; Home has
   no badge card.
 
+### 7.10 Dictation
+
+- **Entry:** a fourth Practice hub card directly after Daily session. It is disabled with a
+  reason when the current topic has no learned word (a progress row) or the device has no English
+  speech voice.
+- **Run:** up to **20 distinct learned words** from the current topic, chosen at random on every
+  run; all of them when the pool is smaller. Each word is read **three times** with a short pause,
+  then a **10-second** writing window; the run advances automatically, and **Next word** skips only
+  the remaining window. There is no replay, and the spelling is never shown.
+- **Assessment only:** dictation writes no progress, XP, streak, completed-session count, Care
+  Token cadence or badge fact. Its only output is a dictation record.
+- **Photo:** a photo of the paper is **required** after the last word. The browser normalises it
+  (longest edge 1600px, JPEG) and uploads it with the exact ordered word list. The photo is private:
+  the owner and staff may read it, and it is never publicly addressable.
+- **Record:** one row per completed run, keyed by a client-generated id, with a frozen topic title
+  and `{wordId, text}` snapshot. A repeated save with the same id returns the same record.
+- **Speech:** dictation autoplays speech; the Start tap is the user gesture. This is the one
+  deliberate exception to the tap-to-hear/no-autoplay rule.
+
 ---
 
 ## 8. Technical Architecture
@@ -706,12 +726,17 @@ the API returns and commits finished sessions back to it. See the
 | Group | Tables |
 |---|---|
 | Content | `topics`, `packs`, `words`, `pack_words`, `avatars`, `avatar_stages`, `content_meta` |
-| User | `users`, `profiles`, `progress`, `pack_introductions`, `sessions`, `session_metrics`, `metrics`, `metric_events`, `topic_exam_progress`, `exam_attempts` |
+| User | `users`, `profiles`, `progress`, `pack_introductions`, `sessions`, `session_metrics`, `metrics`, `metric_events`, `topic_exam_progress`, `exam_attempts`, `dictation_sessions` |
 
 `users.oid` is the Entra object id and the only user key. Every user-owned table
 declares `ON DELETE cascade` to `users(oid)`. `profiles` has one row per user;
 `progress` has one row per `(user_id, word_id)`; `pack_introductions` has one row per
 `(user_id, pack_id, word_id)` and drives pack unlock.
+
+`dictation_sessions` has one row per completed handwriting run, keyed by a client-generated id:
+the frozen topic titles, the ordered `{ wordId, text }` snapshot, the private R2 `photo_key` and
+its detected `photo_type` and `photo_bytes`. It cascades from `users.oid`; the photo object lives
+outside D1 and is removed by the operator procedure.
 
 `sessions.kind` is `daily`, `monthly`, or `free`. `topic_exam_progress` has one row per
 `(user_id, topic_id)`: `passed_parts`, `part_count`, `content_version`, `attempts`,
@@ -1042,6 +1067,7 @@ export const config = {
 |-------|-------|
 | **MVP** | Character creation gate; strong install prompt; topics and day-sized packs with no fixed counts; bilingual content and UI; all 5 practice modes; per-pack word introductions; escalating hints; Collection + Word Book tabs; streaks with 7-day grace; derived character with XP/stage and sleep/wake; Care Tokens (freeze and quick wake); SM-2-lite and daily session builder; Monthly Review (28 days, cap 20); D1 content and user storage; Web Speech + IPA fallback; word images (R2 URL) with emoji fallback and 8 buddy portraits; per-user metrics for badges; Cloudflare Pages and Worker hosting; hash routing; Vitest domain, model, database, and host tiers. |
 | **Mission 4** | Free Practice (feature 34), Exam Mode (35), Topic Status (36), and Badges (37) per this amendment. |
+| **Mission 5** | Session and Home defects (39–40), pack validation (41), and paper dictation with its review (42–43) per this amendment. |
 | **Phase 2** | Tricky Words; additional topics/packs; richer stage animations; spaced-repetition refinements; notification-free reminders. |
 | **Phase 3** | Facilitator panel (focus list, custom words, import); story mode; timed challenges; speaking practice; phrases and sentences; native packaging. |
 | **Future** | Co-op/team mode; parent/teacher reporting over the Mission 3 admin portal. |
@@ -1155,11 +1181,14 @@ reporting. There is no aggregate view across users.
 | 17 | **Profile** | Locale toggle, badge shelf, re-customize, sign out | Top-right profile link or sidebar mini-profile | MVP |
 | 18 | **Tricky Words** | Auto-populated from mistakes | Home card or Profile | Phase 2 |
 | 19 | **Facilitator Panel** | Focus list, custom words, import | Profile (gated) | Phase 3 |
-| 20 | **Practice Hub** | Choose Daily session, Free Practice, or Topic Exam | Practice nav | Mission 4 |
+| 20 | **Practice Hub** | Choose Daily session, Dictation, Free Practice, or Topic Exam | Practice nav | Mission 4 |
 | 21 | **Free Practice Picker** | Choose one unlocked pack of the current topic | Practice hub | Mission 4 |
 | 22 | **Exam Part** | Typed spelling, one clean attempt per word | Practice hub / resume | Mission 4 |
 | 23 | **Exam Summary** | Parts passed, topic status, newly earned badges | End of exam | Mission 4 |
 | 24 | **Badges** | Medals by category and one trophy per topic | Link beside the Profile title | Mission 4 |
+| 25 | **Dictation** | Instructions and Start; up to 20 learned words | Practice hub | Mission 5 |
+| 26 | **Dictation Run** | Three readings, a 10-second countdown, Next; no spelling shown | Dictation | Mission 5 |
+| 27 | **Dictation Summary** | Completion and the required photo | End of run | Mission 5 |
 
 There is no profile switcher in v1.
 
@@ -1178,6 +1207,7 @@ Boot
         ──> #/session/hub ──> #/session ──> #/session/intro ──> #/session/exercise ⇄ feedback
         │                                                        └──> #/session/summary ──> #/home
         ├──> #/session/free ──> #/session/free/:packId ──> exercise ⇄ feedback ──> summary
+        ├──> #/session/dictation ──> #/session/dictation/run ──> #/session/dictation/summary
         └──> #/session/exam ──> #/session/exam/part/:index ──> #/session/exam/summary
         ──> #/words?tab=collection | #/words?tab=wordbook ──> #/words/:wordId ──> back
         ──> #/character
@@ -1204,6 +1234,8 @@ Sign-in; it never falls through to Character Creation.
 | Free Practice | No introduced words in the chosen pack | "Practise this pack in a daily session first." | Daily session CTA |
 | Free Practice | No unlocked pack | "A daily session unlocks your first pack." | Daily session CTA |
 | Topic Exam | Gate not met | "Learn every word in this topic to unlock the exam." | Show introduced / total; card disabled |
+| Dictation | No learned word in the topic | "Learn some words in this topic first." | Card disabled with the reason |
+| Dictation | No English speech voice | "This device has no English voice." | Card disabled with the reason |
 | Badges | No badge unlocked | "Your first medal is one session away." | Badges page invites practice |
 | Speech | No English voice | "Listen is unavailable on this device." | Show IPA; substitute a non-audio mode |
 | Tricky Words (P2) | 0 | "No tricky words yet — nice!" | — |

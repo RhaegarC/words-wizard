@@ -31,13 +31,72 @@ const WRANGLER_ENV = () => ({
 
 export interface RunningWorker {
   readonly baseUrl: string
+  /** The local persistence directory, for D1 and R2 probes. */
+  readonly persistDir: string
   /** Row-scoped SQL against the same local database the Worker reads. */
   query<T>(sql: string): T[]
   stop(): Promise<void>
 }
 
+/**
+ * Read one object from the Worker's local R2 storage. `null` when the object
+ * is absent, so an assertion can distinguish "not written" from "empty".
+ */
+export function readR2Object(
+  persistDir: string,
+  bucket: string,
+  key: string,
+): Uint8Array | null {
+  const result = spawnSync(
+    process.execPath,
+    [
+      wranglerBin,
+      "r2",
+      "object",
+      "get",
+      `${bucket}/${key}`,
+      "--pipe",
+      "--local",
+      "--persist-to",
+      persistDir,
+      "--config",
+      workerConfig,
+    ],
+    { cwd: srcRoot, env: WRANGLER_ENV(), encoding: "buffer" },
+  )
+
+  if (result.status !== 0) return null
+
+  return new Uint8Array(result.stdout)
+}
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/**
+ * Windows keeps the Miniflare SQLite files locked for a moment after the
+ * process tree is killed. Retry rather than failing a suite whose assertions
+ * all passed; a directory that is still locked is left for the OS to reclaim.
+ */
+async function removePersistDir(path: string): Promise<void> {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    try {
+      await rm(path, { recursive: true, force: true })
+      return
+    } catch (error) {
+      const code =
+        error instanceof Error && "code" in error
+          ? (error as NodeJS.ErrnoException).code
+          : undefined
+
+      if (code !== "EBUSY" && code !== "EPERM" && code !== "ENOTEMPTY") {
+        throw error
+      }
+
+      await delay(100)
+    }
+  }
 }
 
 function killTree(child: ChildProcess): void {
@@ -234,7 +293,7 @@ export async function startWorker(
         resolve()
       })
     })
-    await rm(persistDir, { recursive: true, force: true })
+    await removePersistDir(persistDir)
   }
 
   const deadline = Date.now() + 60_000
@@ -250,6 +309,7 @@ export async function startWorker(
       await fetch(`${baseUrl}/health`)
       return {
         baseUrl,
+        persistDir,
         query: <T>(sql: string) => d1Query<T>(persistDir, configPath, sql),
         stop,
       }
