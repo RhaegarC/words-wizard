@@ -1,6 +1,6 @@
 # Feature 43 — Dictation review
 
-> Priority: Low · Mission 5 · **Status: In review**
+> Priority: Low · Mission 5 · **Status: In review — [PR #148](https://github.com/RhaegarC/words-wizard/pull/148)**
 > Depends on: 42 (the records and the private photo bucket), 26 (Profile), 28 (admin portal), 23
 > (user API and role gate).
 > Blocks: none.
