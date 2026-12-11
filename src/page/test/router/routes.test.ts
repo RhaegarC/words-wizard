@@ -153,6 +153,37 @@ describe("parseHash / buildHash", () => {
     expect(parseHash("#/session/exam/part/0/extra")).toBeNull()
   })
 
+  it("builds and parses the dictation family", () => {
+    expect(buildHash({ id: "session-dictation" })).toBe("#/session/dictation")
+    expect(parseHash("#/session/dictation")).toEqual({
+      id: "session-dictation",
+    })
+
+    expect(buildHash({ id: "session-dictation-run" })).toBe(
+      "#/session/dictation/run",
+    )
+    expect(parseHash("#/session/dictation/run")).toEqual({
+      id: "session-dictation-run",
+    })
+
+    expect(buildHash({ id: "session-dictation-summary" })).toBe(
+      "#/session/dictation/summary",
+    )
+    expect(parseHash("#/session/dictation/summary")).toEqual({
+      id: "session-dictation-summary",
+    })
+
+    expect(parentOf({ id: "session-dictation" })).toEqual({
+      id: "session-hub",
+    })
+    expect(parentOf({ id: "session-dictation-run" })).toEqual({
+      id: "session-dictation",
+    })
+    expect(parentOf({ id: "session-dictation-summary" })).toEqual({
+      id: "session-dictation",
+    })
+  })
+
   it("carries the settings origin through the topic picker", () => {
     expect(buildHash({ id: "topics", from: "settings" })).toBe(
       "#/topics?from=settings",

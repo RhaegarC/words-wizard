@@ -11,6 +11,7 @@ import type {
 } from "@shared/exam"
 import type { PackIntroduction, MeResponse, ServerProfile } from "@shared/me"
 import type { MetricName } from "@shared/metrics"
+import type { DictationRecord, DictationSaveInput } from "@shared/dictation"
 import type {
   CommitOutcome,
   NewProfile,
@@ -267,6 +268,21 @@ export class ApiProgressProvider implements ProgressProvider {
     }
 
     return mapProfile(response.profile, oid)
+  }
+
+  async saveDictation(
+    input: DictationSaveInput,
+  ): Promise<DictationRecord> {
+    const form = new FormData()
+    form.append("id", input.id)
+    form.append("topicId", input.topicId)
+    form.append("words", JSON.stringify(input.wordIds))
+    form.append("file", input.photo, "paper.jpg")
+
+    return this.client.requestMultipart<DictationRecord>(
+      "/v1/me/dictations",
+      form,
+    )
   }
 
   async uploadAvatar(file: File): Promise<Profile> {

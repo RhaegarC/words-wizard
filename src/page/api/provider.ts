@@ -45,6 +45,7 @@ export const progressProvider: ProgressProvider = {
   getExam: (topicId) => requireProvider().getExam(topicId),
   submitExam: (submission) => requireProvider().submitExam(submission),
   applyCare: (action) => requireProvider().applyCare(action),
+  saveDictation: (input) => requireProvider().saveDictation(input),
   uploadAvatar: (file) => requireProvider().uploadAvatar(file),
   removeAvatar: () => requireProvider().removeAvatar(),
   importLegacyProgress: (payload) =>

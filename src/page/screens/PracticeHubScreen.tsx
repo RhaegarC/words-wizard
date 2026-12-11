@@ -6,7 +6,8 @@ import type { Profile } from "@shared/types"
 import { progressProvider } from "../api/provider"
 import { Icon } from "../components/Icon"
 import { useIntroductions } from "../components/useTopicStatus"
-import { getPacksByTopic } from "../content"
+import { useSpeechAvailability } from "../components/useSpeechAvailability"
+import { getPacksByTopic, getWordsByTopic } from "../content"
 import { TOPIC_STATUS_KEYS } from "../domain/topicStatus"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
@@ -21,9 +22,45 @@ export function PracticeHubScreen({ profile }: { profile: Profile }) {
   const { navigate } = useRouter()
   const [exam, setExam] = useState<TopicExam | null>(null)
   const [examError, setExamError] = useState(false)
+  const [learnedCount, setLearnedCount] = useState<number | null>(null)
+  const speech = useSpeechAvailability()
   const { introductions, failed: introductionsFailed } = useIntroductions(
     profile.id,
   )
+
+  // The dictation pool is the current topic's words with a progress row. The
+  // card is disabled with a reason until that pool exists.
+  useEffect(() => {
+    const topicId = profile.currentTopicId
+
+    if (topicId === null) {
+      setLearnedCount(0)
+      return
+    }
+
+    let active = true
+
+    progressProvider
+      .getAllProgress(profile.id)
+      .then((progress) => {
+        if (!active) return
+
+        const learned = new Set(progress.map((row) => row.wordId))
+        setLearnedCount(
+          getWordsByTopic(topicId).filter((word) => learned.has(word.id))
+            .length,
+        )
+      })
+      .catch((error: unknown) => {
+        console.error("[dictation] Could not read the learned words", error)
+
+        if (active) setLearnedCount(0)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [profile.currentTopicId, profile.id])
 
   useEffect(() => {
     if (profile.currentTopicId === null) {
@@ -87,6 +124,15 @@ export function PracticeHubScreen({ profile }: { profile: Profile }) {
               total: exam.gate.total,
             })
 
+  const dictationReason =
+    learnedCount === null
+      ? t("common.loading")
+      : learnedCount === 0
+        ? t("dictation.noWords")
+        : !speech.available
+          ? t("dictation.noSpeech")
+          : null
+
   return (
     <section className="word-page">
       <header>
@@ -109,6 +155,23 @@ export function PracticeHubScreen({ profile }: { profile: Profile }) {
           <span className="feature-copy">
             <small>{t("session.hub.dailyTitle")}</small>
             <b>{t("session.hub.dailyBody")}</b>
+          </span>
+          <Icon name="arrow" />
+        </button>
+
+        <button
+          type="button"
+          className="feature-card"
+          disabled={dictationReason !== null}
+          onClick={() => navigate({ id: "session-dictation" })}
+        >
+          <i className="feature-icon feature-icon-words" aria-hidden="true">
+            <Icon name="volume" size={28} />
+          </i>
+          <span className="feature-copy">
+            <small>{t("dictation.hubTitle")}</small>
+            <b>{t("dictation.hubBody")}</b>
+            {dictationReason === null ? null : <em>{dictationReason}</em>}
           </span>
           <Icon name="arrow" />
         </button>

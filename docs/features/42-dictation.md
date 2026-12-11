@@ -1,6 +1,6 @@
 # Feature 42 — Dictation
 
-> Priority: Medium · Mission 5 · **Status: Specced**
+> Priority: Medium · Mission 5 · **Status: In review**
 > Depends on: 08 (speech), 09 and 12 (learned words and content), 22–23 (content and user API),
 > 30–31 (multipart image uploads and R2), 34 (the practice hub and route conventions).
 > Blocks: 43 (review reads what this feature writes).
@@ -232,24 +232,24 @@ no outbox: dictation is online-only, and a failure is retried on the summary.
 
 ## Acceptance criteria
 
-- [ ] The Practice hub shows the dictation card directly after Daily session.
-- [ ] The card is disabled with a distinct reason at zero learned words and at no English voice.
-- [ ] A run selects up to 20 distinct learned words from the current topic; fewer than 20 uses all;
+- [x] The Practice hub shows the dictation card directly after Daily session.
+- [x] The card is disabled with a distinct reason at zero learned words and at no English voice.
+- [x] A run selects up to 20 distinct learned words from the current topic; fewer than 20 uses all;
       a new run re-samples.
-- [ ] Every word is read three times, then a 10-second window starts, then the run advances; Next
+- [x] Every word is read three times, then a 10-second window starts, then the run advances; Next
       skips only the remaining window; there is no replay.
-- [ ] The spelling is never rendered during the run.
-- [ ] A speech failure pauses on that word and offers a retry of its three readings and window.
-- [ ] Leaving before save discards the run and writes nothing.
-- [ ] Dictation changes no XP, streak, completed-session count, Care Token cadence or badge fact.
-- [ ] The summary requires a photo; preview, replace and remove work; upload failure retries with
+- [x] The spelling is never rendered during the run.
+- [x] A speech failure pauses on that word and offers a retry of its three readings and window.
+- [x] Leaving before save discards the run and writes nothing.
+- [x] Dictation changes no XP, streak, completed-session count, Care Token cadence or badge fact.
+- [x] The summary requires a photo; preview, replace and remove work; upload failure retries with
       the same record id.
-- [ ] A successful save stores the topic snapshot, the ordered `{wordId, text}` snapshot and the
+- [x] A successful save stores the topic snapshot, the ordered `{wordId, text}` snapshot and the
       photo metadata in one record; a repeated POST returns the same record.
-- [ ] Photos are private, never publicly addressable, and capped by magic-byte type and 5 MiB.
-- [ ] The migration applies, the record cascades with `users.oid`, and the operations deletion
+- [x] Photos are private, never publicly addressable, and capped by magic-byte type and 5 MiB.
+- [x] The migration applies, the record cascades with `users.oid`, and the operations deletion
       procedure removes the bucket prefix.
-- [ ] Both locales cover the namespace; the route round-trip and parent chain are tested.
+- [x] Both locales cover the namespace; the route round-trip and parent chain are tested.
 
 ## Test plan
 
@@ -285,6 +285,31 @@ no outbox: dictation is online-only, and a failure is retried on the summary.
 - `docs/develop/worker.md`: the route, multipart shape, limits and idempotency.
 - `docs/develop/page.md`: the route family, provider and speech helper.
 - README and the backlog: item 14 is removed when the feature lands.
+
+## Verification
+
+**Unit.** `shared/test/dictation.test.ts` — the pool keeps only learned topic words; the selector
+takes 20, takes fewer when the pool is smaller, returns distinct ids, is deterministic for a fixed
+rng and follows the shuffle. `page/test/domain/photo.test.ts` — `fitWithin` keeps small images,
+scales the long edge to 1600, handles portrait and square, and never upscales.
+
+**Host.** `worker/test/dictation.test.ts` — a valid multipart POST returns `201`, stores the
+content-derived snapshot, the photo metadata and the R2 object; a repeated id returns `200` with
+one row; another caller's id is `404`; the owner comes from the token; empty, duplicate, 21-word,
+unknown, other-topic and unlearned lists are rejected; missing, GIF and oversize photos are
+rejected. 8 tests.
+
+**Database.** `worker/test/database.test.ts` — migration 0005 creates `dictation_sessions`, the
+photo type/bytes checks refuse bad rows, and the rows cascade with `users.oid`.
+
+**Suite.** `pnpm test`: 91 files passed, 1 skipped; **1,227 tests passed**, 5 skipped.
+`pnpm typecheck`, `pnpm build`, `pnpm build:portal` and `pnpm check:dist` pass. The production
+bucket `words-wizard-dictation-photos` was created on 2026-12-11 and the private
+`DICTATION_PHOTOS` binding added.
+
+**Manual / verification-only.** TTS timing and reliability, background-tab behaviour, the
+speech-failure retry, camera/file selection, HEIC normalisation, photo preview/replace, a forced
+upload failure and retry, and the abandoned-run confirmation are device checks for the PR.
 
 ## Risks
 

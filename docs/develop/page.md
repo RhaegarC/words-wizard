@@ -151,6 +151,37 @@ profile untouched.
 Multipart requests deliberately omit `Content-Type`: the browser sets the boundary. The API
 client's one `401` refresh-retry applies to them like any other request.
 
+## Paper dictation
+
+Feature 42 adds an assessment-only dictation exercise under the session family:
+
+| Hash | Screen |
+|---|---|
+| `#/session/dictation` | Instructions and Start |
+| `#/session/dictation/run` | Three readings, a 10-second countdown, Next |
+| `#/session/dictation/summary` | Completion and the required photo |
+
+`parentOf` sends run and summary to the landing, and the landing to `#/session/hub`. The Practice
+hub card sits directly after Daily session and is disabled with a reason at zero learned words or
+no English voice.
+
+`DictationProvider` (`src/page/dictation/`) is mounted for the three routes, keyed by the current
+topic, like `SessionProvider`. It loads `getAllProgress` and the topic's words, builds the pool
+(words with a progress row), selects up to 20 distinct words, and owns the run: the reading and
+writing phases, the wall-clock countdown, the retry after a speech failure, the record id, the
+photo and the save. It writes no progress or metric. The leave guard and a `beforeunload` prompt
+cover a run in progress or a summary before save.
+
+Speech uses `speakAsync` in `src/page/speech.ts`, which resolves `ended`, `failed` or `cancelled`
+and treats a silent engine as a failure after 10 seconds. The voices-changed hook lives in
+`src/page/components/useSpeechAvailability.ts`, shared with `SessionProvider`. The spelling is never
+rendered during the run.
+
+The summary normalises the chosen image in `src/page/domain/photo.ts` (longest edge 1600px, JPEG
+quality 0.85) and uploads it through `ProgressProvider.saveDictation`. The record id is generated
+once when the run starts, so a retry after a failed upload reuses it. The private bucket is
+emulated by `wrangler dev`; see [operations.md](../operations.md) for the production bucket.
+
 ## Deploy
 
 1. Open a pull request against `develop`. CI runs `typecheck`, `test`, `build`, and
