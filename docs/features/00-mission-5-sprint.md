@@ -90,7 +90,7 @@ Mission 4 ends at feature 38, so Mission 5 claims **39 onwards**.
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
 | 39 | [Session intro icon count](39-session-intro-icon-count.md) — one artwork per planned word, capped at six | In review — [PR #138](https://github.com/RhaegarC/words-wizard/pull/138) | 07, 11, 34 |
-| 40 | [Home hero overlap](40-home-hero-overlap.md) — the buddy art and copy never collide across breakpoints | In review | 11 |
+| 40 | [Home hero overlap](40-home-hero-overlap.md) — the buddy art and copy never collide across breakpoints | In review — [PR #140](https://github.com/RhaegarC/words-wizard/pull/140) | 11 |
 | 41 | [Pack validation](41-pack-validation.md) — one word per pack sequence within a topic, enforced on save and restore | Specced | 29–30 |
 | 42 | [Dictation](42-dictation.md) — hub card, 20 learned words, three readings and 10 seconds, required private photo | Specced | 08–09, 12, 22–23, 30–31, 34 |
 | 43 | [Dictation review](43-dictation-review.md) — child/parent and staff review of saved dictations | Specced | 42 |
