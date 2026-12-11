@@ -55,5 +55,6 @@ powershell -ExecutionPolicy Bypass -File .\delete-preview-deployment.ps1 -Projec
 
 1. List the project's deployments with Wrangler.
 2. Find the production deployment and abort if there is none.
-3. Delete every non-production deployment with `--force`.
+3. Delete every deployment whose environment is `Preview` with `--force`.
+   Production and any other environment value are retained.
 4. Exit non-zero and print the ids of any deployments that failed to delete.

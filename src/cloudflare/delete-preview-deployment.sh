@@ -31,11 +31,12 @@ if [ -z "$prod_id" ]; then
   exit 1
 fi
 
-# Extract all non-production deployment IDs
+# Extract Preview deployment IDs. Anything that is not explicitly Preview is
+# retained, so a new environment value can never be deleted by accident.
 to_delete=$(printf '%s' "$deployments" | node -e "
 $read_deployments
 for (const row of rows) {
-  if (row.Environment !== \"Production\") console.log(row.Id);
+  if (row.Environment === \"Preview\") console.log(row.Id);
 }
 ")
 count=$(printf '%s\n' "$to_delete" | grep -c . || true)

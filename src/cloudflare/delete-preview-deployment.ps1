@@ -21,7 +21,8 @@ $prodId = $prod.Id
 Write-Host "Production deployment (retained): $prodId"
 
 # 3. Filter Preview deployments. The @() keeps .Count valid for a single row.
-$previews = @($deployments | Where-Object { $_.Environment -ne "Production" })
+# Only an explicit Preview environment is deleted; anything else is retained.
+$previews = @($deployments | Where-Object { $_.Environment -eq "Preview" })
 if ($previews.Count -eq 0) {
     Write-Host "No preview deployments to delete."
     exit 0
