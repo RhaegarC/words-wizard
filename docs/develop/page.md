@@ -182,6 +182,15 @@ quality 0.85) and uploads it through `ProgressProvider.saveDictation`. The recor
 once when the run starts, so a retry after a failed upload reuses it. The private bucket is
 emulated by `wrangler dev`; see [operations.md](../operations.md) for the production bucket.
 
+## Free Practice runs
+
+`SessionProvider` builds a Free Practice plan from
+`sessionSeed(profile, now, "free", contentVersion, packId, nonce)`. The nonce is generated once per
+mount of the Free Practice family, so every entry into a pack draws a fresh sample; a re-render or
+resume keeps it. `buildFreePractice` passes `randomizeModes: true` to `assignSessionWords`, which
+shuffles the available modes from `sessionSeedKey(seed)`. Daily sessions and monthly reviews pass
+no nonce and keep their deterministic plan for the local day.
+
 ## Deploy
 
 1. Open a pull request against `develop`. CI runs `typecheck`, `test`, `build`, and

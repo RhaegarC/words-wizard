@@ -240,6 +240,11 @@ export function SessionProvider({
       ? "free"
       : "daily"
   const freePackId = isFreeRoute(route) ? route.packId : null
+  // Each mount of the free-practice family is one fresh run. The nonce keeps a
+  // re-render or a resume on the same plan, while a new entry draws a new mix.
+  const [freeNonce] = useState<string | undefined>(() =>
+    kind === "free" ? crypto.randomUUID() : undefined,
+  )
   const routes = useMemo(
     () => phaseRoutes(kind, freePackId ?? ""),
     [kind, freePackId],
@@ -256,8 +261,9 @@ export function SessionProvider({
         kind,
         getContentMeta().contentVersion,
         kind === "free" ? (freePackId ?? undefined) : undefined,
+        kind === "free" ? freeNonce : undefined,
       ),
-    [kind, profile.id, freePackId],
+    [kind, profile.id, freePackId, freeNonce],
   )
 
   const plan = useMemo(() => {

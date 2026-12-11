@@ -64,6 +64,8 @@ export interface SessionSeed {
   contentVersion: string
   /** The chosen pack for a free session; absent for daily and monthly. */
   scope?: string
+  /** Free Practice only: distinguishes one run from another on the same day. */
+  nonce?: string
 }
 
 export interface BuildSessionInput {
@@ -130,6 +132,7 @@ export function sessionSeed(
   kind: SessionKind,
   contentVersion: string,
   scope?: string,
+  nonce?: string,
 ): SessionSeed {
   return {
     profileId,
@@ -137,6 +140,7 @@ export function sessionSeed(
     kind,
     contentVersion,
     ...(scope === undefined ? {} : { scope }),
+    ...(nonce === undefined ? {} : { nonce }),
   }
 }
 
@@ -185,10 +189,21 @@ export function buildSession(input: BuildSessionInput): SessionPlan {
  */
 export function assignSessionWords(
   entries: readonly { wordId: string; kind: SessionWordKind }[],
-  _seed: SessionSeed,
+  seed: SessionSeed,
   speechAvailable: boolean,
+  /** Free Practice re-samples the mode rotation on every run. */
+  randomizeModes = false,
 ): SessionWord[] {
-  return assignModes(entries, availableModes(speechAvailable))
+  const available = availableModes(speechAvailable)
+  const modes =
+    randomizeModes && available.length > 1
+      ? shuffle(
+          available,
+          createRng(hashString(`${sessionSeedKey(seed)}|modes`)),
+        )
+      : available
+
+  return assignModes(entries, modes)
 }
 
 /** Counts for Home and the session landing, without assigning modes. */
@@ -789,6 +804,7 @@ export function sessionSeedKey(seed: SessionSeed): string {
     seed.kind,
     seed.contentVersion,
     ...(seed.scope === undefined ? [] : [seed.scope]),
+    ...(seed.nonce === undefined ? [] : [seed.nonce]),
   ].join("|")
 }
 

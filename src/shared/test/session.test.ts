@@ -222,6 +222,18 @@ describe("exerciseSeed", () => {
       exerciseSeed(SEED, "w-bag", "pictureMatch"),
     )
   })
+
+  it("adds a run nonce to the seed key only when one is present", () => {
+    const runA = { ...SEED, nonce: "run-a" }
+    const runB = { ...SEED, nonce: "run-b" }
+
+    expect(sessionSeedKey(SEED)).toBe("oid-1|2026-10-21|daily|dev")
+    expect(sessionSeedKey(runA)).toBe("oid-1|2026-10-21|daily|dev|run-a")
+    expect(sessionSeedKey(runA)).not.toBe(sessionSeedKey(runB))
+    expect(exerciseSeed(runA, "w-bag", "pictureMatch")).not.toBe(
+      exerciseSeed(runB, "w-bag", "pictureMatch"),
+    )
+  })
 })
 
 describe("buildSession", () => {

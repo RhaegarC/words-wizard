@@ -111,6 +111,7 @@ export function buildFreePractice(input: BuildFreePracticeInput): SessionPlan {
       wordIds.map((wordId) => ({ wordId, kind: "review" as const })),
       input.seed,
       input.speechAvailable,
+      true,
     ),
     caughtUp: false,
     introductions: [],
