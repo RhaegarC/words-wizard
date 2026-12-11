@@ -4,7 +4,7 @@
 > Depends on: 29 (topics and packs), 30 (word library and membership), 21–23 (Worker, D1 and the
 > admin write path).
 > Blocks: none, but it should land before 42 so a topic's dictation pool never repeats a word.
-> Source of truth: [Mission 5 sprint](../../00-mission-5-sprint.md).
+> Source of truth: [Mission 5 sprint](00-mission-5-sprint.md).
 
 ## Summary
 

@@ -4,7 +4,7 @@
 > Depends on: 08 (speech), 09 and 12 (learned words and content), 22–23 (content and user API),
 > 30–31 (multipart image uploads and R2), 34 (the practice hub and route conventions).
 > Blocks: 43 (review reads what this feature writes).
-> Source of truth: [Mission 5 sprint](../../00-mission-5-sprint.md).
+> Source of truth: [Mission 5 sprint](00-mission-5-sprint.md).
 
 ## Summary
 
