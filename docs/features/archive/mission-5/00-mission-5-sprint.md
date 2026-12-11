@@ -1,12 +1,10 @@
 # Mission 5 — Sprint Goal: "Right counts, clean content, paper practice"
 
-> Status: **In progress — features 39–43 are done and archived; feature 44 is in review; the
-> mission close is pending.** Each feature moves to Done as its implementation PR merges, then is
-> archived under `archive/mission-5/`.
+> Status: **Mission 5 is complete.** Features 39–44 are done and archived beside this index.
 > Depends on: Mission 4 (features 34–38) complete; the session engine (07–09), the practice hub
 > (34), the Worker and D1 (21–23), R2 image handling (30–31), and the admin pack editors (29–30).
-> Source of truth: [docs/PRD.md](../PRD.md) as amended by this mission. Where this file and a later
-> Mission 5 feature doc disagree, the feature doc wins once its design is locked.
+> Source of truth: [docs/PRD.md](../../../PRD.md) as amended by this mission. Where this file and
+> a later Mission 5 feature doc disagree, the feature doc wins once its design is locked.
 
 ## Goal
 
@@ -63,28 +61,28 @@ dictation is assessment-only.
 
 ## Definition of Done
 
-- [ ] The daily session landing shows exactly one artwork per planned word, capped at six, and
+- [x] The daily session landing shows exactly one artwork per planned word, capped at six, and
       never more icons than distinct words.
-- [ ] The Home buddy artwork and buddy information never overlap at any tested viewport width; the
+- [x] The Home buddy artwork and buddy information never overlap at any tested viewport width; the
       stacked layout below 650px is unchanged.
-- [ ] A word cannot be placed in two packs of the same topic by any admin save or restore, the
+- [x] A word cannot be placed in two packs of the same topic by any admin save or restore, the
       existing content has been audited and is clean, and the pack picker does not offer a word
       already assigned in that topic.
-- [ ] Dictation appears directly after Daily session and is disabled with a reason when no word has
+- [x] Dictation appears directly after Daily session and is disabled with a reason when no word has
       been learned or no English voice exists.
-- [ ] A run uses up to 20 random learned words from the current topic, reads each three times,
+- [x] A run uses up to 20 random learned words from the current topic, reads each three times,
       gives 10 seconds to write, and never shows a spelling.
-- [ ] A completed run requires a photo; the record contains the topic snapshot, the ordered word
+- [x] A completed run requires a photo; the record contains the topic snapshot, the ordered word
       snapshot and the photo metadata; an abandoned run stores nothing.
-- [ ] Dictation writes no progress, XP, streak, completed-session count, Care Token cadence or
+- [x] Dictation writes no progress, XP, streak, completed-session count, Care Token cadence or
       badge fact.
-- [ ] Photos live in a private bucket readable by the owner, teachers and admins, and are removed
+- [x] Photos live in a private bucket readable by the owner, teachers and admins, and are removed
       with the profile following the operations procedure.
-- [ ] Feature 43 reads the saved records in the child/parent app and the admin portal, with the
+- [x] Feature 43 reads the saved records in the child/parent app and the admin portal, with the
       owner-or-staff authorization matrix.
-- [ ] Every enabled Free Practice pack card lists the words its session will use, matching its
+- [x] Every enabled Free Practice pack card lists the words its session will use, matching its
       introduced count.
-- [ ] Each feature has tests in its tier, and the PRD, privacy notice, operations docs and feature
+- [x] Each feature has tests in its tier, and the PRD, privacy notice, operations docs and feature
       docs are updated with its implementation.
 
 ## Features
@@ -93,14 +91,14 @@ Mission 4 ends at feature 38, so Mission 5 claims **39 onwards**.
 
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
-| 39 | [Session intro icon count](archive/mission-5/39-session-intro-icon-count.md) — one artwork per planned word, capped at six | Done — [PR #138](https://github.com/RhaegarC/words-wizard/pull/138) merged | 07, 11, 34 |
-| 40 | [Home hero overlap](archive/mission-5/40-home-hero-overlap.md) — the buddy art and copy never collide across breakpoints | Done — [PR #140](https://github.com/RhaegarC/words-wizard/pull/140) merged | 11 |
-| 41 | [Pack validation](archive/mission-5/41-pack-validation.md) — one word per pack sequence within a topic, enforced on save and restore | Done — [PR #142](https://github.com/RhaegarC/words-wizard/pull/142) merged | 29–30 |
-| 42 | [Dictation](archive/mission-5/42-dictation.md) — hub card, 20 learned words, three readings and 10 seconds, required private photo | Done — [PR #146](https://github.com/RhaegarC/words-wizard/pull/146) merged | 08–09, 12, 22–23, 30–31, 34 |
-| 43 | [Dictation review](archive/mission-5/43-dictation-review.md) — child/parent and staff review of saved dictations | Done — [PR #148](https://github.com/RhaegarC/words-wizard/pull/148) merged | 42 |
-| 44 | [Free Practice word lists](44-free-practice-word-list.md) — each enabled pack card lists the words its session will use | In review — [PR #150](https://github.com/RhaegarC/words-wizard/pull/150) | 12, 34 |
+| 39 | [Session intro icon count](39-session-intro-icon-count.md) — one artwork per planned word, capped at six | Done — [PR #138](https://github.com/RhaegarC/words-wizard/pull/138) merged | 07, 11, 34 |
+| 40 | [Home hero overlap](40-home-hero-overlap.md) — the buddy art and copy never collide across breakpoints | Done — [PR #140](https://github.com/RhaegarC/words-wizard/pull/140) merged | 11 |
+| 41 | [Pack validation](41-pack-validation.md) — one word per pack sequence within a topic, enforced on save and restore | Done — [PR #142](https://github.com/RhaegarC/words-wizard/pull/142) merged | 29–30 |
+| 42 | [Dictation](42-dictation.md) — hub card, 20 learned words, three readings and 10 seconds, required private photo | Done — [PR #146](https://github.com/RhaegarC/words-wizard/pull/146) merged | 08–09, 12, 22–23, 30–31, 34 |
+| 43 | [Dictation review](43-dictation-review.md) — child/parent and staff review of saved dictations | Done — [PR #148](https://github.com/RhaegarC/words-wizard/pull/148) merged | 42 |
+| 44 | [Free Practice word lists](44-free-practice-word-list.md) — each enabled pack card lists the words its session will use | Done — [PR #150](https://github.com/RhaegarC/words-wizard/pull/150) merged | 12, 34 |
 
-Features 39–43 now live in `archive/mission-5/`; feature 44 remains beside this index.
+Features 39–44 live beside this index in `archive/mission-5/`.
 
 ## Sequencing caveats
 

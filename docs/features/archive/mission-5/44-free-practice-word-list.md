@@ -1,6 +1,6 @@
 # Feature 44 — Free Practice word lists
 
-> Priority: Medium · Mission 5 · **Status: In review — [PR #150](https://github.com/RhaegarC/words-wizard/pull/150)**
+> Priority: Medium · Mission 5 · **Status: Done — merged in [PR #150](https://github.com/RhaegarC/words-wizard/pull/150)**
 > Depends on: 12 (word content and the word book), 34 (the Free Practice picker and builder).
 > Blocks: none.
 > Source of truth: [Mission 5 sprint](00-mission-5-sprint.md).

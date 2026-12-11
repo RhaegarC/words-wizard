@@ -20,3 +20,5 @@ than cached progress (PRD decision 20).
 
 Mission 4, covering features 34–38, is recorded in
 [archive/mission-4/00-mission-4-sprint.md](archive/mission-4/00-mission-4-sprint.md).
+Mission 5, covering features 39–44, is recorded in
+[archive/mission-5/00-mission-5-sprint.md](archive/mission-5/00-mission-5-sprint.md).
