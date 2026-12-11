@@ -159,6 +159,33 @@ describe("introducedPackWords", () => {
   })
 })
 
+describe("buildFreePractice seed nonce", () => {
+  const words = ["w1", "w2", "w3"].map((id) => makeWord(id))
+  const pack = makePack("p1", ["w1", "w2", "w3"], 1)
+  const rows = ["w1", "w2", "w3"].map((id) => makeProgress(id))
+  const base = {
+    packs: [pack],
+    words,
+    progress: rows,
+    introductions: introductions("p1", ["w1", "w2", "w3"]),
+  }
+
+  it("is stable for one nonce and varies across nonces", () => {
+    const assignment = (nonce: string) =>
+      build({ ...base, seed: { ...SEED, nonce } }).words
+        .map((word) => `${word.wordId}:${word.modes.join(",")}`)
+        .join("|")
+
+    expect(assignment("run-a")).toBe(assignment("run-a"))
+
+    const variants = ["run-a", "run-b", "run-c", "run-d", "run-e"].map(
+      assignment,
+    )
+
+    expect(new Set(variants).size).toBeGreaterThan(1)
+  })
+})
+
 describe("buildFreePractice", () => {
   const words = ["w1", "w2", "w3"].map((id) => makeWord(id))
   const pack = makePack("p1", ["w1", "w2", "w3"], 1)
