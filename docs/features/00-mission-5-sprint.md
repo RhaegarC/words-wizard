@@ -1,8 +1,8 @@
 # Mission 5 — Sprint Goal: "Right counts, clean content, paper practice"
 
-> Status: **In progress — features 39–43 are done and archived; the mission close is pending.**
-> Each feature moves to Done as its implementation PR merges, then is archived under
-> `archive/mission-5/`.
+> Status: **In progress — features 39–43 are done and archived; feature 44 is specced; the
+> mission close is pending.** Each feature moves to Done as its implementation PR merges, then is
+> archived under `archive/mission-5/`.
 > Depends on: Mission 4 (features 34–38) complete; the session engine (07–09), the practice hub
 > (34), the Worker and D1 (21–23), R2 image handling (30–31), and the admin pack editors (29–30).
 > Source of truth: [docs/PRD.md](../PRD.md) as amended by this mission. Where this file and a later
@@ -42,8 +42,9 @@ dictation is assessment-only.
 
 | Decision | Answer |
 |---|---|
-| Sprint scope | Five features: the two reported UI bugs, pack validation, dictation, and dictation review. |
-| Feature order | Bugs first (39, the H one, then 40), content integrity (41), then the dictation pair (42, 43). |
+| Sprint scope | Six features: the two reported UI bugs, pack validation, dictation, dictation review, and the Free Practice word list. |
+| Feature order | Bugs first (39, the H one, then 40), content integrity (41), the dictation pair (42, 43), then the Free Practice word list (44). |
+| Free Practice cards | Every enabled pack card lists its introduced words — the exact set its count and the builder use. |
 | Session artwork | One icon per distinct planned word, capped at six; comprehensive entries never add an icon. |
 | Home hero | The buddy art and the buddy copy must never overlap at any width; the stacked layout stays for narrow screens. |
 | Pack rule | A word may appear in at most one pack of a given topic. The same word in packs of different topics remains allowed. |
@@ -81,6 +82,8 @@ dictation is assessment-only.
       with the profile following the operations procedure.
 - [ ] Feature 43 reads the saved records in the child/parent app and the admin portal, with the
       owner-or-staff authorization matrix.
+- [ ] Every enabled Free Practice pack card lists the words its session will use, matching its
+      introduced count.
 - [ ] Each feature has tests in its tier, and the PRD, privacy notice, operations docs and feature
       docs are updated with its implementation.
 
@@ -95,8 +98,9 @@ Mission 4 ends at feature 38, so Mission 5 claims **39 onwards**.
 | 41 | [Pack validation](archive/mission-5/41-pack-validation.md) — one word per pack sequence within a topic, enforced on save and restore | Done — [PR #142](https://github.com/RhaegarC/words-wizard/pull/142) merged | 29–30 |
 | 42 | [Dictation](archive/mission-5/42-dictation.md) — hub card, 20 learned words, three readings and 10 seconds, required private photo | Done — [PR #146](https://github.com/RhaegarC/words-wizard/pull/146) merged | 08–09, 12, 22–23, 30–31, 34 |
 | 43 | [Dictation review](archive/mission-5/43-dictation-review.md) — child/parent and staff review of saved dictations | Done — [PR #148](https://github.com/RhaegarC/words-wizard/pull/148) merged | 42 |
+| 44 | [Free Practice word lists](44-free-practice-word-list.md) — each enabled pack card lists the words its session will use | Specced | 12, 34 |
 
-Features 39–43 now live in `archive/mission-5/`.
+Features 39–43 now live in `archive/mission-5/`; feature 44 remains beside this index.
 
 ## Sequencing caveats
 
@@ -108,8 +112,10 @@ Features 39–43 now live in `archive/mission-5/`.
 - **42 after the bugs.** It owns migration 0005 and the `DICTATION_PHOTOS` bucket. It is
   independent of 41 and can run in parallel with it, but the dictation pool assumes a topic's
   sequence is not duplicated, so 41 should land first.
-- **43 last.** It reads what 42 writes and adds no schema. Its staff surface is the first admin
-  portal view of child data and needs the privacy review recorded with it.
+- **43 after 42.** It reads what 42 writes and adds no schema. Its staff surface is the first
+  admin portal view of child data and needs the privacy review recorded with it.
+- **44 last.** It is a picker-only enhancement with no schema, API, route or i18n namespace
+  change; it can follow once the mission's other features have landed.
 - **Migrations are ordered.** 42 adds the single `dictation_sessions` table. No other Mission 5
   feature changes the schema.
 
