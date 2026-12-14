@@ -1,9 +1,9 @@
 # Feature 52 — Dictation difficulty levels
 
-> Priority: Medium · Mission 7 · **Status: Implemented**
+> Priority: Medium · Mission 7 · **Status: Done — merged in [PR #170](https://github.com/RhaegarC/words-wizard/pull/170)**
 > Depends on: 42 (the dictation run), 48 (the picture/meaning clue).
 > Blocks: none.
-> Source of truth: [Mission 7 sprint](00-mission-7-sprint.md).
+> Source of truth: [Mission 7 sprint](../../00-mission-7-sprint.md).
 
 ## Summary
 
