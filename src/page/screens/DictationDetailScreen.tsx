@@ -131,6 +131,7 @@ export function DictationDetailScreen({
           id={detail.id}
           alt={t("dictationReview.photoAlt")}
           className="dictation-detail-photo"
+          expandable
         />
       </div>
 

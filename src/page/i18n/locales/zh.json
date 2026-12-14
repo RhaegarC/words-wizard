@@ -326,6 +326,8 @@
   "dictationReview.wordsTitle": "单词",
   "dictationReview.photoAlt": "书写纸张",
   "dictationReview.photoError": "无法加载照片。",
+  "dictationReview.viewPhoto": "全屏查看照片",
+  "dictationReview.closePhoto": "关闭照片",
   "dictationReview.delete": "删除这条听写",
   "dictationReview.deleteConfirm": "删除这条听写？照片也会被移除。",
   "dictationReview.deleting": "删除中…",

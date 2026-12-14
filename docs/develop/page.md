@@ -189,6 +189,12 @@ The saved record in the child's Dictations history shows the snapshot as one flo
 are removed, so each item's own `n.` text carries the order; the row wraps and never scrolls
 horizontally.
 
+Clicking the record photo opens the same object URL in a fixed, dark overlay
+(`role="dialog"`, `aria-modal`); clicking the photo, the close control, the backdrop or pressing
+Escape closes it. Focus moves to the close control and returns to the photo, and the page behind
+does not scroll. The list thumbnails stay non-expandable, and the overlay reuses the fetched bytes
+so no second request is made.
+
 ## Free Practice runs
 
 `SessionProvider` builds a Free Practice plan from
