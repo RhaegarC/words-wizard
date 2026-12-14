@@ -1,6 +1,12 @@
 import type { Hono, MiddlewareHandler } from "hono"
 
 import {
+  CHALLENGE_PAGE_LIMIT,
+  decodeChallengeCursor,
+  validateServerChallengePayload,
+  type ServerChallengePayload,
+} from "../shared/challenge"
+import {
   DICTATION_MAX_BYTES,
   DICTATION_WORD_LIMIT,
   type DictationPhotoType,
@@ -34,8 +40,10 @@ import { readExamStates, readTopicExam, submitExam } from "./db/exams"
 import {
   avatarExists,
   clearUserAvatar,
+  commitChallenge,
   commitSession,
   createProfile,
+  listChallenges,
   ensureUser,
   importLegacyData,
   patchProfile,
@@ -170,6 +178,47 @@ export function registerMeRoutes(
     return c.json(
       await commitSession(db, oid, payload as ServerSessionCommitPayload, now),
     )
+  })
+
+  app.post("/v1/me/challenges", async (c) => {
+    const payload = await readBody(c)
+    const issues = validateServerChallengePayload(payload, Date.now())
+
+    if (issues.includes("clock-out-of-range")) throw new ClockOutOfRangeError()
+    if (issues.length > 0) throw new ValidationFailedError(describe(issues))
+
+    const db = requireDb(c.env)
+    const principal = c.get("principal")
+    const oid = principal.oid
+    const now = Date.now()
+
+    await ensureUser(db, oid, principal, now)
+    return c.json(
+      await commitChallenge(db, oid, payload as ServerChallengePayload, now),
+    )
+  })
+
+  app.get("/v1/me/challenges", async (c) => {
+    const db = requireDb(c.env)
+    const principal = c.get("principal")
+    const oid = principal.oid
+    const now = Date.now()
+
+    await ensureUser(db, oid, principal, now)
+    if ((await readProfile(db, oid)) === null) {
+      throw new ProfileNotFoundError()
+    }
+
+    const limit = parseChallengeLimit(c.req.query("limit"))
+    const beforeRaw = c.req.query("before")
+    const before =
+      beforeRaw === undefined ? null : decodeChallengeCursor(beforeRaw)
+
+    if (beforeRaw !== undefined && before === null) {
+      throw new ValidationFailedError("The cursor is invalid.")
+    }
+
+    return c.json(await listChallenges(db, oid, limit, before))
   })
 
   app.get("/v1/me/exams", async (c) => {
@@ -556,6 +605,23 @@ function toDictationRecord(row: DictationRow): DictationRecord {
       bytes: row.photo_bytes,
     },
   }
+}
+
+const MAX_CHALLENGE_PAGE_LIMIT = 50
+
+function parseChallengeLimit(raw: string | undefined): number {
+  if (raw === undefined) return CHALLENGE_PAGE_LIMIT
+  if (!/^\d+$/.test(raw)) {
+    throw new ValidationFailedError("The limit must be a positive integer.")
+  }
+
+  const value = Number(raw)
+
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new ValidationFailedError("The limit must be a positive integer.")
+  }
+
+  return Math.min(value, MAX_CHALLENGE_PAGE_LIMIT)
 }
 
 function describe(issues: readonly string[]): string {

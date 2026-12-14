@@ -594,8 +594,8 @@ One token type, one currency, two spend options.
 
 ### 7.7 Free Practice
 
-- **Entry:** the Practice nav opens a hub with Daily session, Dictation, Free Practice and Topic
-  Exam. Free Practice targets the **current topic**.
+- **Entry:** the Practice nav opens a hub with Daily session, Dictation, Timed challenge, Free
+  Practice and Topic Exam. Free Practice targets the **current topic**.
 - **Selection:** the child chooses exactly **one unlocked pack** of that topic.
 - **Word set:** only words already introduced in that pack. Free Practice never introduces a
   word, shows no intro card, and does not consume the daily new-word quota.
@@ -670,12 +670,16 @@ persisted.
 - **Entry:** a fourth Practice hub card directly after Daily session. It is disabled with a
   reason when the current topic has no learned word (a progress row) or the device has no English
   speech voice.
-- **Run:** up to **20 distinct learned words** from the current topic, chosen at random on every
+- **Run:** up to **30 distinct learned words** from the current topic, chosen at random on every
   run; all of them when the pool is smaller. Each word is read **three times** with a short pause,
-  then a **10-second** writing window; the run advances automatically, and **Next word** skips only
-  the remaining window. There is no replay, and the spelling is never shown. The word's authored
-  image (or its emoji) and its Chinese meaning are visible for the whole reading and writing
-  window; the English spelling, phonetic and definitions are never rendered.
+  then a **5-second** writing window; the run advances automatically, and **Next word** skips only
+  the remaining window. There is no replay, and the spelling is never shown. The visible clue
+  follows the chosen difficulty: **Beginner** (the default) shows the authored image (or its emoji)
+  and the Chinese meaning; **Intermediate** shows the picture only; **Expert** shows neither. The
+  English spelling, phonetic and definitions are never rendered.
+- **Difficulty:** chosen on the landing before **Start** from a three-option radio group
+  (Beginner / Intermediate / Expert). The choice is captured for that run, is not remembered across
+  runs and is not stored in the record; the review screens are unchanged.
 - **Assessment only:** dictation writes no progress, XP, streak, completed-session count, Care
   Token cadence or badge fact. Its only output is a dictation record.
 - **Photo:** a photo of the paper is **required** after the last word. The browser normalises it
@@ -705,6 +709,36 @@ persisted.
   bearer token and render an object URL that is revoked on unmount. The photo response carries
   `Cache-Control: private, no-store`, the stored content type, `Content-Disposition: inline`, and
   `X-Content-Type-Options: nosniff`. A record id owned by another user answers `404`, never `403`.
+
+### 7.12 Timed Challenge
+
+- **Entry:** a fifth Practice hub card directly after Dictation, before Free Practice. It is
+  disabled with a reason when the profile has no learned word across any topic or the device has no
+  English speech voice. Routes: `#/session/challenge` (rules and Start), `/run` (the timed run),
+  `/summary` (result, save state and Done), and `#/challenges` (the history, opened from a
+  **Challenges** card on Profile).
+- **Pool:** every learned word across all topics (a progress row), joined to live content,
+  de-duplicated by id. The queue serves a shuffled cycle without repeats until exhausted, then
+  reshuffles; a one-word pool repeats that word.
+- **Run:** Start sets a 60-second wall-clock deadline. Each word shows its image (or emoji/📘) and
+  Chinese meaning and is read once with the app's English voice; the English spelling is never
+  shown before the answer. The child types the spelling: trimmed and case-insensitive, with an
+  empty submit doing nothing. A correct answer adds 10 seconds, a wrong one subtracts 5 (no cap),
+  the counts increment, and feedback shows the outcome and the correct spelling for about 1.5
+  seconds while the next word loads and the clock runs. The run ends when the deadline is reached;
+  a submit racing the end is ignored. A TTS failure is non-fatal and never replayed.
+- **Accounting:** a normal practice session with `kind = 'challenge'`. Each appearance is one
+  attempt for the standard scheduler; +2 XP per correct spelling, the normal +5 completion bonus
+  and the one-off +10 mastery bonus still apply; the standard profile commit updates XP,
+  `lastPracticeAt`, completed sessions, streak and Care Token cadence, and the standard metrics
+  feed badges. It never introduces a word, changes the topic or unlocks a pack. Every completed run
+  with at least one submitted answer counts fully, with no daily limit. A timeout with zero
+  submitted answers saves a history row only — no profile, progress or metric change. Leaving
+  mid-run discards the run.
+- **History:** the owner's `challenge_sessions` rows, newest first, 20 per page with **Load more**:
+  date, correct count, incorrect count, time played and XP earned. Only counts and times are
+  stored — no words or typed answers. History cascades with the account; there is no staff read
+  and no per-record delete.
 
 ---
 
@@ -748,7 +782,7 @@ the API returns and commits finished sessions back to it. See the
 | Group | Tables |
 |---|---|
 | Content | `topics`, `packs`, `words`, `pack_words`, `avatars`, `avatar_stages`, `content_meta` |
-| User | `users`, `profiles`, `progress`, `pack_introductions`, `sessions`, `session_metrics`, `metrics`, `metric_events`, `topic_exam_progress`, `exam_attempts`, `dictation_sessions` |
+| User | `users`, `profiles`, `progress`, `pack_introductions`, `sessions`, `session_metrics`, `metrics`, `metric_events`, `topic_exam_progress`, `exam_attempts`, `dictation_sessions`, `challenge_sessions` |
 
 `users.oid` is the Entra object id and the only user key. Every user-owned table
 declares `ON DELETE cascade` to `users(oid)`. `profiles` has one row per user;
@@ -760,7 +794,11 @@ the frozen topic titles, the ordered `{ wordId, text }` snapshot, the private R2
 its detected `photo_type` and `photo_bytes`. It cascades from `users.oid`; the photo object lives
 outside D1 and is removed by the operator procedure.
 
-`sessions.kind` is `daily`, `monthly`, or `free`. `topic_exam_progress` has one row per
+`challenge_sessions` has one row per completed timed challenge, keyed by the session id, with the
+correct/incorrect counts, elapsed duration and start/finish timestamps. It cascades from
+`users.oid` and stores no words or typed answers.
+
+`sessions.kind` is `daily`, `monthly`, `free`, or `challenge`. `topic_exam_progress` has one row per
 `(user_id, topic_id)`: `passed_parts`, `part_count`, `content_version`, `attempts`,
 `last_attempt_at`, `completed_at` (sticky) and `updated_at`. `exam_attempts` has one row per
 submitted part keyed by `(user_id, attempt_id)`, recording the topic, part index, pass flag and
@@ -1091,6 +1129,7 @@ export const config = {
 | **Mission 4** | Free Practice (feature 34), Exam Mode (35), Topic Status (36), and Badges (37) per this amendment. |
 | **Mission 5** | Session and Home defects (39–40), pack validation (41), paper dictation with its review (42–43), and Free Practice word lists (44) per this amendment. |
 | **Mission 6** | Random Free Practice (45), quiz word images (46), Free Practice word icons (47), and dictation picture/meaning clues (48) per this amendment. |
+| **Mission 7** | Numbered dictation word lists (49), full-screen dictation photos (50), thirty words and five seconds (51), dictation difficulty levels (52), and the timed challenge (53) per this amendment. |
 | **Phase 2** | Tricky Words; additional topics/packs; richer stage animations; spaced-repetition refinements; notification-free reminders. |
 | **Phase 3** | Facilitator panel (focus list, custom words, import); story mode; timed challenges; speaking practice; phrases and sentences; native packaging. |
 | **Future** | Co-op/team mode; parent/teacher reporting over the Mission 3 admin portal. |
@@ -1204,17 +1243,21 @@ reporting. There is no aggregate view across users.
 | 17 | **Profile** | Locale toggle, badge shelf, re-customize, sign out | Top-right profile link or sidebar mini-profile | MVP |
 | 18 | **Tricky Words** | Auto-populated from mistakes | Home card or Profile | Phase 2 |
 | 19 | **Facilitator Panel** | Focus list, custom words, import | Profile (gated) | Phase 3 |
-| 20 | **Practice Hub** | Choose Daily session, Dictation, Free Practice, or Topic Exam | Practice nav | Mission 4 |
+| 20 | **Practice Hub** | Choose Daily session, Dictation, Timed challenge, Free Practice, or Topic Exam | Practice nav | Mission 4 |
 | 21 | **Free Practice Picker** | Choose one unlocked pack of the current topic | Practice hub | Mission 4 |
 | 22 | **Exam Part** | Typed spelling, one clean attempt per word | Practice hub / resume | Mission 4 |
 | 23 | **Exam Summary** | Parts passed, topic status, newly earned badges | End of exam | Mission 4 |
 | 24 | **Badges** | Medals by category and one trophy per topic | Link beside the Profile title | Mission 4 |
-| 25 | **Dictation** | Instructions and Start; up to 20 learned words | Practice hub | Mission 5 |
-| 26 | **Dictation Run** | Three readings, a 10-second countdown, Next; no spelling shown | Dictation | Mission 5 |
+| 25 | **Dictation** | Instructions, clue level and Start; up to 30 learned words | Practice hub | Mission 5 |
+| 26 | **Dictation Run** | Three readings, a 5-second countdown, Next; no spelling shown | Dictation | Mission 5 |
 | 27 | **Dictation Summary** | Completion and the required photo | End of run | Mission 5 |
 | 28 | **Dictations** | The owner's saved records, newest first, with Load more | Profile | Mission 5 |
 | 29 | **Dictation Detail** | Ordered words beside the private photo; owner delete | Dictations | Mission 5 |
 | 30 | **Staff Dictations** | Child search and read-only review of records and photos | Portal sidebar | Mission 5 |
+| 31 | **Timed Challenge** | Rules (60s, +10/-5, read once) and Start | Practice hub | Mission 7 |
+| 32 | **Challenge Run** | Clock, picture/meaning clue, typed spelling, feedback | Timed Challenge | Mission 7 |
+| 33 | **Challenge Summary** | Correct/incorrect, time played, XP, newly earned badges, save state | End of run | Mission 7 |
+| 34 | **Challenges** | The owner's challenge history, newest first, with Load more | Profile | Mission 7 |
 
 There is no profile switcher in v1.
 
@@ -1234,7 +1277,9 @@ Boot
         │                                                        └──> #/session/summary ──> #/home
         ├──> #/session/free ──> #/session/free/:packId ──> exercise ⇄ feedback ──> summary
         ├──> #/session/dictation ──> #/session/dictation/run ──> #/session/dictation/summary
+        ├──> #/session/challenge ──> #/session/challenge/run ──> #/session/challenge/summary
         ├──> #/dictations ──> #/dictations/:id
+        ├──> #/challenges
         └──> #/session/exam ──> #/session/exam/part/:index ──> #/session/exam/summary
         ──> #/words?tab=collection | #/words?tab=wordbook ──> #/words/:wordId ──> back
         ──> #/character
@@ -1264,6 +1309,7 @@ Sign-in; it never falls through to Character Creation.
 | Dictation | No learned word in the topic | "Learn some words in this topic first." | Card disabled with the reason |
 | Dictation | No English speech voice | "This device has no English voice." | Card disabled with the reason |
 | Dictations | No saved records | "No dictations yet. Start one from the Practice hub." | Link to the Practice hub |
+| Challenges | No saved records | "No challenges yet. Start one from the Practice hub." | Link to the Practice hub |
 | Badges | No badge unlocked | "Your first medal is one session away." | Badges page invites practice |
 | Speech | No English voice | "Listen is unavailable on this device." | Show IPA; substitute a non-audio mode |
 | Tricky Words (P2) | 0 | "No tricky words yet — nice!" | — |

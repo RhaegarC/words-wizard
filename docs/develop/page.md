@@ -157,8 +157,8 @@ Feature 42 adds an assessment-only dictation exercise under the session family:
 
 | Hash | Screen |
 |---|---|
-| `#/session/dictation` | Instructions and Start |
-| `#/session/dictation/run` | Three readings, a 10-second countdown, Next |
+| `#/session/dictation` | Instructions, clue level and Start |
+| `#/session/dictation/run` | Three readings, a 5-second countdown, Next |
 | `#/session/dictation/summary` | Completion and the required photo |
 
 `parentOf` sends run and summary to the landing, and the landing to `#/session/hub`. The Practice
@@ -167,22 +167,75 @@ no English voice.
 
 `DictationProvider` (`src/page/dictation/`) is mounted for the three routes, keyed by the current
 topic, like `SessionProvider`. It loads `getAllProgress` and the topic's words, builds the pool
-(words with a progress row), selects up to 20 distinct words, and owns the run: the reading and
-writing phases, the wall-clock countdown, the retry after a speech failure, the record id, the
-photo and the save. It writes no progress or metric. The leave guard and a `beforeunload` prompt
-cover a run in progress or a summary before save.
+(words with a progress row), selects up to 30 distinct words (`DICTATION_WORD_LIMIT`), and owns the
+run: the reading and writing phases, the 5-second wall-clock countdown
+(`DICTATION_WRITING_WINDOW_MS`), the retry after a speech failure, the record id, the photo and the
+save. Both constants live in `src/shared/dictation.ts`. It writes no progress or metric. The leave
+guard and a `beforeunload` prompt cover a run in progress or a summary before save.
+
+The landing shows a three-option radio group for the clue level. `difficulty` is the live landing
+selection (default `DEFAULT_DICTATION_DIFFICULTY`, Beginner); `start()` copies it into
+`runDifficulty`, and the run reads only `runDifficulty`, so changing the landing after a run starts
+cannot alter that run. `reset()` returns both to Beginner. `dictationClue(difficulty)` in
+`src/shared/dictation.ts` is the visibility matrix: Beginner `{ image: true, meaning: true }`,
+Intermediate `{ image: true, meaning: false }`, Expert both false. The run omits the clue block
+entirely at Expert; the speech-retry state uses the same captured level.
 
 Speech uses `speakAsync` in `src/page/speech.ts`, which resolves `ended`, `failed` or `cancelled`
 and treats a silent engine as a failure after 10 seconds. The voices-changed hook lives in
 `src/page/components/useSpeechAvailability.ts`, shared with `SessionProvider`. The spelling is never
-rendered during the run. The current word's authored image (or emoji) and Chinese meaning are shown
-from the first reading until the window ends or Next; the cue fields are in memory only, and the
-saved snapshot remains `{wordId, text}`.
+rendered during the run. The current word's clue — the authored image (or emoji) and, at Beginner
+only, the Chinese meaning — is shown from the first reading until the window ends or Next; the cue
+fields are in memory only, and the saved snapshot remains `{wordId, text}`.
 
 The summary normalises the chosen image in `src/page/domain/photo.ts` (longest edge 1600px, JPEG
 quality 0.85) and uploads it through `ProgressProvider.saveDictation`. The record id is generated
 once when the run starts, so a retry after a failed upload reuses it. The private bucket is
 emulated by `wrangler dev`; see [operations.md](../operations.md) for the production bucket.
+
+The saved record in the child's Dictations history shows the snapshot as one flowing, numbered row
+(`1. apple 2. banana 3. grape`) beside the photo. The `<ol>` keeps list semantics while its markers
+are removed, so each item's own `n.` text carries the order; the row wraps and never scrolls
+horizontally.
+
+Clicking the record photo opens the same object URL in a fixed, dark overlay
+(`role="dialog"`, `aria-modal`); clicking the photo, the close control, the backdrop or pressing
+Escape closes it. Focus moves to the close control and returns to the photo, and the page behind
+does not scroll. The list thumbnails stay non-expandable, and the overlay reuses the fetched bytes
+so no second request is made.
+
+## Timed challenge
+
+Feature 53 adds the timed spelling game beside dictation:
+
+| Hash | Screen |
+|---|---|
+| `#/session/challenge` | Rules (60s, +10/-5, read once) and Start |
+| `#/session/challenge/run` | Clock, picture/meaning clue, typed input and feedback |
+| `#/session/challenge/summary` | Correct/incorrect, time played, XP, badges, save state and Done |
+| `#/challenges` | The owner's history, 20 per page with Load more, opened from Profile |
+
+`ChallengeProvider` (`src/page/challenge/`) wraps the three session routes, keyed by
+`profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
+(`challengePool`) and creates the shuffled cycle queue (`createChallengeQueue`). The pure rules live
+in `src/shared/challenge.ts`: the clock deltas (`CHALLENGE_START_SECONDS`,
+`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), `formatChallengeClock`,
+`gradeChallengeAnswer`, `buildChallengeResult`, `challengeDurationSeconds`, and the keyset cursor.
+
+The run uses a wall-clock deadline, so a throttled background tab resumes at the real remaining
+time. Each word is read once through `speakAsync`; a failed reading is ignored and never replayed.
+On submit the answer is graded (trimmed, case-insensitive; empty does nothing), the deadline moves
+by +10s or -5s, the counts and feedback line update, and the next word loads immediately while the
+feedback shows the outcome and the correct spelling for 1.5s. Feedback shows the **previous** word's
+spelling, never the current word's.
+
+At the deadline the provider builds a normal `SessionResult` with `kind: "challenge"` through
+`buildChallengeResult`, turns it into the standard payload with `buildSessionCommit`, adds the
+`challenge` block, and saves once through `ProgressProvider.saveChallenge`. A run with zero
+submitted answers sends a history-only payload with the profile values unchanged, so the Worker
+stores only the session and history rows. The summary auto-saves, retries with the same id, shows
+`NewBadgeStrip`, and enables Done only after the save succeeds. The leave guard and `beforeunload`
+prompt cover the run and an unsaved summary.
 
 ## Free Practice runs
 
@@ -203,8 +256,9 @@ unchanged; feature 46 did not add artwork there.
 
 ## Deploy
 
-1. Open a pull request against `develop`. CI runs `typecheck`, `test`, `build`, and
-   `check:dist`.
+1. Open a pull request against `develop`. CI runs `typecheck`, the tests of the
+   changed part (`src/page` here), `build` and `check:dist`. A release PR to `master` runs the
+   full suite.
 2. Merge the pull request, then promote `develop` → `master`. The merge into `master` is the
    release action.
 3. Pages rebuilds automatically. Watch it under **Workers & Pages → words-wizard → Deployments**.

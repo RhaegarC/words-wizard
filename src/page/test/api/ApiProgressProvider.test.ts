@@ -638,3 +638,58 @@ describe("ApiProgressProvider", () => {
     await expect(provider.getProfile()).resolves.toMatchObject({ xp: 100 })
   })
 })
+
+describe("timed challenge", () => {
+  it("saves through the challenge route and replaces the snapshot", async () => {
+    const challenge = {
+      id: "challenge-1",
+      finishedAt: NOW,
+      correctCount: 2,
+      incorrectCount: 1,
+      durationSeconds: 60,
+      xpEarned: 7,
+    }
+    const response = {
+      me: me({ profile: serverProfile({ xp: 107 }) }),
+      challenge,
+    }
+    const base = commitPayload()
+    const payload = {
+      ...base,
+      session: { ...base.session, id: "challenge-1", kind: "challenge" as const },
+      challenge: {
+        correctCount: 2,
+        incorrectCount: 1,
+        durationSeconds: 60,
+        startedAt: NOW - 60_000,
+      },
+    }
+    const { provider } = makeProvider({
+      "GET /v1/me": () => me({ profile: serverProfile({ xp: 100 }) }),
+      "POST /v1/me/challenges": (options) => {
+        expect(options.body).toMatchObject({
+          challenge: payload.challenge,
+          session: { id: "challenge-1", kind: "challenge" },
+        })
+        return response
+      },
+      "GET /v1/me/challenges": () => ({ items: [challenge], nextCursor: "next" }),
+      "GET /v1/me/challenges?before=next": () => ({
+        items: [],
+        nextCursor: null,
+      }),
+    })
+
+    await provider.getProfile()
+    await expect(provider.saveChallenge(payload)).resolves.toEqual(response)
+    await expect(provider.getProfile()).resolves.toMatchObject({ xp: 107 })
+    await expect(provider.listChallenges()).resolves.toEqual({
+      items: [challenge],
+      nextCursor: "next",
+    })
+    await expect(provider.listChallenges("next")).resolves.toEqual({
+      items: [],
+      nextCursor: null,
+    })
+  })
+})

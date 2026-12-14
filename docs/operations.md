@@ -154,6 +154,11 @@ wrangler d1 migrations apply DB --remote --config worker/wrangler.jsonc && wrang
 Migrations are **forward-only**. D1 has no down migrations; fix a bad migration
 with a new one. Do not edit an applied migration.
 
+Migration **0006_timed_challenge** (feature 53) rebuilds `sessions` to add the
+`challenge` kind and creates `challenge_sessions`. Apply it before deploying a
+Worker that accepts challenge sessions; the Worker Builds deploy command does
+this automatically.
+
 ### Test database
 
 Create `words-wizard-test` the same way. Its id is never committed. The remote
@@ -380,11 +385,17 @@ that enables or re-checks the rule.
 
 ## CI
 
-Pull requests to `develop` run `.github/workflows/ci.yml`:
+Pull requests run `.github/workflows/ci.yml`:
 
-1. `verify` — frozen install, `pnpm typecheck` (page, portal, tests, worker),
-   `pnpm test`, `pnpm build`, `pnpm build:portal`, `pnpm check:dist`.
-2. `remote-d1` — runs `pnpm test:db:remote` only when the three
+1. `changes` — computes which of `src/page`, `src/portal`, `src/shared` and
+   `src/worker` the PR touched. A change under `src/` outside those four (the
+   package manifest, lockfile, tsconfig or vitest config) counts as all four.
+2. `verify` — frozen install and `pnpm typecheck` always. On a PR to `develop`
+   it runs only the matching suites (`page/test`, `portal/test`, `shared/test`,
+   `worker/test`); on a PR to `master` (a release) it runs the full `pnpm test`.
+   It still runs `pnpm build`, `pnpm build:portal` and `pnpm check:dist`. With no
+   changed part it reports a visible notice and runs no tests.
+3. `remote-d1` — runs `pnpm test:db:remote` only when the three
    `WORDS_TEST_*` secrets exist; otherwise the job reports a visible skip.
 
 There is no deploy workflow. Cloudflare's Git integration owns Pages and
@@ -489,9 +500,9 @@ procedure, run against production only with explicit approval.
 
 The cascade covers `profiles`, `progress`, `pack_introductions`, `metrics`,
 `sessions`, `session_metrics`, `metric_events`, `topic_exam_progress`,
-`exam_attempts`, and `dictation_sessions`. Content tables are not user-owned and
-are not touched. R2 has no foreign key to D1, which is why step 4 is a separate
-manual action.
+`exam_attempts`, `dictation_sessions`, and `challenge_sessions`. Content tables
+are not user-owned and are not touched. R2 has no foreign key to D1, which is
+why step 4 is a separate manual action.
 
 ## Secrets
 

@@ -262,7 +262,9 @@ export const sessions = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.oid, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["daily", "monthly", "free"] }).notNull(),
+    kind: text("kind", {
+      enum: ["daily", "monthly", "free", "challenge"],
+    }).notNull(),
     localDate: text("local_date").notNull(),
     contentVersion: text("content_version").notNull(),
     xpEarned: integer("xp_earned").notNull(),
@@ -271,7 +273,10 @@ export const sessions = sqliteTable(
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.id] }),
-    check("sessions_kind", sql`${table.kind} IN ('daily', 'monthly', 'free')`),
+    check(
+      "sessions_kind",
+      sql`${table.kind} IN ('daily', 'monthly', 'free', 'challenge')`,
+    ),
   ],
 )
 
@@ -392,5 +397,30 @@ export const dictationSessions = sqliteTable(
       table.userId,
       sql`${table.createdAt} DESC`,
     ),
+  ],
+)
+
+/**
+ * Feature 53. One row per completed timed challenge, keyed by the session id.
+ * Counts and elapsed time only — no words or typed answers; the session row
+ * carries the XP and the timestamps.
+ */
+export const challengeSessions = sqliteTable(
+  "challenge_sessions",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.oid, { onDelete: "cascade" }),
+    correctCount: integer("correct_count").notNull(),
+    incorrectCount: integer("incorrect_count").notNull(),
+    durationSeconds: integer("duration_seconds").notNull(),
+    startedAt: integer("started_at").notNull(),
+    finishedAt: integer("finished_at").notNull(),
+  },
+  (table) => [
+    check("challenge_correct", sql`${table.correctCount} >= 0`),
+    check("challenge_incorrect", sql`${table.incorrectCount} >= 0`),
+    check("challenge_duration", sql`${table.durationSeconds} >= 0`),
   ],
 )

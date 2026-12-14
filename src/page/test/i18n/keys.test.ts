@@ -59,6 +59,7 @@ describe("locale files", () => {
       "words",
       "review",
       "badges",
+      "challenge",
       "character",
       "settings",
       "auth",

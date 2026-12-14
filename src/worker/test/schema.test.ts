@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest"
 import {
   avatarStages,
   avatars,
+  challengeSessions,
   contentMeta,
   examAttempts,
   metricEvents,
@@ -321,6 +322,43 @@ describe("user model", () => {
     ])
   })
 
+  it("declares the challenge history table and widens the session kind", () => {
+    expect(getTableConfig(challengeSessions).name).toBe("challenge_sessions")
+    expect(columnNames(challengeSessions)).toEqual([
+      "id",
+      "user_id",
+      "correct_count",
+      "incorrect_count",
+      "duration_seconds",
+      "started_at",
+      "finished_at",
+    ])
+    expect(primaryKey(challengeSessions)).toEqual(["id"])
+    expect(
+      getTableConfig(challengeSessions)
+        .checks.map((check) => check.name)
+        .sort(),
+    ).toEqual([
+      "challenge_correct",
+      "challenge_duration",
+      "challenge_incorrect",
+    ])
+    expect(foreignKeys(challengeSessions)).toEqual([
+      { target: "users", onDelete: "cascade" },
+    ])
+
+    const kind = getTableConfig(sessions).columns.find(
+      (column) => column.name === "kind",
+    ) as { enumValues?: string[] }
+
+    expect(kind.enumValues).toEqual([
+      "daily",
+      "monthly",
+      "free",
+      "challenge",
+    ])
+  })
+
   it("cascades progress and introductions from the user, not from content", () => {
     expect(
       foreignKeys(progress).sort((left, right) =>
@@ -424,6 +462,22 @@ describe("committed migrations", () => {
     expect(schema).toContain(
       `CONSTRAINT "pack_words_position" CHECK("pack_words"."position" >= 1)`,
     )
+  })
+
+  it("writes the challenge migration's kind, table, checks and cascade", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0006_timed_challenge.sql"),
+      "utf8",
+    )
+
+    expect(migration).toContain(
+      "IN ('daily', 'monthly', 'free', 'challenge')",
+    )
+    expect(migration).toMatch(/CREATE TABLE `challenge_sessions`/)
+    expect(migration).toContain('CONSTRAINT "challenge_correct"')
+    expect(migration).toContain('CONSTRAINT "challenge_incorrect"')
+    expect(migration).toContain('CONSTRAINT "challenge_duration"')
+    expect(migration).toMatch(/ON DELETE cascade/i)
   })
 
   it("has a migration file for every journal entry", () => {

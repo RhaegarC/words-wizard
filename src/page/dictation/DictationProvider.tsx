@@ -9,9 +9,12 @@ import {
 } from "react"
 
 import {
+  DEFAULT_DICTATION_DIFFICULTY,
   DICTATION_WORD_LIMIT,
+  DICTATION_WRITING_WINDOW_MS,
   dictationPool,
   selectDictationWords,
+  type DictationDifficulty,
   type DictationWord,
 } from "@shared/dictation"
 import type { Profile } from "@shared/types"
@@ -24,7 +27,6 @@ import { speakAsync } from "../speech"
 
 const READING_COUNT = 3
 const READING_PAUSE_MS = 1_000
-const WRITING_WINDOW_MS = 10_000
 
 export type DictationPhase =
   | "idle"
@@ -45,6 +47,11 @@ export interface DictationContextValue {
   readonly photo: Blob | null
   readonly saving: boolean
   readonly saveError: boolean
+  /** The landing's current selection. */
+  readonly difficulty: DictationDifficulty
+  /** The level captured when the run started; changing the landing cannot alter it. */
+  readonly runDifficulty: DictationDifficulty
+  readonly setDifficulty: (difficulty: DictationDifficulty) => void
   readonly start: () => boolean
   readonly next: () => void
   readonly retrySpeech: () => void
@@ -83,6 +90,12 @@ export function DictationProvider({
   const [photo, setPhoto] = useState<Blob | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(false)
+  const [difficulty, setDifficulty] = useState<DictationDifficulty>(
+    DEFAULT_DICTATION_DIFFICULTY,
+  )
+  const [runDifficulty, setRunDifficulty] = useState<DictationDifficulty>(
+    DEFAULT_DICTATION_DIFFICULTY,
+  )
   const deadline = useRef(0)
   // The countdown and the Next button can both try to advance on the same
   // tick; the first one wins.
@@ -149,6 +162,8 @@ export function DictationProvider({
 
     deadline.current = 0
     advancing.current = false
+    // Capture the choice: a later landing change must not alter this run.
+    setRunDifficulty(difficulty)
     setSelected(words)
     setIndex(0)
     setAttempt(0)
@@ -160,7 +175,7 @@ export function DictationProvider({
     setPhase("reading")
 
     return true
-  }, [pool])
+  }, [difficulty, pool])
 
   const advance = useCallback(() => {
     if (phase !== "writing" || advancing.current) return
@@ -220,8 +235,8 @@ export function DictationProvider({
 
       if (cancelled) return
 
-      deadline.current = Date.now() + WRITING_WINDOW_MS
-      setSecondsLeft(Math.ceil(WRITING_WINDOW_MS / 1000))
+      deadline.current = Date.now() + DICTATION_WRITING_WINDOW_MS
+      setSecondsLeft(Math.ceil(DICTATION_WRITING_WINDOW_MS / 1000))
       setPhase((current) => (current === "reading" ? "writing" : current))
     }
 
@@ -278,6 +293,8 @@ export function DictationProvider({
     setPhoto(null)
     setSaving(false)
     setSaveError(false)
+    setDifficulty(DEFAULT_DICTATION_DIFFICULTY)
+    setRunDifficulty(DEFAULT_DICTATION_DIFFICULTY)
   }, [])
 
   const reload = useCallback(() => {
@@ -363,6 +380,9 @@ export function DictationProvider({
         photo,
         saving,
         saveError,
+        difficulty,
+        runDifficulty,
+        setDifficulty,
         start,
         next,
         retrySpeech,

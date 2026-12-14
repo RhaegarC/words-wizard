@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 
 import { progressProvider } from "../api/provider"
 import { useLocale } from "../i18n/LocaleProvider"
@@ -7,24 +8,61 @@ import { useLocale } from "../i18n/LocaleProvider"
  * Feature 43. The photo is private, so it is fetched with the bearer token and
  * rendered from an object URL; the URL is revoked on unmount and on a retry.
  * A `lazy` thumbnail is not fetched until its slot scrolls into view.
+ *
+ * Feature 50. An `expandable` photo (the record detail, never a list
+ * thumbnail) opens a modal overlay over the viewport. The overlay reuses the
+ * same object URL, so the bytes are never fetched twice.
  */
 export function DictationPhoto({
   id,
   alt,
   className,
   lazy = false,
+  expandable = false,
 }: {
   id: string
   alt: string
   className?: string
   lazy?: boolean
+  expandable?: boolean
 }) {
   const { t } = useLocale()
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [inView, setInView] = useState(!lazy)
+  const [open, setOpen] = useState(false)
   const slot = useRef<HTMLSpanElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+
+  function closePhoto() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!open) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    closeButton.current?.focus()
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") closePhoto()
+    }
+
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [open])
 
   useEffect(() => {
     if (!lazy || inView || slot.current === null) return
@@ -115,5 +153,51 @@ export function DictationPhoto({
     )
   }
 
-  return <img src={url} alt={alt} loading="lazy" className={className} />
+  const photo = (
+    <img src={url} alt={alt} loading="lazy" className={className} />
+  )
+
+  if (!expandable) return photo
+
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className="dictation-photo-button"
+        aria-label={t("dictationReview.viewPhoto")}
+        onClick={() => setOpen(true)}
+      >
+        {photo}
+      </button>
+      {open
+        ? createPortal(
+            <div
+              className="dictation-photo-overlay"
+              role="dialog"
+              aria-modal="true"
+              aria-label={alt}
+              onClick={closePhoto}
+            >
+              <button
+                ref={closeButton}
+                type="button"
+                className="dictation-photo-close"
+                aria-label={t("dictationReview.closePhoto")}
+                onClick={closePhoto}
+              >
+                ×
+              </button>
+              <img
+                src={url}
+                alt={alt}
+                className="dictation-photo-overlay-img"
+                onClick={closePhoto}
+              />
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  )
 }

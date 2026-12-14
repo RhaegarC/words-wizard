@@ -49,6 +49,10 @@ export type Route =
   | { id: "session-dictation-summary" }
   | { id: "dictations" }
   | { id: "dictation-detail"; dictationId: string }
+  | { id: "session-challenge" }
+  | { id: "session-challenge-run" }
+  | { id: "session-challenge-summary" }
+  | { id: "challenges" }
   | WordsRoute
   | WordDetailRoute
   | { id: "character" }
@@ -85,6 +89,10 @@ export const ROUTE_SAMPLES: readonly Route[] = [
   { id: "session-dictation-summary" },
   { id: "dictations" },
   { id: "dictation-detail", dictationId: "dictation-1" },
+  { id: "session-challenge" },
+  { id: "session-challenge-run" },
+  { id: "session-challenge-summary" },
+  { id: "challenges" },
   { id: "words", tab: "collection" },
   { id: "words", tab: "wordbook" },
   { id: "word-detail", wordId: "w-build" },
@@ -126,6 +134,10 @@ const SIMPLE_HASHES: Record<
   "session-dictation-run": "#/session/dictation/run",
   "session-dictation-summary": "#/session/dictation/summary",
   dictations: "#/dictations",
+  "session-challenge": "#/session/challenge",
+  "session-challenge-run": "#/session/challenge/run",
+  "session-challenge-summary": "#/session/challenge/summary",
+  challenges: "#/challenges",
   character: "#/character",
   review: "#/review",
   "review-exercise": "#/review/exercise",
@@ -157,6 +169,10 @@ const TITLE_KEYS: Record<Exclude<RouteId, "words">, MessageKey> = {
   "session-dictation-summary": "common.screen.dictation",
   dictations: "common.screen.dictations",
   "dictation-detail": "common.screen.dictations",
+  "session-challenge": "common.screen.challenge",
+  "session-challenge-run": "common.screen.challenge",
+  "session-challenge-summary": "common.screen.challenge",
+  challenges: "common.screen.challenges",
   "word-detail": "common.screen.wordDetail",
   character: "common.screen.character",
   review: "common.screen.review",
@@ -278,6 +294,8 @@ export function parseHash(hash: string): Route | null {
       if (segments.length !== 2 || segments[1] === "") return null
 
       return { id: "dictation-detail", dictationId: segments[1] }
+    case "challenges":
+      return onlyOneSegment(segments) ? { id: "challenges" } : null
     default:
       return null
   }
@@ -312,6 +330,11 @@ export function parentOf(route: Route): Route | null {
     case "session-dictation-run":
     case "session-dictation-summary":
       return { id: "session-dictation" }
+    case "session-challenge":
+      return { id: "session-hub" }
+    case "session-challenge-run":
+    case "session-challenge-summary":
+      return { id: "session-challenge" }
     case "session-exam":
       return { id: "session-hub" }
     case "session-exam-part":
@@ -339,6 +362,7 @@ export function parentOf(route: Route): Route | null {
     case "review":
     case "badges":
     case "dictations":
+    case "challenges":
       return { id: "settings" }
     case "review-summary":
     case "settings":
@@ -400,6 +424,17 @@ function parseSession(segments: string[]): Route | null {
         return { id: "session-summary" }
       case "dictation":
         return { id: "session-dictation" }
+      case "challenge":
+        return { id: "session-challenge" }
+    }
+  }
+
+  if (segments.length === 3 && segments[1] === "challenge") {
+    switch (segments[2]) {
+      case "run":
+        return { id: "session-challenge-run" }
+      case "summary":
+        return { id: "session-challenge-summary" }
     }
   }
 

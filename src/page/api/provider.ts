@@ -38,6 +38,8 @@ export const progressProvider: ProgressProvider = {
   getIntroductions: (profileId) =>
     requireProvider().getIntroductions(profileId),
   commitSession: (payload) => requireProvider().commitSession(payload),
+  saveChallenge: (payload) => requireProvider().saveChallenge(payload),
+  listChallenges: (before) => requireProvider().listChallenges(before),
   incrementMetric: (profileId, name, delta) =>
     requireProvider().incrementMetric(profileId, name, delta),
   getMetrics: (profileId) => requireProvider().getMetrics(profileId),

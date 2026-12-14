@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  DEFAULT_DICTATION_DIFFICULTY,
   DICTATION_WORD_LIMIT,
+  DICTATION_WRITING_WINDOW_MS,
   decodeDictationCursor,
+  dictationClue,
   dictationPool,
   encodeDictationCursor,
   formatDictationDate,
@@ -11,7 +14,7 @@ import {
 } from "../dictation"
 import { createRng, shuffle } from "../random"
 
-const WORDS: DictationWord[] = Array.from({ length: 25 }, (_, index) => ({
+const WORDS: DictationWord[] = Array.from({ length: 40 }, (_, index) => ({
   id: `w-${index + 1}`,
   text: `Word ${index + 1}`,
   topicIds: ["t-a"],
@@ -55,6 +58,27 @@ describe("dictationPool", () => {
   })
 })
 
+describe("dictationClue", () => {
+  it("defaults to beginner", () => {
+    expect(DEFAULT_DICTATION_DIFFICULTY).toBe("beginner")
+  })
+
+  it("shows the picture and the Chinese meaning at beginner", () => {
+    expect(dictationClue("beginner")).toEqual({ image: true, meaning: true })
+  })
+
+  it("shows only the picture at intermediate", () => {
+    expect(dictationClue("intermediate")).toEqual({
+      image: true,
+      meaning: false,
+    })
+  })
+
+  it("shows neither at expert", () => {
+    expect(dictationClue("expert")).toEqual({ image: false, meaning: false })
+  })
+})
+
 describe("dictation cursor", () => {
   it("round-trips the created time and id", () => {
     const cursor = { createdAt: 1_797_000_000_000, id: "dictation-1" }
@@ -87,19 +111,28 @@ describe("formatDictationDate", () => {
 })
 
 describe("selectDictationWords", () => {
-  it("takes the limit from a larger pool", () => {
+  it("caps a dictation at 30 words", () => {
+    expect(DICTATION_WORD_LIMIT).toBe(30)
     expect(selectDictationWords(WORDS, DICTATION_WORD_LIMIT, createRng(1))).toHaveLength(
-      20,
+      30,
     )
   })
 
+  it("allows a 5-second writing window", () => {
+    expect(DICTATION_WRITING_WINDOW_MS).toBe(5_000)
+  })
+
   it("takes the whole pool when it is smaller than the limit", () => {
-    expect(selectDictationWords(WORDS.slice(0, 4), 20, createRng(1))).toHaveLength(4)
+    expect(
+      selectDictationWords(WORDS.slice(0, 4), DICTATION_WORD_LIMIT, createRng(1)),
+    ).toHaveLength(4)
   })
 
   it("returns distinct ids", () => {
     const pool = [...WORDS.slice(0, 4), WORDS[0], WORDS[1]]
-    const ids = selectDictationWords(pool, 20, createRng(2)).map((word) => word.id)
+    const ids = selectDictationWords(pool, DICTATION_WORD_LIMIT, createRng(2)).map(
+      (word) => word.id,
+    )
 
     expect(new Set(ids).size).toBe(ids.length)
   })
