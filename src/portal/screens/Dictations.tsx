@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 
 import {
   formatDictationDate,
@@ -372,6 +373,7 @@ function RecordDetail({
             id={id}
             alt="Handwriting paper"
             className="mt-3 max-h-[420px] w-full rounded-xl border border-[var(--admin-line)] object-contain"
+            expandable
           />
         </Panel>
       </div>
@@ -385,16 +387,49 @@ function ChildPhoto({
   id,
   alt,
   className,
+  expandable = false,
 }: {
   api: AdminApi
   oid: string
   id: string
   alt: string
   className: string
+  expandable?: boolean
 }) {
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+
+  function closePhoto() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!open) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    closeButton.current?.focus()
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") closePhoto()
+    }
+
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [open])
 
   useEffect(() => {
     let active = true
@@ -440,7 +475,51 @@ function ChildPhoto({
     return <p className={className}>Loading photo…</p>
   }
 
-  return <img src={url} alt={alt} loading="lazy" className={className} />
+  const photo = <img src={url} alt={alt} loading="lazy" className={className} />
+
+  if (!expandable) return photo
+
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className="block w-full cursor-zoom-in border-0 bg-transparent p-0 text-left"
+        aria-label="View the photo full screen"
+        onClick={() => setOpen(true)}
+      >
+        {photo}
+      </button>
+      {open
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-label={alt}
+              onClick={closePhoto}
+            >
+              <button
+                ref={closeButton}
+                type="button"
+                className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white text-2xl leading-none text-[var(--admin-ink)]"
+                aria-label="Close the photo"
+                onClick={closePhoto}
+              >
+                ×
+              </button>
+              <img
+                src={url}
+                alt={alt}
+                className="max-h-[92vh] max-w-[96vw] cursor-zoom-out rounded-xl object-contain"
+                onClick={closePhoto}
+              />
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  )
 }
 
 function Banner({ message }: { message: string }) {

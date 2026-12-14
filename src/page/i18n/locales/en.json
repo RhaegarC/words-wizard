@@ -326,6 +326,8 @@
   "dictationReview.wordsTitle": "Words",
   "dictationReview.photoAlt": "Handwriting paper",
   "dictationReview.photoError": "Could not load the photo.",
+  "dictationReview.viewPhoto": "View the photo full screen",
+  "dictationReview.closePhoto": "Close the photo",
   "dictationReview.delete": "Delete this dictation",
   "dictationReview.deleteConfirm": "Delete this dictation? The photo will be removed.",
   "dictationReview.deleting": "Deleting…",
