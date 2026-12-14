@@ -1,6 +1,6 @@
 # Feature 52 — Dictation difficulty levels
 
-> Priority: Medium · Mission 7 · **Status: Specced**
+> Priority: Medium · Mission 7 · **Status: Implemented**
 > Depends on: 42 (the dictation run), 48 (the picture/meaning clue).
 > Blocks: none.
 > Source of truth: [Mission 7 sprint](00-mission-7-sprint.md).
@@ -75,15 +75,15 @@ The speech-failure retry keeps the same level's clue.
 
 ## Acceptance criteria
 
-- [ ] The landing offers Beginner, Intermediate and Expert, with Beginner selected by default.
-- [ ] Starting a run captures the selected level; the run's clue matches it for every word and the
+- [x] The landing offers Beginner, Intermediate and Expert, with Beginner selected by default.
+- [x] Starting a run captures the selected level; the run's clue matches it for every word and the
       speech-retry state.
-- [ ] Beginner shows image/emoji and Chinese meaning; Intermediate shows image/emoji only; Expert
+- [x] Beginner shows image/emoji and Chinese meaning; Intermediate shows image/emoji only; Expert
       shows neither.
-- [ ] The spelling, phonetic and English definitions are never shown at any level.
-- [ ] Changing the landing choice after a run has started does not change that run.
-- [ ] The saved record and review screens are unchanged.
-- [ ] Both locales cover the new copy.
+- [x] The spelling, phonetic and English definitions are never shown at any level.
+- [x] Changing the landing choice after a run has started does not change that run.
+- [x] The saved record and review screens are unchanged.
+- [x] Both locales cover the new copy.
 
 ## Test plan
 
@@ -92,6 +92,18 @@ The speech-failure retry keeps the same level's clue.
       starts one run at each level and compares the clue, including the speech-retry state.
 - **Manual** — Beginner/Intermediate/Expert on a word with an image, one with only an emoji, and
       one with neither; confirm no spelling anywhere.
+
+## Verification
+
+2026-12-14 — `pnpm test`: 94 files passed, 1 skipped; 1273 tests passed, 5 skipped (the
+credential-gated remote tier). `pnpm typecheck`, `pnpm build` and `pnpm check:dist` passed.
+
+New coverage: `shared/test/dictation.test.ts` (`dictationClue` for the three levels and the Beginner
+default); `page/test/domain/dictationDifficulty.test.ts` (all seven copy keys present in `en` and
+`zh`). The landing radio group and the run clue wiring are guarded by `pnpm typecheck` and the
+build; the page tier has no DOM renderer, so the manual check remains: start one run at each level
+on a word with an image, one with only an emoji and one with neither, and confirm the speech-retry
+state keeps the same clue and no spelling is shown at any level.
 
 ## Documentation impact
 

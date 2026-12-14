@@ -673,9 +673,13 @@ persisted.
 - **Run:** up to **30 distinct learned words** from the current topic, chosen at random on every
   run; all of them when the pool is smaller. Each word is read **three times** with a short pause,
   then a **5-second** writing window; the run advances automatically, and **Next word** skips only
-  the remaining window. There is no replay, and the spelling is never shown. The word's authored
-  image (or its emoji) and its Chinese meaning are visible for the whole reading and writing
-  window; the English spelling, phonetic and definitions are never rendered.
+  the remaining window. There is no replay, and the spelling is never shown. The visible clue
+  follows the chosen difficulty: **Beginner** (the default) shows the authored image (or its emoji)
+  and the Chinese meaning; **Intermediate** shows the picture only; **Expert** shows neither. The
+  English spelling, phonetic and definitions are never rendered.
+- **Difficulty:** chosen on the landing before **Start** from a three-option radio group
+  (Beginner / Intermediate / Expert). The choice is captured for that run, is not remembered across
+  runs and is not stored in the record; the review screens are unchanged.
 - **Assessment only:** dictation writes no progress, XP, streak, completed-session count, Care
   Token cadence or badge fact. Its only output is a dictation record.
 - **Photo:** a photo of the paper is **required** after the last word. The browser normalises it
@@ -1209,7 +1213,7 @@ reporting. There is no aggregate view across users.
 | 22 | **Exam Part** | Typed spelling, one clean attempt per word | Practice hub / resume | Mission 4 |
 | 23 | **Exam Summary** | Parts passed, topic status, newly earned badges | End of exam | Mission 4 |
 | 24 | **Badges** | Medals by category and one trophy per topic | Link beside the Profile title | Mission 4 |
-| 25 | **Dictation** | Instructions and Start; up to 30 learned words | Practice hub | Mission 5 |
+| 25 | **Dictation** | Instructions, clue level and Start; up to 30 learned words | Practice hub | Mission 5 |
 | 26 | **Dictation Run** | Three readings, a 5-second countdown, Next; no spelling shown | Dictation | Mission 5 |
 | 27 | **Dictation Summary** | Completion and the required photo | End of run | Mission 5 |
 | 28 | **Dictations** | The owner's saved records, newest first, with Load more | Profile | Mission 5 |

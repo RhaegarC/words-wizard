@@ -15,6 +15,34 @@ export const DICTATION_PHOTO_TYPES = [
 
 export type DictationPhotoType = typeof DICTATION_PHOTO_TYPES[number]
 
+/** Feature 52: how much of a clue a run shows. Per run, never stored. */
+export type DictationDifficulty = "beginner" | "intermediate" | "expert"
+
+export const DEFAULT_DICTATION_DIFFICULTY: DictationDifficulty = "beginner"
+
+export interface DictationClueVisibility {
+  readonly image: boolean
+  readonly meaning: boolean
+}
+
+/**
+ * The clue matrix: Beginner shows the picture and the Chinese meaning,
+ * Intermediate the picture only, Expert neither. The spelling is never part of
+ * any level.
+ */
+export function dictationClue(
+  difficulty: DictationDifficulty,
+): DictationClueVisibility {
+  switch (difficulty) {
+    case "beginner":
+      return { image: true, meaning: true }
+    case "intermediate":
+      return { image: true, meaning: false }
+    case "expert":
+      return { image: false, meaning: false }
+  }
+}
+
 export interface DictationWord {
   readonly id: string
   readonly text: string

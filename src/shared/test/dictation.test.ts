@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  DEFAULT_DICTATION_DIFFICULTY,
   DICTATION_WORD_LIMIT,
   DICTATION_WRITING_WINDOW_MS,
   decodeDictationCursor,
+  dictationClue,
   dictationPool,
   encodeDictationCursor,
   formatDictationDate,
@@ -53,6 +55,27 @@ describe("dictationPool", () => {
 
     expect(dictationPool([cue], new Set([cue.id]), "t-a")).toEqual([cue])
     expect(selectDictationWords([cue], 1, createRng(1))).toEqual([cue])
+  })
+})
+
+describe("dictationClue", () => {
+  it("defaults to beginner", () => {
+    expect(DEFAULT_DICTATION_DIFFICULTY).toBe("beginner")
+  })
+
+  it("shows the picture and the Chinese meaning at beginner", () => {
+    expect(dictationClue("beginner")).toEqual({ image: true, meaning: true })
+  })
+
+  it("shows only the picture at intermediate", () => {
+    expect(dictationClue("intermediate")).toEqual({
+      image: true,
+      meaning: false,
+    })
+  })
+
+  it("shows neither at expert", () => {
+    expect(dictationClue("expert")).toEqual({ image: false, meaning: false })
   })
 })
 

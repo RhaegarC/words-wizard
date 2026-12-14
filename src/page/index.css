@@ -1802,6 +1802,53 @@ a:focus-visible,
   font-size: 23px;
 }
 
+.dictation-difficulty {
+  width: 100%;
+  max-width: 460px;
+  margin: 14px 0 18px;
+  display: grid;
+  gap: 8px;
+}
+
+.dictation-difficulty-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.dictation-difficulty-options {
+  display: grid;
+  gap: 8px;
+}
+
+.dictation-difficulty-option {
+  padding: 10px 14px;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  cursor: pointer;
+}
+
+.dictation-difficulty-option[aria-checked="true"] {
+  border-color: var(--purple);
+  background: var(--pale-purple);
+}
+
+.dictation-difficulty-option b {
+  font-size: 13px;
+}
+
+.dictation-difficulty-option small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .dictation-clue {
   margin: 10px 0 4px;
   display: flex;
