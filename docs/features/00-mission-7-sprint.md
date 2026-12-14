@@ -77,7 +77,7 @@ Mission 6 ends at feature 48, so Mission 7 claims **49 onwards**.
 
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
-| 49 | [Numbered dictation word list](49-numbered-dictation-word-list.md) — inline, numbered, auto-wrapped words in both review views | In review | 43 |
+| 49 | [Numbered dictation word list](49-numbered-dictation-word-list.md) — inline, numbered, auto-wrapped words in both review views | In review — [PR #165](https://github.com/RhaegarC/words-wizard/pull/165) | 43 |
 | 50 | [Full-screen dictation photo](50-fullscreen-dictation-photo.md) — click the record photo to fill the viewport and click again to return | Specced | 43 |
 | 51 | [Thirty words and five seconds](51-dictation-thirty-words-five-seconds.md) — the larger pool and shorter writing window | Specced | 42, 48 |
 | 52 | [Dictation difficulty levels](52-dictation-difficulty-levels.md) — Beginner/Intermediate/Expert clue choices before Start | Specced | 42, 48 |

@@ -1,6 +1,6 @@
 # Feature 49 — Numbered dictation word list
 
-> Priority: Medium · Mission 7 · **Status: In review**
+> Priority: Medium · Mission 7 · **Status: In review — [PR #165](https://github.com/RhaegarC/words-wizard/pull/165)**
 > Depends on: 43 (the child dictation detail and the portal record).
 > Blocks: none.
 > Source of truth: [Mission 7 sprint](00-mission-7-sprint.md).
