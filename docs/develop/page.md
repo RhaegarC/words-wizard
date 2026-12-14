@@ -184,6 +184,11 @@ quality 0.85) and uploads it through `ProgressProvider.saveDictation`. The recor
 once when the run starts, so a retry after a failed upload reuses it. The private bucket is
 emulated by `wrangler dev`; see [operations.md](../operations.md) for the production bucket.
 
+The saved record in the child's Dictations history shows the snapshot as one flowing, numbered row
+(`1. apple 2. banana 3. grape`) beside the photo. The `<ol>` keeps list semantics while its markers
+are removed, so each item's own `n.` text carries the order; the row wraps and never scrolls
+horizontally.
+
 ## Free Practice runs
 
 `SessionProvider` builds a Free Practice plan from

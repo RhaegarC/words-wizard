@@ -1,6 +1,6 @@
 # Feature 49 — Numbered dictation word list
 
-> Priority: Medium · Mission 7 · **Status: Specced**
+> Priority: Medium · Mission 7 · **Status: In review — [PR #165](https://github.com/RhaegarC/words-wizard/pull/165)**
 > Depends on: 43 (the child dictation detail and the portal record).
 > Blocks: none.
 > Source of truth: [Mission 7 sprint](00-mission-7-sprint.md).
@@ -42,11 +42,11 @@ The portal's record detail mirrors it with Tailwind: an `<ol>` with `list-none`,
 
 ## Acceptance criteria
 
-- [ ] The child detail shows the snapshot words inline and numbered, in order.
-- [ ] The portal record shows the same numbered sequence.
-- [ ] The row wraps at phone and desktop widths with no horizontal scrollbar.
-- [ ] The saved record, order, photo and every other control are unchanged.
-- [ ] No API, schema, i18n or route change.
+- [x] The child detail shows the snapshot words inline and numbered, in order.
+- [x] The portal record shows the same numbered sequence.
+- [x] The row wraps at phone and desktop widths with no horizontal scrollbar.
+- [x] The saved record, order, photo and every other control are unchanged.
+- [x] No API, schema, i18n or route change.
 
 ## Test plan
 
@@ -71,3 +71,15 @@ item is removed when this feature doc is created.
 
 Changing or editing the saved words or their order; adding meanings or images to the row; a table
 or per-word card layout; pagination.
+
+## Verification
+
+**Verification-only.** The page and portal tiers have no DOM renderer, and this feature changes
+only the markup and its styles, so no test can assert the rendered row — the feature's own test
+plan names typecheck plus a manual check. `pnpm typecheck` passes all four projects;
+`vitest run page/test portal/test` passes 49 files and **428 tests**; `pnpm build` and
+`pnpm build:portal` pass.
+
+**Manual (for the reviewer).** Open a saved dictation in the child app and in the portal at desktop
+and phone widths; confirm `1. … 2. …` order matches the snapshot, the row wraps without a
+horizontal scrollbar, and the photo, date and delete control are unchanged.

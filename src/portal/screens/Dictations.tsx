@@ -354,9 +354,12 @@ function RecordDetail({
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel>
           <h2 className="text-sm font-extrabold">Words</h2>
-          <ol className="mt-3 grid list-decimal gap-1.5 pl-5 text-sm font-semibold">
-            {detail.words.map((word) => (
-              <li key={word.wordId}>{word.text}</li>
+          <ol
+            className="mt-3 flex list-none flex-wrap gap-x-4 gap-y-1.5 text-sm font-semibold"
+            role="list"
+          >
+            {detail.words.map((word, index) => (
+              <li key={word.wordId}>{`${index + 1}. ${word.text}`}</li>
             ))}
           </ol>
         </Panel>
