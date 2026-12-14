@@ -15,6 +15,9 @@ Mission 5 is **complete** — features 39–44 are done and archived, in
 [docs/features/archive/mission-5/00-mission-5-sprint.md](docs/features/archive/mission-5/00-mission-5-sprint.md).
 Mission 6 is **complete** — features 45–48 are done and archived, in
 [docs/features/archive/mission-6/00-mission-6-sprint.md](docs/features/archive/mission-6/00-mission-6-sprint.md).
+Mission 7 is **specced** — features 49–52 cover the numbered dictation word list, full-screen
+photos, 30 words with a 5-second window, and three dictation difficulty levels, in
+[docs/features/00-mission-7-sprint.md](docs/features/00-mission-7-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
 export in [figma/](figma/) is a **read-only visual reference** — it is never edited, never imported,
@@ -49,7 +52,7 @@ and its toolchain is independent of the production app.
 | Path | Purpose |
 |---|---|
 | [docs/PRD.md](docs/PRD.md) | v0.3 product requirements — the document of record |
-| [docs/features/](docs/features/) | Mission 1–6 sprint indexes (all under `archive/`; Mission 6 is [archived](docs/features/archive/mission-6/00-mission-6-sprint.md)), the ordered feature specs, the backlog, and completed features |
+| [docs/features/](docs/features/) | Mission 1–7 sprint indexes (Missions 1–6 under `archive/`; Mission 7 is live in [00-mission-7-sprint.md](docs/features/00-mission-7-sprint.md)), the ordered feature specs, the backlog, and completed features |
 | [docs/sample_data/](docs/sample_data/) | Inputs kept for reference, not the v1 content set: `Init/` (historical discovery notes, superseded by the PRD), the Cambridge 2025 word-list PDF, the early 36-word `words.json`, and `content/` (scaffold topics, packs, and words) |
 | [src/](src/) | **Everything both apps need**: the package, `pnpm-lock.yaml`, TypeScript/Vite configs, `src/page/` (child React SPA and assets), `src/portal/` (admin portal SPA), `src/shared/` (pure domain), `src/worker/` (API, added in feature 21), and the generated `src/dist/` and `src/dist-portal/` builds |
 | Repository root | Only `README.md`, `LICENSE`, `.gitignore`, `docs/`, and `figma/` |
