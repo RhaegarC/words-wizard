@@ -1,6 +1,11 @@
 import type { Metric, Profile, Progress, SessionKind } from "./types"
 import type { MetricName } from "./metrics"
-import type { CareAction, PackIntroduction } from "./me"
+import type { CareAction, MeResponse, PackIntroduction } from "./me"
+import type {
+  ChallengeHistoryItem,
+  ChallengePage,
+  ServerChallengeCommit,
+} from "./challenge"
 import type {
   ExamResult,
   ExamSubmission,
@@ -66,6 +71,18 @@ export interface SessionCommitPayload {
   device?: Readonly<Record<string, unknown>>
 }
 
+/** Feature 53: the standard session commit plus the challenge's own counts. */
+export interface ChallengeCommitPayload extends SessionCommitPayload {
+  challenge: ServerChallengeCommit
+}
+
+export interface ChallengeCommitResult {
+  /** The profile snapshot after the commit; replaces the cached `/v1/me`. */
+  me: MeResponse
+  /** The stored history row, identical on a replay. */
+  challenge: ChallengeHistoryItem
+}
+
 /**
  * Every read and write of profile data goes through this seam. The online
  * provider implements it against the Worker; screens never call `fetch`.
@@ -82,6 +99,10 @@ export interface ProgressProvider {
   getIntroductions(profileId: string): Promise<PackIntroduction[]>
   /** A retryable failure parks the payload in the outbox. */
   commitSession(payload: SessionCommitPayload): Promise<CommitOutcome>
+  /** Save one finished timed challenge; online-only, idempotent by id. */
+  saveChallenge(payload: ChallengeCommitPayload): Promise<ChallengeCommitResult>
+  /** The caller's challenge history, newest first; `before` is the cursor. */
+  listChallenges(before?: string | null): Promise<ChallengePage>
   /** Best-effort counter write; a failure is not surfaced to the child. */
   incrementMetric(
     profileId: string,

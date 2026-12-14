@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 
+import { challengePool } from "@shared/challenge"
 import type { TopicExam } from "@shared/exam"
 import { deriveTopicStatus } from "@shared/topicStatus"
 import type { Profile } from "@shared/types"
@@ -7,7 +8,7 @@ import { progressProvider } from "../api/provider"
 import { Icon } from "../components/Icon"
 import { useIntroductions } from "../components/useTopicStatus"
 import { useSpeechAvailability } from "../components/useSpeechAvailability"
-import { getPacksByTopic, getWordsByTopic } from "../content"
+import { getAllWords, getPacksByTopic, getWordsByTopic } from "../content"
 import { TOPIC_STATUS_KEYS } from "../domain/topicStatus"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
@@ -23,21 +24,17 @@ export function PracticeHubScreen({ profile }: { profile: Profile }) {
   const [exam, setExam] = useState<TopicExam | null>(null)
   const [examError, setExamError] = useState(false)
   const [learnedCount, setLearnedCount] = useState<number | null>(null)
+  const [challengeCount, setChallengeCount] = useState<number | null>(null)
   const speech = useSpeechAvailability()
   const { introductions, failed: introductionsFailed } = useIntroductions(
     profile.id,
   )
 
-  // The dictation pool is the current topic's words with a progress row. The
-  // card is disabled with a reason until that pool exists.
+  // The dictation pool is the current topic's learned words; the challenge
+  // pool is every learned word across all topics. Both cards are disabled with
+  // a reason until their pool exists.
   useEffect(() => {
     const topicId = profile.currentTopicId
-
-    if (topicId === null) {
-      setLearnedCount(0)
-      return
-    }
-
     let active = true
 
     progressProvider
@@ -47,14 +44,20 @@ export function PracticeHubScreen({ profile }: { profile: Profile }) {
 
         const learned = new Set(progress.map((row) => row.wordId))
         setLearnedCount(
-          getWordsByTopic(topicId).filter((word) => learned.has(word.id))
-            .length,
+          topicId === null
+            ? 0
+            : getWordsByTopic(topicId).filter((word) => learned.has(word.id))
+                .length,
         )
+        setChallengeCount(challengePool(getAllWords(), learned).length)
       })
       .catch((error: unknown) => {
         console.error("[dictation] Could not read the learned words", error)
 
-        if (active) setLearnedCount(0)
+        if (active) {
+          setLearnedCount(0)
+          setChallengeCount(0)
+        }
       })
 
     return () => {
@@ -132,6 +135,14 @@ export function PracticeHubScreen({ profile }: { profile: Profile }) {
         : !speech.available
           ? t("dictation.noSpeech")
           : null
+  const challengeReason =
+    challengeCount === null
+      ? t("common.loading")
+      : challengeCount === 0
+        ? t("challenge.noWords")
+        : !speech.available
+          ? t("challenge.noSpeech")
+          : null
 
   return (
     <section className="word-page">
@@ -172,6 +183,23 @@ export function PracticeHubScreen({ profile }: { profile: Profile }) {
             <small>{t("dictation.hubTitle")}</small>
             <b>{t("dictation.hubBody")}</b>
             {dictationReason === null ? null : <em>{dictationReason}</em>}
+          </span>
+          <Icon name="arrow" />
+        </button>
+
+        <button
+          type="button"
+          className="feature-card"
+          disabled={challengeReason !== null}
+          onClick={() => navigate({ id: "session-challenge" })}
+        >
+          <i className="feature-icon feature-icon-review" aria-hidden="true">
+            <Icon name="flame" size={28} />
+          </i>
+          <span className="feature-copy">
+            <small>{t("challenge.hubTitle")}</small>
+            <b>{t("challenge.hubBody")}</b>
+            {challengeReason === null ? null : <em>{challengeReason}</em>}
           </span>
           <Icon name="arrow" />
         </button>

@@ -356,13 +356,14 @@ VALUES ('${id}', '${oid}', '${kind}', '2026-10-30', '0.3.0', 0, 0, 0);`
 
 describe("user tables", () => {
   it(
-    "creates the eleven user tables",
+    "creates the twelve user tables",
     () => {
       const tables = query<{ name: string }>(
         "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
       ).map((row) => row.name)
 
       for (const table of [
+        "challenge_sessions",
         "dictation_sessions",
         "exam_attempts",
         "metric_events",
@@ -568,6 +569,44 @@ describe("user tables", () => {
   )
 
   it(
+    "accepts the challenge session kind and enforces challenge checks",
+    () => {
+      execute(userInsert("db-user-challenge"))
+      execute(sessionInsert("db-user-challenge", "db-challenge-ok", "challenge"))
+      execute(
+        `INSERT INTO challenge_sessions (id, user_id, correct_count, incorrect_count, duration_seconds, started_at, finished_at)
+         VALUES ('db-challenge-ok', 'db-user-challenge', 2, 1, 60, 0, 60000);`,
+      )
+      expect(
+        query<{ present: number }>(
+          "SELECT COUNT(*) AS present FROM challenge_sessions WHERE id = 'db-challenge-ok'",
+        )[0]?.present,
+      ).toBe(1)
+
+      expectRefused(
+        `INSERT INTO challenge_sessions (id, user_id, correct_count, incorrect_count, duration_seconds, started_at, finished_at)
+         VALUES ('db-challenge-correct', 'db-user-challenge', -1, 0, 60, 0, 60000);`,
+        "SELECT COUNT(*) AS present FROM challenge_sessions WHERE id = 'db-challenge-correct'",
+      )
+      expectRefused(
+        `INSERT INTO challenge_sessions (id, user_id, correct_count, incorrect_count, duration_seconds, started_at, finished_at)
+         VALUES ('db-challenge-incorrect', 'db-user-challenge', 0, -1, 60, 0, 60000);`,
+        "SELECT COUNT(*) AS present FROM challenge_sessions WHERE id = 'db-challenge-incorrect'",
+      )
+      expectRefused(
+        `INSERT INTO challenge_sessions (id, user_id, correct_count, incorrect_count, duration_seconds, started_at, finished_at)
+         VALUES ('db-challenge-duration', 'db-user-challenge', 0, 0, -1, 0, 60000);`,
+        "SELECT COUNT(*) AS present FROM challenge_sessions WHERE id = 'db-challenge-duration'",
+      )
+      expectRefused(
+        sessionInsert("db-user-challenge", "db-challenge-bad-kind", "weekly"),
+        "SELECT COUNT(*) AS present FROM sessions WHERE id = 'db-challenge-bad-kind'",
+      )
+    },
+    TIMEOUT,
+  )
+
+  it(
     "cascades every user-owned row when the user is deleted",
     () => {
       execute(userInsert("db-user-cascade"))
@@ -593,10 +632,15 @@ describe("user tables", () => {
         `INSERT INTO dictation_sessions (id, user_id, topic_id, topic_title, topic_title_zh, words, photo_key, photo_type, photo_bytes, created_at)
          VALUES ('db-dictation-cascade', 'db-user-cascade', 't', 'T', 'T', '[]', 'dictation/db-user-cascade/db-dictation-cascade', 'image/png', 1, 0);`,
       )
+      execute(
+        `INSERT INTO challenge_sessions (id, user_id, correct_count, incorrect_count, duration_seconds, started_at, finished_at)
+         VALUES ('db-challenge-cascade', 'db-user-cascade', 1, 0, 60, 0, 60000);`,
+      )
 
       execute("DELETE FROM users WHERE oid = 'db-user-cascade';")
 
       for (const table of [
+        "challenge_sessions",
         "dictation_sessions",
         "profiles",
         "progress",

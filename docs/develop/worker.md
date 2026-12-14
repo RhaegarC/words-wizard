@@ -180,6 +180,55 @@ domain: feature 43 streams the photo through the Worker.
 The schema is `dictation_sessions` (migration 0005). This route writes no progress, XP, session,
 metric, or badge row.
 
+### Timed challenge
+
+Feature 53 adds two owner-scoped routes under the existing `/v1/me/*` authentication.
+
+`POST /v1/me/challenges` takes the standard server session-commit payload with
+`session.kind = "challenge"` plus a `challenge` block:
+
+```json
+{
+  "challenge": {
+    "correctCount": 12,
+    "incorrectCount": 3,
+    "durationSeconds": 95,
+    "startedAt": 1796500000000
+  }
+}
+```
+
+| Aspect | Behaviour |
+|---|---|
+| Success | `200` `{ me, challenge: { id, finishedAt, correctCount, incorrectCount, durationSeconds, xpEarned } }`; `Cache-Control: no-store` |
+| Progression | at least one answer: one `sessions` row (`kind = challenge`), one `challenge_sessions` row, the profile, progress rows and metrics in one `db.batch` |
+| Zero answers | the `sessions` row (xp 0) and `challenge_sessions` row only; no profile, progress or metric statement |
+| Replay | the same `id` for its owner returns the stored result and writes nothing; an id owned by another user answers `404` |
+| Validation | `422 validation_failed` for a non-challenge kind, a missing/malformed challenge block, a negative count or duration, a bad clock, or the standard session issues; up to 200 progress rows are allowed |
+| Schema | migration `0006_timed_challenge` widens `sessions.kind` to include `challenge` and creates `challenge_sessions` (counts, duration, timestamps; `ON DELETE cascade` to `users.oid`) |
+
+`GET /v1/me/challenges?limit=20&before=<cursor>` returns the caller's history, newest first, keyset
+on `(finished_at, id)`:
+
+```json
+{
+  "items": [
+    {
+      "id": "challenge-1",
+      "finishedAt": 1796500000000,
+      "correctCount": 12,
+      "incorrectCount": 3,
+      "durationSeconds": 95,
+      "xpEarned": 29
+    }
+  ],
+  "nextCursor": "…"
+}
+```
+
+`limit` defaults to 20 and is capped at 50; a malformed cursor or non-positive limit is `422`.
+`xpEarned` comes from the session row. There is no staff read and no delete route.
+
 ### Admin routes
 
 `src/worker/admin.ts` owns the staff boundary. Every route under `/v1/admin` runs the same ordered

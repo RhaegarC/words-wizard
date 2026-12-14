@@ -204,6 +204,39 @@ Escape closes it. Focus moves to the close control and returns to the photo, and
 does not scroll. The list thumbnails stay non-expandable, and the overlay reuses the fetched bytes
 so no second request is made.
 
+## Timed challenge
+
+Feature 53 adds the timed spelling game beside dictation:
+
+| Hash | Screen |
+|---|---|
+| `#/session/challenge` | Rules (60s, +10/-5, read once) and Start |
+| `#/session/challenge/run` | Clock, picture/meaning clue, typed input and feedback |
+| `#/session/challenge/summary` | Correct/incorrect, time played, XP, badges, save state and Done |
+| `#/challenges` | The owner's history, 20 per page with Load more, opened from Profile |
+
+`ChallengeProvider` (`src/page/challenge/`) wraps the three session routes, keyed by
+`profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
+(`challengePool`) and creates the shuffled cycle queue (`createChallengeQueue`). The pure rules live
+in `src/shared/challenge.ts`: the clock deltas (`CHALLENGE_START_SECONDS`,
+`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), `formatChallengeClock`,
+`gradeChallengeAnswer`, `buildChallengeResult`, `challengeDurationSeconds`, and the keyset cursor.
+
+The run uses a wall-clock deadline, so a throttled background tab resumes at the real remaining
+time. Each word is read once through `speakAsync`; a failed reading is ignored and never replayed.
+On submit the answer is graded (trimmed, case-insensitive; empty does nothing), the deadline moves
+by +10s or -5s, the counts and feedback line update, and the next word loads immediately while the
+feedback shows the outcome and the correct spelling for 1.5s. Feedback shows the **previous** word's
+spelling, never the current word's.
+
+At the deadline the provider builds a normal `SessionResult` with `kind: "challenge"` through
+`buildChallengeResult`, turns it into the standard payload with `buildSessionCommit`, adds the
+`challenge` block, and saves once through `ProgressProvider.saveChallenge`. A run with zero
+submitted answers sends a history-only payload with the profile values unchanged, so the Worker
+stores only the session and history rows. The summary auto-saves, retries with the same id, shows
+`NewBadgeStrip`, and enables Done only after the save succeeds. The leave guard and `beforeunload`
+prompt cover the run and an unsaved summary.
+
 ## Free Practice runs
 
 `SessionProvider` builds a Free Practice plan from

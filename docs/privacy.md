@@ -34,6 +34,11 @@ stores, where it lives, and how deletion works. The same notice is published at
   delete a record and its photo from the Dictations page. Teachers and admins
   can read the records read-only for handwriting review; they cannot delete
   them.
+- **Timed challenge history**, only when a timed challenge finishes: the session
+  date and time, the number of correct and incorrect spellings, how long the run
+  lasted, and the XP earned (from the session record). We do not store the words
+  shown or the spellings the child typed. Challenge history cascades with the
+  account and has no staff view.
 - **Topic exam progress**: the parts passed, the number of attempts, the content
   version the exam covered, when a topic was completed, and the id of the word
   that ended a failed part. We do not store the spelling answers the child
@@ -84,16 +89,16 @@ against production:
 1. Read the `users` row by `oid`, the profile's `user_avatar_key`, and the
    `photo_key` of each `dictation_sessions` row.
 2. Delete that row with `DELETE FROM users`; every user-owned table cascades,
-   including the dictation records.
+   including the dictation records and the challenge history.
 3. Delete the R2 objects at `user_avatar_key` and at every dictation
    `photo_key`, if any are recorded.
 4. Run `PRAGMA foreign_key_check`.
 5. Record the date and `oid` in the operations log, without the child's name.
 
 Deletion removes the profile, photo, progress, sessions, topic exam progress and
-attempts, metrics, pack introductions, and dictation records and their photos. It
-does not remove the content tables. There is no user-facing delete or reset
-control; deletion is an operator procedure, recorded in
+attempts, metrics, pack introductions, challenge history, and dictation records
+and their photos. It does not remove the content tables. There is no user-facing
+delete or reset control; deletion is an operator procedure, recorded in
 [operations.md](operations.md).
 
 ## Children's privacy
@@ -104,7 +109,9 @@ account holder completes; the app never asks for a school or any contact list.
 The profile photo is optional and can be removed at any time in Profile. The
 buddy name is a nickname chosen by the child. Exam records are topic-level —
 which parts passed and which word ended a failed part — and never contain the
-child's typed answers. A dictation photo is the child's handwriting, required
+child's typed answers. Timed challenge history stores only counts and times, not
+the words or typed spellings, and is visible only to the child's own account. A
+dictation photo is the child's handwriting, required
 only to complete that exercise; it is private to the owner and staff and is
 deleted with the account.
 

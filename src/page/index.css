@@ -1877,6 +1877,67 @@ a:focus-visible,
   font-weight: 800;
 }
 
+.challenge-rules {
+  margin: 2px 0 14px;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.challenge-clock {
+  margin: 0 0 4px;
+  color: var(--purple);
+  font-size: 44px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge-form {
+  width: 100%;
+  max-width: 420px;
+  display: grid;
+  gap: 10px;
+}
+
+.challenge-input {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.challenge-feedback {
+  min-height: 22px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.challenge-history-row {
+  padding: 14px 16px;
+  display: grid;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
+
+.challenge-history-row b {
+  font-size: 14px;
+}
+
+.challenge-history-row small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .dictation-countdown {
   margin: 8px 0;
   color: var(--purple);

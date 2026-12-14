@@ -17,7 +17,10 @@ import type {
   DictationRecord,
   DictationSaveInput,
 } from "@shared/dictation"
+import type { ChallengePage } from "@shared/challenge"
 import type {
+  ChallengeCommitPayload,
+  ChallengeCommitResult,
   CommitOutcome,
   NewProfile,
   ProfilePatch,
@@ -223,6 +226,41 @@ export class ApiProgressProvider implements ProgressProvider {
    * payload through this so a still-failing replay is not re-queued under a
    * new timestamp.
    */
+  /** Feature 53: one idempotent challenge commit; online-only, no outbox. */
+  async saveChallenge(
+    payload: ChallengeCommitPayload,
+  ): Promise<ChallengeCommitResult> {
+    const issues = validateSessionPayload(payload)
+
+    if (issues.length > 0) {
+      throw new Error(`Invalid session payload: ${issues.join(", ")}`)
+    }
+
+    this.requireIdentity()
+
+    const response = await this.client.request<ChallengeCommitResult>(
+      "/v1/me/challenges",
+      {
+        method: "POST",
+        body: { ...toServerPayload(payload), challenge: payload.challenge },
+      },
+    )
+
+    this.snapshot = response.me
+    return response
+  }
+
+  async listChallenges(
+    before: string | null = null,
+  ): Promise<ChallengePage> {
+    this.requireIdentity()
+
+    const query =
+      before === null ? "" : `?before=${encodeURIComponent(before)}`
+
+    return this.client.request<ChallengePage>(`/v1/me/challenges${query}`)
+  }
+
   async sendCommit(payload: SessionCommitPayload): Promise<MeResponse> {
     this.requireIdentity()
 

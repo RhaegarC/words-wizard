@@ -196,6 +196,41 @@ describe("parseHash / buildHash", () => {
     })
   })
 
+  it("builds and parses the challenge family and history", () => {
+    expect(buildHash({ id: "session-challenge" })).toBe("#/session/challenge")
+    expect(parseHash("#/session/challenge")).toEqual({
+      id: "session-challenge",
+    })
+
+    expect(buildHash({ id: "session-challenge-run" })).toBe(
+      "#/session/challenge/run",
+    )
+    expect(parseHash("#/session/challenge/run")).toEqual({
+      id: "session-challenge-run",
+    })
+
+    expect(buildHash({ id: "session-challenge-summary" })).toBe(
+      "#/session/challenge/summary",
+    )
+    expect(parseHash("#/session/challenge/summary")).toEqual({
+      id: "session-challenge-summary",
+    })
+
+    expect(parentOf({ id: "session-challenge" })).toEqual({
+      id: "session-hub",
+    })
+    expect(parentOf({ id: "session-challenge-run" })).toEqual({
+      id: "session-challenge",
+    })
+    expect(parentOf({ id: "session-challenge-summary" })).toEqual({
+      id: "session-challenge",
+    })
+
+    expect(buildHash({ id: "challenges" })).toBe("#/challenges")
+    expect(parseHash("#/challenges")).toEqual({ id: "challenges" })
+    expect(parentOf({ id: "challenges" })).toEqual({ id: "settings" })
+  })
+
   it("carries the settings origin through the topic picker", () => {
     expect(buildHash({ id: "topics", from: "settings" })).toBe(
       "#/topics?from=settings",

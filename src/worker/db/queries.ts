@@ -1,11 +1,19 @@
 import { spendOnFreeze, spendOnQuickWake } from "../../shared/character"
 import type {
   CareAction,
+  MeResponse,
   PackIntroduction,
   ServerMetric,
   ServerProfile,
   ServerProgress,
 } from "../../shared/me"
+import {
+  encodeChallengeCursor,
+  type ChallengeCursor,
+  type ChallengeHistoryItem,
+  type ChallengePage,
+  type ServerChallengePayload,
+} from "../../shared/challenge"
 import { CARE_EVENT_NAMES } from "../../shared/me"
 import { METRIC_NAMES, METRIC_NAME_VALUES } from "../../shared/metrics"
 import type { MetricName } from "../../shared/metrics"
@@ -25,6 +33,7 @@ import { isMetricName } from "../../shared/metrics"
 
 import {
   CareUnavailableError,
+  NotFoundError,
   ProfileNotFoundError,
   UnknownPackWordError,
   UnknownWordError,
@@ -624,6 +633,235 @@ export async function commitSession(
 
   await db.batch(statements)
   return readMe(db, oid)
+}
+
+/* Feature 53 — the timed challenge. */
+
+interface ChallengeRow {
+  id: string
+  user_id: string
+  correct_count: number
+  incorrect_count: number
+  duration_seconds: number
+  started_at: number
+  finished_at: number
+  xp_earned: number
+}
+
+async function readChallengeForId(
+  db: D1Database,
+  id: string,
+): Promise<ChallengeRow | null> {
+  return db
+    .prepare(
+      `SELECT c.id, c.user_id, c.correct_count, c.incorrect_count,
+              c.duration_seconds, c.started_at, c.finished_at, s.xp_earned
+         FROM challenge_sessions c
+         JOIN sessions s ON s.user_id = c.user_id AND s.id = c.id
+        WHERE c.id = ?`,
+    )
+    .bind(id)
+    .first<ChallengeRow>()
+}
+
+function toChallengeItem(row: ChallengeRow): ChallengeHistoryItem {
+  return {
+    id: row.id,
+    finishedAt: row.finished_at,
+    correctCount: row.correct_count,
+    incorrectCount: row.incorrect_count,
+    durationSeconds: row.duration_seconds,
+    xpEarned: row.xp_earned,
+  }
+}
+
+/**
+ * Write one finished challenge. A replay by the same owner returns the stored
+ * row; an id owned by someone else is a 404 so its existence is not disclosed.
+ * A zero-answer timeout stores the session and history rows only — no profile,
+ * progress or metric statement is added to the batch.
+ */
+export async function commitChallenge(
+  db: D1Database,
+  oid: string,
+  payload: ServerChallengePayload,
+  now: number,
+): Promise<{ me: MeResponse; challenge: ChallengeHistoryItem }> {
+  const profile = await readProfile(db, oid)
+  if (profile === null) throw new ProfileNotFoundError()
+
+  const existing = await readChallengeForId(db, payload.session.id)
+
+  if (existing !== null) {
+    if (existing.user_id !== oid) throw new NotFoundError()
+
+    return { me: await readMe(db, oid), challenge: toChallengeItem(existing) }
+  }
+
+  const hasAnswers =
+    payload.challenge.correctCount + payload.challenge.incorrectCount > 0
+
+  if (hasAnswers) {
+    if (
+      (
+        await missingWords(
+          db,
+          payload.progress.map((row) => row.wordId),
+        )
+      ).length > 0
+    ) {
+      throw new UnknownWordError()
+    }
+    if ((await missingPairs(db, payload.introductions)).length > 0) {
+      throw new UnknownPackWordError()
+    }
+  }
+
+  const sessionXp = hasAnswers ? payload.session.xpEarned : 0
+  const statements: D1PreparedStatement[] = [
+    db.prepare(UPSERT_USER).bind(oid, now, now),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO sessions
+           (id, user_id, kind, local_date, content_version, xp_earned, finished_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        payload.session.id,
+        oid,
+        payload.session.kind,
+        payload.session.localDate,
+        payload.session.contentVersion,
+        sessionXp,
+        payload.session.finishedAt,
+        now,
+      ),
+    db
+      .prepare(
+        `INSERT INTO challenge_sessions
+           (id, user_id, correct_count, incorrect_count, duration_seconds, started_at, finished_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        payload.session.id,
+        oid,
+        payload.challenge.correctCount,
+        payload.challenge.incorrectCount,
+        payload.challenge.durationSeconds,
+        payload.challenge.startedAt,
+        payload.session.finishedAt,
+      ),
+  ]
+
+  if (hasAnswers) {
+    statements.push(profileCommitStatement(db, oid, payload.profile))
+
+    for (const row of payload.progress) {
+      statements.push(progressStatement(db, oid, row))
+    }
+
+    for (const row of payload.introductions) {
+      statements.push(
+        db
+          .prepare(INSERT_INTRODUCTION)
+          .bind(oid, row.packId, row.wordId, row.introducedAt),
+      )
+    }
+
+    for (const [name, delta] of Object.entries(payload.metrics ?? {})) {
+      statements.push(db.prepare(ENSURE_METRIC).bind(oid, name, now))
+      statements.push(
+        db
+          .prepare(INSERT_SESSION_METRIC)
+          .bind(oid, payload.session.id, name, delta),
+      )
+      statements.push(db.prepare(ADD_METRIC_DELTA).bind(delta, now, oid, name))
+    }
+  }
+
+  try {
+    await db.batch(statements)
+  } catch (error) {
+    // A concurrent request with the same id won; its batch is the committed one.
+    const raced = await readChallengeForId(db, payload.session.id)
+
+    if (raced !== null) {
+      if (raced.user_id !== oid) throw new NotFoundError()
+
+      return { me: await readMe(db, oid), challenge: toChallengeItem(raced) }
+    }
+
+    throw error
+  }
+
+  return {
+    me: await readMe(db, oid),
+    challenge: {
+      id: payload.session.id,
+      finishedAt: payload.session.finishedAt,
+      correctCount: payload.challenge.correctCount,
+      incorrectCount: payload.challenge.incorrectCount,
+      durationSeconds: payload.challenge.durationSeconds,
+      xpEarned: sessionXp,
+    },
+  }
+}
+
+interface ChallengeHistoryRow {
+  id: string
+  finished_at: number
+  correct_count: number
+  incorrect_count: number
+  duration_seconds: number
+  xp_earned: number
+}
+
+/** The caller's challenge history, newest first, keyset on (finished_at, id). */
+export async function listChallenges(
+  db: D1Database,
+  oid: string,
+  limit: number,
+  before: ChallengeCursor | null,
+): Promise<ChallengePage> {
+  const filter =
+    before === null
+      ? ""
+      : "AND (c.finished_at < ? OR (c.finished_at = ? AND c.id < ?))"
+  const statement = db
+    .prepare(
+      `SELECT c.id, c.finished_at, c.correct_count, c.incorrect_count,
+              c.duration_seconds, s.xp_earned
+         FROM challenge_sessions c
+         JOIN sessions s ON s.user_id = c.user_id AND s.id = c.id
+        WHERE c.user_id = ? ${filter}
+        ORDER BY c.finished_at DESC, c.id DESC
+        LIMIT ?`,
+    )
+    .bind(
+      oid,
+      ...(before === null
+        ? []
+        : [before.finishedAt, before.finishedAt, before.id]),
+      limit + 1,
+    )
+  const { results } = await statement.all<ChallengeHistoryRow>()
+  const rows = results.slice(0, limit)
+  const last = rows[rows.length - 1]
+
+  return {
+    items: rows.map((row) => ({
+      id: row.id,
+      finishedAt: row.finished_at,
+      correctCount: row.correct_count,
+      incorrectCount: row.incorrect_count,
+      durationSeconds: row.duration_seconds,
+      xpEarned: row.xp_earned,
+    })),
+    nextCursor:
+      results.length > limit && last !== undefined
+        ? encodeChallengeCursor({ finishedAt: last.finished_at, id: last.id })
+        : null,
+  }
 }
 
 export interface MetricEventInput {

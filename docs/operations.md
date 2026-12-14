@@ -154,6 +154,11 @@ wrangler d1 migrations apply DB --remote --config worker/wrangler.jsonc && wrang
 Migrations are **forward-only**. D1 has no down migrations; fix a bad migration
 with a new one. Do not edit an applied migration.
 
+Migration **0006_timed_challenge** (feature 53) rebuilds `sessions` to add the
+`challenge` kind and creates `challenge_sessions`. Apply it before deploying a
+Worker that accepts challenge sessions; the Worker Builds deploy command does
+this automatically.
+
 ### Test database
 
 Create `words-wizard-test` the same way. Its id is never committed. The remote
@@ -495,9 +500,9 @@ procedure, run against production only with explicit approval.
 
 The cascade covers `profiles`, `progress`, `pack_introductions`, `metrics`,
 `sessions`, `session_metrics`, `metric_events`, `topic_exam_progress`,
-`exam_attempts`, and `dictation_sessions`. Content tables are not user-owned and
-are not touched. R2 has no foreign key to D1, which is why step 4 is a separate
-manual action.
+`exam_attempts`, `dictation_sessions`, and `challenge_sessions`. Content tables
+are not user-owned and are not touched. R2 has no foreign key to D1, which is
+why step 4 is a separate manual action.
 
 ## Secrets
 
