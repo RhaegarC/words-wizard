@@ -3,7 +3,7 @@
 > Priority: Medium · Mission 7 · **Status: Done — merged in [PR #165](https://github.com/RhaegarC/words-wizard/pull/165)**
 > Depends on: 43 (the child dictation detail and the portal record).
 > Blocks: none.
-> Source of truth: [Mission 7 sprint](../../00-mission-7-sprint.md).
+> Source of truth: [Mission 7 sprint](00-mission-7-sprint.md).
 
 ## Summary
 

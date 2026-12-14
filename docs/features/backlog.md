@@ -23,3 +23,5 @@ Mission 5, covering features 39–44, is recorded in
 [archive/mission-5/00-mission-5-sprint.md](archive/mission-5/00-mission-5-sprint.md).
 Mission 6, covering features 45–48, is recorded in
 [archive/mission-6/00-mission-6-sprint.md](archive/mission-6/00-mission-6-sprint.md).
+Mission 7, covering features 49–53, is recorded in
+[archive/mission-7/00-mission-7-sprint.md](archive/mission-7/00-mission-7-sprint.md).

@@ -1,6 +1,6 @@
 # Feature 53 — Timed challenge
 
-> Priority: Medium · Mission 7 · **Status: Implemented**
+> Priority: Medium · Mission 7 · **Status: Done — merged in [PR #172](https://github.com/RhaegarC/words-wizard/pull/172)**
 > Depends on: 07–09 (session engine and progression), 21–23 (Worker, D1 and user API), 34 (the
 > practice hub), 42 and 48 (the word clue and speech module), 43 (the Profile-card pattern).
 > Blocks: none.
