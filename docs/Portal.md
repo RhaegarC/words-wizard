@@ -342,7 +342,10 @@ shows their history, newest first, 20 per page with **Load more**: date, topic t
 Opening a record shows the ordered word snapshot as one flowing, numbered row
 (`1. apple 2. banana 3. grape`) beside the handwriting photo, with **Back to the history**. The row
 keeps its list semantics without markers, wraps at phone and desktop widths, and never scrolls
-horizontally.
+horizontally. Clicking the record photo opens the same fetched object URL in a fixed, dark overlay;
+clicking the photo, the close control, the backdrop or pressing Escape closes it. Focus moves to the
+close control and returns to the photo, and the page behind does not scroll. History thumbnails stay
+non-expandable.
 
 The photo is fetched with the staff bearer token and rendered from an object URL; no photo URL is
 ever written into an `<img src>`. Any teacher or admin may read any child's records until classes
