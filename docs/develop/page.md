@@ -203,8 +203,9 @@ unchanged; feature 46 did not add artwork there.
 
 ## Deploy
 
-1. Open a pull request against `develop`. CI runs `typecheck`, `test`, `build`, and
-   `check:dist`.
+1. Open a pull request against `develop`. CI runs `typecheck`, the tests of the
+   changed part (`src/page` here), `build` and `check:dist`. A release PR to `master` runs the
+   full suite.
 2. Merge the pull request, then promote `develop` → `master`. The merge into `master` is the
    release action.
 3. Pages rebuilds automatically. Watch it under **Workers & Pages → words-wizard → Deployments**.
