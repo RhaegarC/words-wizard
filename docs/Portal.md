@@ -339,8 +339,10 @@ screen offers no edit or delete control.
 Sidebar item **Dictations**. The first screen is a child search: a name field requiring at least
 two characters, and a result list showing the character name and last-seen date. Opening a child
 shows their history, newest first, 20 per page with **Load more**: date, topic title and word count.
-Opening a record shows the ordered word snapshot beside the handwriting photo, with **Back to the
-history**.
+Opening a record shows the ordered word snapshot as one flowing, numbered row
+(`1. apple 2. banana 3. grape`) beside the handwriting photo, with **Back to the history**. The row
+keeps its list semantics without markers, wraps at phone and desktop widths, and never scrolls
+horizontally.
 
 The photo is fetched with the staff bearer token and rendered from an object URL; no photo URL is
 ever written into an `<img src>`. Any teacher or admin may read any child's records until classes

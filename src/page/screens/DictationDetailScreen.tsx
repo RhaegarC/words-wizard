@@ -120,9 +120,9 @@ export function DictationDetailScreen({
           <h3 className="session-title">
             {t("dictationReview.wordsTitle")}
           </h3>
-          <ol className="dictation-word-list">
-            {detail.words.map((word) => (
-              <li key={word.wordId}>{word.text}</li>
+          <ol className="dictation-word-list" role="list">
+            {detail.words.map((word, index) => (
+              <li key={word.wordId}>{`${index + 1}. ${word.text}`}</li>
             ))}
           </ol>
         </div>

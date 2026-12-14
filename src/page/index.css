@@ -1946,9 +1946,11 @@ a:focus-visible,
 
 .dictation-word-list {
   margin: 0;
-  padding-left: 22px;
-  display: grid;
-  gap: 6px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   font-weight: 700;
 }
 
