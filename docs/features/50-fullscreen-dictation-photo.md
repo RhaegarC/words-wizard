@@ -1,6 +1,6 @@
 # Feature 50 — Full-screen dictation photo
 
-> Priority: Medium · Mission 7 · **Status: In review**
+> Priority: Medium · Mission 7 · **Status: In review — [PR #167](https://github.com/RhaegarC/words-wizard/pull/167)**
 > Depends on: 43 (the child detail photo and the portal record photo).
 > Blocks: none.
 > Source of truth: [Mission 7 sprint](00-mission-7-sprint.md).
