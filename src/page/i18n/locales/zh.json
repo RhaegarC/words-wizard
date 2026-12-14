@@ -281,7 +281,7 @@
   "dictation.noSpeech": "此设备没有英语语音。",
   "dictation.eyebrow": "纸上练习",
   "dictation.landingTitle": "听一听，写一写",
-  "dictation.landingLead": "你会听到最多 20 个学过的单词。每个单词读三遍，然后有 10 秒时间写下来。",
+  "dictation.landingLead": "你会听到最多 30 个学过的单词。每个单词读三遍，然后有 5 秒时间写下来。",
   "dictation.poolSize": "这个主题里有 {count} 个学过的单词",
   "dictation.start": "开始听写",
   "dictation.backHome": "返回练习",

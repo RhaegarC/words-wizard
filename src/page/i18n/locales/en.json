@@ -281,7 +281,7 @@
   "dictation.noSpeech": "This device has no English voice.",
   "dictation.eyebrow": "Paper practice",
   "dictation.landingTitle": "Listen and write",
-  "dictation.landingLead": "You will hear up to 20 words you have learned. Each word is read three times, then you have 10 seconds to write it down.",
+  "dictation.landingLead": "You will hear up to 30 words you have learned. Each word is read three times, then you have 5 seconds to write it down.",
   "dictation.poolSize": "{count} learned words in this topic",
   "dictation.start": "Start dictation",
   "dictation.backHome": "Back to practice",

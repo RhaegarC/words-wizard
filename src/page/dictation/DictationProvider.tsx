@@ -10,6 +10,7 @@ import {
 
 import {
   DICTATION_WORD_LIMIT,
+  DICTATION_WRITING_WINDOW_MS,
   dictationPool,
   selectDictationWords,
   type DictationWord,
@@ -24,7 +25,6 @@ import { speakAsync } from "../speech"
 
 const READING_COUNT = 3
 const READING_PAUSE_MS = 1_000
-const WRITING_WINDOW_MS = 10_000
 
 export type DictationPhase =
   | "idle"
@@ -220,8 +220,8 @@ export function DictationProvider({
 
       if (cancelled) return
 
-      deadline.current = Date.now() + WRITING_WINDOW_MS
-      setSecondsLeft(Math.ceil(WRITING_WINDOW_MS / 1000))
+      deadline.current = Date.now() + DICTATION_WRITING_WINDOW_MS
+      setSecondsLeft(Math.ceil(DICTATION_WRITING_WINDOW_MS / 1000))
       setPhase((current) => (current === "reading" ? "writing" : current))
     }
 

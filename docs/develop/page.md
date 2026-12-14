@@ -158,7 +158,7 @@ Feature 42 adds an assessment-only dictation exercise under the session family:
 | Hash | Screen |
 |---|---|
 | `#/session/dictation` | Instructions and Start |
-| `#/session/dictation/run` | Three readings, a 10-second countdown, Next |
+| `#/session/dictation/run` | Three readings, a 5-second countdown, Next |
 | `#/session/dictation/summary` | Completion and the required photo |
 
 `parentOf` sends run and summary to the landing, and the landing to `#/session/hub`. The Practice
@@ -167,10 +167,11 @@ no English voice.
 
 `DictationProvider` (`src/page/dictation/`) is mounted for the three routes, keyed by the current
 topic, like `SessionProvider`. It loads `getAllProgress` and the topic's words, builds the pool
-(words with a progress row), selects up to 20 distinct words, and owns the run: the reading and
-writing phases, the wall-clock countdown, the retry after a speech failure, the record id, the
-photo and the save. It writes no progress or metric. The leave guard and a `beforeunload` prompt
-cover a run in progress or a summary before save.
+(words with a progress row), selects up to 30 distinct words (`DICTATION_WORD_LIMIT`), and owns the
+run: the reading and writing phases, the 5-second wall-clock countdown
+(`DICTATION_WRITING_WINDOW_MS`), the retry after a speech failure, the record id, the photo and the
+save. Both constants live in `src/shared/dictation.ts`. It writes no progress or metric. The leave
+guard and a `beforeunload` prompt cover a run in progress or a summary before save.
 
 Speech uses `speakAsync` in `src/page/speech.ts`, which resolves `ended`, `failed` or `cancelled`
 and treats a silent engine as a failure after 10 seconds. The voices-changed hook lives in

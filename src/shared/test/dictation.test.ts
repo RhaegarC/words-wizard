@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   DICTATION_WORD_LIMIT,
+  DICTATION_WRITING_WINDOW_MS,
   decodeDictationCursor,
   dictationPool,
   encodeDictationCursor,
@@ -11,7 +12,7 @@ import {
 } from "../dictation"
 import { createRng, shuffle } from "../random"
 
-const WORDS: DictationWord[] = Array.from({ length: 25 }, (_, index) => ({
+const WORDS: DictationWord[] = Array.from({ length: 40 }, (_, index) => ({
   id: `w-${index + 1}`,
   text: `Word ${index + 1}`,
   topicIds: ["t-a"],
@@ -87,19 +88,28 @@ describe("formatDictationDate", () => {
 })
 
 describe("selectDictationWords", () => {
-  it("takes the limit from a larger pool", () => {
+  it("caps a dictation at 30 words", () => {
+    expect(DICTATION_WORD_LIMIT).toBe(30)
     expect(selectDictationWords(WORDS, DICTATION_WORD_LIMIT, createRng(1))).toHaveLength(
-      20,
+      30,
     )
   })
 
+  it("allows a 5-second writing window", () => {
+    expect(DICTATION_WRITING_WINDOW_MS).toBe(5_000)
+  })
+
   it("takes the whole pool when it is smaller than the limit", () => {
-    expect(selectDictationWords(WORDS.slice(0, 4), 20, createRng(1))).toHaveLength(4)
+    expect(
+      selectDictationWords(WORDS.slice(0, 4), DICTATION_WORD_LIMIT, createRng(1)),
+    ).toHaveLength(4)
   })
 
   it("returns distinct ids", () => {
     const pool = [...WORDS.slice(0, 4), WORDS[0], WORDS[1]]
-    const ids = selectDictationWords(pool, 20, createRng(2)).map((word) => word.id)
+    const ids = selectDictationWords(pool, DICTATION_WORD_LIMIT, createRng(2)).map(
+      (word) => word.id,
+    )
 
     expect(new Set(ids).size).toBe(ids.length)
   })
