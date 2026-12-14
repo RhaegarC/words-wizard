@@ -163,7 +163,7 @@ leaves a valid prefix and the retry converges.
 | Aspect | Behaviour |
 |---|---|
 | Auth | required; owner is the token's `oid`, never a body field |
-| Body | `multipart/form-data`: `id` (UUID), `topicId`, `words` (JSON array of 1–20 distinct ids), `file` |
+| Body | `multipart/form-data`: `id` (UUID), `topicId`, `words` (JSON array of 1–30 distinct ids), `file` |
 | Photo | required; JPEG, PNG, or WebP by magic bytes; at most **5 MiB** after client normalisation |
 | Success | `201` `{ id, topicId, createdAt, wordCount, photo: { contentType, bytes } }`; no photo URL; `Cache-Control: no-store` |
 | Replay | the same `id` for the same caller returns the stored record with `200` and writes nothing; another caller's id is `404`, not a conflict |

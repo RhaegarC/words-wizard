@@ -2,7 +2,9 @@ import { shuffle } from "./random"
 
 /** Feature 42: paper dictation, assessment-only. */
 
-export const DICTATION_WORD_LIMIT = 20
+export const DICTATION_WORD_LIMIT = 30
+/** Feature 51: the writing window after the third reading, shared by the provider and tests. */
+export const DICTATION_WRITING_WINDOW_MS = 5_000
 export const DICTATION_MAX_BYTES = 5 * 1024 * 1024
 
 export const DICTATION_PHOTO_TYPES = [

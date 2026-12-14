@@ -45,7 +45,16 @@ INSERT INTO progress (user_id, word_id, status, strength, next_review_at, correc
   ('d-user', 'd-w2', 'learning', 0.5, 0, 1, 0, 0, 0, 0),
   ('d-user', 'd-w3', 'learning', 0.5, 0, 1, 0, 0, 0, 0),
   ('d-user', 'd-w-other', 'learning', 0.5, 0, 1, 0, 0, 0, 0);
-`
+` +
+  Array.from({ length: 27 }, (_, index) => index + 4)
+    .map(
+      (n) => `INSERT INTO words (id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, image, emoji, level, tags, created_at, updated_at, archived_at) VALUES
+  ('d-w${n}', 'word${n}', '/word${n}/', 'noun', 'm', 'm', 'd', 'd', '[]', NULL, NULL, 1, '[]', 0, 0, NULL);
+INSERT INTO pack_words (pack_id, word_id, position) VALUES ('d-p1', 'd-w${n}', ${n + 1});
+INSERT INTO progress (user_id, word_id, status, strength, next_review_at, correct_count, wrong_count, first_seen_at, last_seen_at, mastery_xp_awarded) VALUES
+  ('d-user', 'd-w${n}', 'learning', 0.5, 0, 1, 0, 0, 0, 0);`,
+    )
+    .join("\n")
 
 const PNG_BYTES = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03,
@@ -205,6 +214,16 @@ describe("dictation records", () => {
     ).toEqual(PNG_BYTES)
   })
 
+  it("accepts a dictation of 30 learned words", async () => {
+    const id = nextId()
+    const words = Array.from({ length: 30 }, (_, index) => `d-w${index + 1}`)
+    const response = await post(photoForm(id, { words }))
+    const body = (await response.json()) as { wordCount: number }
+
+    expect(response.status).toBe(201)
+    expect(body.wordCount).toBe(30)
+  })
+
   it("returns the same record for a repeated id without writing twice", async () => {
     const id = nextId()
     const first = await post(photoForm(id))
@@ -244,7 +263,7 @@ describe("dictation records", () => {
     for (const words of [
       [],
       ["d-w1", "d-w1"],
-      Array.from({ length: 21 }, (_, index) => `d-w${index + 1}`),
+      Array.from({ length: 31 }, (_, index) => `d-w${index + 1}`),
       ["d-w-missing"],
       ["d-w-other"],
       ["d-w-unlearned"],

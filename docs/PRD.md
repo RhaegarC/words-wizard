@@ -670,9 +670,9 @@ persisted.
 - **Entry:** a fourth Practice hub card directly after Daily session. It is disabled with a
   reason when the current topic has no learned word (a progress row) or the device has no English
   speech voice.
-- **Run:** up to **20 distinct learned words** from the current topic, chosen at random on every
+- **Run:** up to **30 distinct learned words** from the current topic, chosen at random on every
   run; all of them when the pool is smaller. Each word is read **three times** with a short pause,
-  then a **10-second** writing window; the run advances automatically, and **Next word** skips only
+  then a **5-second** writing window; the run advances automatically, and **Next word** skips only
   the remaining window. There is no replay, and the spelling is never shown. The word's authored
   image (or its emoji) and its Chinese meaning are visible for the whole reading and writing
   window; the English spelling, phonetic and definitions are never rendered.
@@ -1209,8 +1209,8 @@ reporting. There is no aggregate view across users.
 | 22 | **Exam Part** | Typed spelling, one clean attempt per word | Practice hub / resume | Mission 4 |
 | 23 | **Exam Summary** | Parts passed, topic status, newly earned badges | End of exam | Mission 4 |
 | 24 | **Badges** | Medals by category and one trophy per topic | Link beside the Profile title | Mission 4 |
-| 25 | **Dictation** | Instructions and Start; up to 20 learned words | Practice hub | Mission 5 |
-| 26 | **Dictation Run** | Three readings, a 10-second countdown, Next; no spelling shown | Dictation | Mission 5 |
+| 25 | **Dictation** | Instructions and Start; up to 30 learned words | Practice hub | Mission 5 |
+| 26 | **Dictation Run** | Three readings, a 5-second countdown, Next; no spelling shown | Dictation | Mission 5 |
 | 27 | **Dictation Summary** | Completion and the required photo | End of run | Mission 5 |
 | 28 | **Dictations** | The owner's saved records, newest first, with Load more | Profile | Mission 5 |
 | 29 | **Dictation Detail** | Ordered words beside the private photo; owner delete | Dictations | Mission 5 |

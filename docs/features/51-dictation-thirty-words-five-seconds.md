@@ -1,6 +1,6 @@
 # Feature 51 — Thirty words and five seconds
 
-> Priority: Medium · Mission 7 · **Status: Specced**
+> Priority: Medium · Mission 7 · **Status: In review — [PR #169](https://github.com/RhaegarC/words-wizard/pull/169)**
 > Depends on: 42 (the dictation run), 48 (the picture/meaning clue).
 > Blocks: none.
 > Source of truth: [Mission 7 sprint](00-mission-7-sprint.md).
@@ -43,11 +43,11 @@ whether 1 or 30.
 
 ## Acceptance criteria
 
-- [ ] A pool of 30 or more learned words selects 30; a smaller pool selects all of it.
-- [ ] The writing window starts at 5 seconds and the countdown reaches zero after 5 seconds.
-- [ ] The landing and PRD copy say 30 words and 5 seconds in both locales.
-- [ ] The readings, no-replay rule, clue display and saved record are unchanged.
-- [ ] No API, schema or content change.
+- [x] A pool of 30 or more learned words selects 30; a smaller pool selects all of it.
+- [x] The writing window starts at 5 seconds and the countdown reaches zero after 5 seconds.
+- [x] The landing and PRD copy say 30 words and 5 seconds in both locales.
+- [x] The readings, no-replay rule, clue display and saved record are unchanged.
+- [x] No API, schema or content change.
 
 ## Test plan
 
@@ -74,3 +74,18 @@ schema change; the backlog item is removed when this feature doc is created.
 
 Changing the readings, the pause between them, the no-replay rule or the Next control; storing the
 window or word count in the record; difficulty (feature 52); per-child speed settings.
+
+## Verification
+
+**Unit.** `shared/test/dictation.test.ts` — `DICTATION_WORD_LIMIT` is 30 and takes 30 from a
+40-word pool; a 4-word pool returns all 4; `DICTATION_WRITING_WINDOW_MS` is 5,000 ms.
+
+**Host (Worker).** `worker/test/dictation.test.ts` — a dictation of 30 learned words is accepted
+(201, `wordCount` 30); 31 words are rejected at the validation boundary.
+
+**Suite.** `pnpm test`: 93 files passed, 1 skipped; **1,267 tests passed**, 5 skipped.
+`pnpm typecheck` passes all four projects, and both i18n locale files pass parity.
+
+**Manual (for the reviewer).** Start a dictation with at least 30 learned words and confirm it
+selects 30 and the countdown starts at 5; start one with fewer to confirm it uses every learned
+word; check the landing copy in English and Chinese.

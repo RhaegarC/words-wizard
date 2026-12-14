@@ -16,9 +16,9 @@ Mission 5 is **complete** — features 39–44 are done and archived, in
 Mission 6 is **complete** — features 45–48 are done and archived, in
 [docs/features/archive/mission-6/00-mission-6-sprint.md](docs/features/archive/mission-6/00-mission-6-sprint.md).
 Mission 7 is **in progress** — features 49 (the numbered dictation word list) and 50 (the
-full-screen dictation photo) are done and archived, and features 51–53 cover 30 words with a
-5-second window, three dictation difficulty levels, and a 60-second timed challenge with saved
-history, in
+full-screen dictation photo) are done and archived; feature 51 (30 words and a 5-second window) is
+in review; and features 52–53 cover three dictation difficulty levels and a 60-second timed
+challenge with saved history, in
 [docs/features/00-mission-7-sprint.md](docs/features/00-mission-7-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make

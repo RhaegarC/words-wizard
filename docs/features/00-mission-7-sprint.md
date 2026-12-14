@@ -1,8 +1,8 @@
 # Mission 7 — Sprint Goal: "Clearer records, bigger pictures, better dictation, a timed challenge"
 
-> Status: **In progress — features 49 and 50 are done and archived; features 51–53 are specced.**
-> Each feature moves to Done as its implementation PR merges, then is archived under
-> `archive/mission-7/`.
+> Status: **In progress — features 49 and 50 are done and archived; feature 51 is in review;
+> features 52 and 53 are specced.** Each feature moves to Done as its implementation PR merges,
+> then is archived under `archive/mission-7/`.
 > Depends on: Mission 6 (features 45–48) complete; paper dictation (42), dictation review (43) and
 > the picture/meaning clue (48), the child detail and portal record screens, the shared dictation
 > selector, and the session engine, progression and user API (07–09, 21–23).
@@ -80,7 +80,7 @@ Mission 6 ends at feature 48, so Mission 7 claims **49 onwards**.
 |---|---------|--------|------------|
 | 49 | [Numbered dictation word list](archive/mission-7/49-numbered-dictation-word-list.md) — inline, numbered, auto-wrapped words in both review views | Done — [PR #165](https://github.com/RhaegarC/words-wizard/pull/165) merged | 43 |
 | 50 | [Full-screen dictation photo](archive/mission-7/50-fullscreen-dictation-photo.md) — click the record photo to fill the viewport and click again to return | Done — [PR #167](https://github.com/RhaegarC/words-wizard/pull/167) merged | 43 |
-| 51 | [Thirty words and five seconds](51-dictation-thirty-words-five-seconds.md) — the larger pool and shorter writing window | Specced | 42, 48 |
+| 51 | [Thirty words and five seconds](51-dictation-thirty-words-five-seconds.md) — the larger pool and shorter writing window | In review — [PR #169](https://github.com/RhaegarC/words-wizard/pull/169) | 42, 48 |
 | 52 | [Dictation difficulty levels](52-dictation-difficulty-levels.md) — Beginner/Intermediate/Expert clue choices before Start | Specced | 42, 48 |
 | 53 | [Timed challenge](53-timed-challenge.md) — a 60-second spell-against-the-clock over learned words, fully accounted and saved to the profile history | Specced | 07–09, 21–23, 34, 42, 43, 48 |
 
