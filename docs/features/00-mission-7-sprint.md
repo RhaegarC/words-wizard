@@ -80,7 +80,7 @@ Mission 6 ends at feature 48, so Mission 7 claims **49 onwards**.
 |---|---------|--------|------------|
 | 49 | [Numbered dictation word list](archive/mission-7/49-numbered-dictation-word-list.md) — inline, numbered, auto-wrapped words in both review views | Done — [PR #165](https://github.com/RhaegarC/words-wizard/pull/165) merged | 43 |
 | 50 | [Full-screen dictation photo](50-fullscreen-dictation-photo.md) — click the record photo to fill the viewport and click again to return | Done — [PR #167](https://github.com/RhaegarC/words-wizard/pull/167) merged | 43 |
-| 51 | [Thirty words and five seconds](51-dictation-thirty-words-five-seconds.md) — the larger pool and shorter writing window | In review | 42, 48 |
+| 51 | [Thirty words and five seconds](51-dictation-thirty-words-five-seconds.md) — the larger pool and shorter writing window | In review — [PR #169](https://github.com/RhaegarC/words-wizard/pull/169) | 42, 48 |
 | 52 | [Dictation difficulty levels](52-dictation-difficulty-levels.md) — Beginner/Intermediate/Expert clue choices before Start | Specced | 42, 48 |
 | 53 | [Timed challenge](53-timed-challenge.md) — a 60-second spell-against-the-clock over learned words, fully accounted and saved to the profile history | Specced | 07–09, 21–23, 34, 42, 43, 48 |
 
