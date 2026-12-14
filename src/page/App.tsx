@@ -19,12 +19,17 @@ import {
 import { autoImportLegacy, type LegacyImportStatus } from "./db/legacyImport"
 import { RouteTable } from "./dev/RouteTable"
 import { DictationProvider } from "./dictation/DictationProvider"
+import { ChallengeProvider } from "./challenge/ChallengeProvider"
 import { useLocale } from "./i18n/LocaleProvider"
 import { resolveRoute, type RouteState } from "./router/guard"
 import { RouterProvider } from "./router/RouterContext"
 import { buildHash, titleKeyFor, type Route } from "./router/routes"
 import { useHashRoute } from "./router/useHashRoute"
 import { BadgesScreen } from "./screens/BadgesScreen"
+import { ChallengeLandingScreen } from "./screens/ChallengeLandingScreen"
+import { ChallengeRunScreen } from "./screens/ChallengeRunScreen"
+import { ChallengeSummaryScreen } from "./screens/ChallengeSummaryScreen"
+import { ChallengesScreen } from "./screens/ChallengesScreen"
 import { CharacterScreen } from "./screens/CharacterScreen"
 import { CreateScreen } from "./screens/CreateScreen"
 import { ExamLandingScreen } from "./screens/ExamLandingScreen"
@@ -384,6 +389,14 @@ export default function App() {
       <DictationsScreen />
     ) : route.id === "dictation-detail" ? (
       <DictationDetailScreen dictationId={route.dictationId} />
+    ) : route.id === "session-challenge" ? (
+      <ChallengeLandingScreen />
+    ) : route.id === "session-challenge-run" ? (
+      <ChallengeRunScreen />
+    ) : route.id === "session-challenge-summary" ? (
+      <ChallengeSummaryScreen />
+    ) : route.id === "challenges" ? (
+      <ChallengesScreen />
     ) : route.id === "review" ? (
       <ReviewLandingScreen />
     ) : route.id === "review-exercise" ? (
@@ -438,6 +451,11 @@ export default function App() {
     route.id === "session-dictation-run" ||
     route.id === "session-dictation-summary"
 
+  const inChallenge =
+    route.id === "session-challenge" ||
+    route.id === "session-challenge-run" ||
+    route.id === "session-challenge-summary"
+
   // The session provider sits outside the shell so its exit dialog covers the
   // whole frame, and stays mounted as the session moves between its routes.
   return (
@@ -456,6 +474,17 @@ export default function App() {
         >
           {shell}
         </DictationProvider>
+      ) : inChallenge && profile ? (
+        <ChallengeProvider
+          key={profile.id}
+          profile={profile}
+          onProfileUpdated={(next) =>
+            setBoot({ status: "present", profile: next })
+          }
+          onProfileLost={() => setBoot({ status: "absent" })}
+        >
+          {shell}
+        </ChallengeProvider>
       ) : inSession && profile ? (
         <SessionProvider
           // A switch between session families or free packs starts clean.

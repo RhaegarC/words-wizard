@@ -1,6 +1,6 @@
 # Feature 53 — Timed challenge
 
-> Priority: Medium · Mission 7 · **Status: Specced**
+> Priority: Medium · Mission 7 · **Status: Implemented**
 > Depends on: 07–09 (session engine and progression), 21–23 (Worker, D1 and user API), 34 (the
 > practice hub), 42 and 48 (the word clue and speech module), 43 (the Profile-card pattern).
 > Blocks: none.
@@ -143,23 +143,23 @@ CREATE TABLE challenge_sessions (
 
 ## Acceptance criteria
 
-- [ ] The Practice hub shows a Timed challenge card directly after Dictation; it is disabled at
+- [x] The Practice hub shows a Timed challenge card directly after Dictation; it is disabled at
       zero learned words or no English voice.
-- [ ] The pool covers every learned word across all topics; the queue has no repeats until
+- [x] The pool covers every learned word across all topics; the queue has no repeats until
       exhausted.
-- [ ] Start begins at 60s; a correct answer adds 10s, a wrong one subtracts 5s; there is no cap and
+- [x] Start begins at 60s; a correct answer adds 10s, a wrong one subtracts 5s; there is no cap and
       the run ends at zero.
-- [ ] Each word shows the image/emoji and Chinese meaning, is read once, and never shows the
+- [x] Each word shows the image/emoji and Chinese meaning, is read once, and never shows the
       spelling before the answer.
-- [ ] Trimmed, case-insensitive matching; an empty submit does nothing.
-- [ ] Feedback shows the outcome and the correct spelling for about 1.5s while the next word loads
+- [x] Trimmed, case-insensitive matching; an empty submit does nothing.
+- [x] Feedback shows the outcome and the correct spelling for about 1.5s while the next word loads
       and the clock runs.
-- [ ] Leaving mid-run discards; a timeout saves the history.
-- [ ] A completed run with at least one answer counts fully (XP, streak, completed sessions, Care
+- [x] Leaving mid-run discards; a timeout saves the history.
+- [x] A completed run with at least one answer counts fully (XP, streak, completed sessions, Care
       Token cadence, badges), with no daily limit; a zero-answer timeout saves history only.
-- [ ] History is owner-only, cascades with the user, and shows date/correct/incorrect/time/XP with
+- [x] History is owner-only, cascades with the user, and shows date/correct/incorrect/time/XP with
       Load more.
-- [ ] Migration 0006 applies, rejects negative counts/duration, accepts the `challenge` kind and
+- [x] Migration 0006 applies, rejects negative counts/duration, accepts the `challenge` kind and
       cascades the history rows.
 
 ## Test plan
@@ -177,6 +177,27 @@ CREATE TABLE challenge_sessions (
 - **Page** — the page tier has no DOM renderer; `pnpm typecheck` guards the provider/screens; the
   manual check covers the clock, feedback, text input, TTS, backgrounding, save failure/retry and
   leave confirmation.
+
+## Verification
+
+2026-12-14 — `pnpm test`: 98 files passed, 1 skipped; 1315 tests passed, 5 skipped (the
+credential-gated remote tier). `pnpm typecheck`, `pnpm build` and `pnpm check:dist` passed.
+
+New coverage: `shared/test/challenge.test.ts` (60s start, +10/-5, end at ≤0, `m:ss`, trimmed
+case-insensitive matching, across-topic pool, cycle queue, `buildChallengeResult`, cursor and
+date); `shared/test/challengePayload.test.ts` (challenge kind, block shape, clock window, zero-answer
+payload, 200-row bound); `worker/test/schema.test.ts` (the challenge table, checks, FK and widened
+kind, plus the committed 0006 SQL); `worker/test/database.test.ts` (migration checks, kind
+acceptance, negative counts/duration refused, cascade); `worker/test/challenge.test.ts` (host:
+commit batch, idempotent replay, another user's id 404, zero-answer history-only, validation, keyset
+history and auth); `page/test/router/routes.test.ts` (routes and parents);
+`page/test/domain/challengeCopy.test.ts` (every copy key in both locales);
+`page/test/api/ApiProgressProvider.test.ts` (challenge route mapping and snapshot replacement).
+
+The challenge screens and provider wiring are guarded by `pnpm typecheck` and `pnpm build`, not a
+DOM test. The manual check remains: start the clock, confirm +10/-5 with no cap, the 1.5s feedback
+with the correct spelling, typing and TTS, a backgrounded tab, a forced save failure and retry, and
+the leave confirmation.
 
 ## Documentation impact
 

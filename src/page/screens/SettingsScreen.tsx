@@ -316,6 +316,27 @@ export function SettingsScreen({
               {t("dictationReview.cardTitle")}
             </button>
           </article>
+
+          <article
+            className="settings-card"
+            aria-labelledby="settings-challenges"
+          >
+            <header>
+              <Icon name="flame" />
+              <div>
+                <h3 id="settings-challenges">{t("challenge.cardTitle")}</h3>
+                <p>{t("challenge.cardBody")}</p>
+              </div>
+            </header>
+
+            <button
+              type="button"
+              className="button secondary"
+              onClick={() => navigate({ id: "challenges" })}
+            >
+              {t("challenge.cardTitle")}
+            </button>
+          </article>
         </div>
 
         <form

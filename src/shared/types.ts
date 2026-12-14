@@ -148,7 +148,7 @@ export interface CharacterState {
   stage: StageId
 }
 
-export type SessionKind = "daily" | "monthly" | "free"
+export type SessionKind = "daily" | "monthly" | "free" | "challenge"
 
 export interface SessionAttempt {
   wordId: string

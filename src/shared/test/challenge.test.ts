@@ -1,0 +1,237 @@
+import { describe, expect, it } from "vitest"
+
+import { config } from "../config"
+import { createRng } from "../random"
+import {
+  CHALLENGE_CORRECT_BONUS_SECONDS,
+  CHALLENGE_START_SECONDS,
+  CHALLENGE_WRONG_PENALTY_SECONDS,
+  buildChallengeResult,
+  challengeDeltaSeconds,
+  challengeDurationSeconds,
+  challengeEnded,
+  challengePool,
+  challengeRemainingSeconds,
+  createChallengeQueue,
+  decodeChallengeCursor,
+  encodeChallengeCursor,
+  formatChallengeClock,
+  formatChallengeDate,
+  gradeChallengeAnswer,
+  type ChallengeWord,
+} from "../challenge"
+
+const WORDS: ChallengeWord[] = Array.from({ length: 6 }, (_, index) => ({
+  id: `w-${index + 1}`,
+  text: `word${index + 1}`,
+  image: index === 0 ? "https://images.example.test/w1.webp" : null,
+  emoji: "🔤",
+  meaningZh: `词${index + 1}`,
+}))
+
+describe("challenge clock", () => {
+  it("starts at 60 seconds and adds 10 or subtracts 5", () => {
+    expect(CHALLENGE_START_SECONDS).toBe(60)
+    expect(CHALLENGE_CORRECT_BONUS_SECONDS).toBe(10)
+    expect(CHALLENGE_WRONG_PENALTY_SECONDS).toBe(5)
+
+    expect(challengeRemainingSeconds(60, true)).toBe(70)
+    expect(challengeRemainingSeconds(60, false)).toBe(55)
+    expect(challengeDeltaSeconds(true)).toBe(10)
+    expect(challengeDeltaSeconds(false)).toBe(-5)
+  })
+
+  it("ends at or below zero", () => {
+    expect(challengeEnded(1)).toBe(false)
+    expect(challengeEnded(0)).toBe(true)
+    expect(challengeEnded(-4)).toBe(true)
+    expect(challengeRemainingSeconds(3, false)).toBe(-2)
+    expect(challengeEnded(challengeRemainingSeconds(3, false))).toBe(true)
+  })
+
+  it("has no upper cap", () => {
+    expect(challengeRemainingSeconds(120, true)).toBe(130)
+  })
+
+  it("formats the clock as m:ss", () => {
+    expect(formatChallengeClock(60)).toBe("1:00")
+    expect(formatChallengeClock(75)).toBe("1:15")
+    expect(formatChallengeClock(5)).toBe("0:05")
+    expect(formatChallengeClock(0)).toBe("0:00")
+    expect(formatChallengeClock(-3)).toBe("0:00")
+  })
+
+  it("measures the elapsed duration in whole seconds", () => {
+    expect(challengeDurationSeconds(1_000, 61_400)).toBe(60)
+    expect(challengeDurationSeconds(1_000, 1_000)).toBe(0)
+    expect(challengeDurationSeconds(2_000, 1_000)).toBe(0)
+  })
+})
+
+describe("gradeChallengeAnswer", () => {
+  it("compares trimmed and case-insensitively", () => {
+    expect(gradeChallengeAnswer("  APPLE ", "apple")).toBe("correct")
+    expect(gradeChallengeAnswer("Apple", "apple")).toBe("correct")
+    expect(gradeChallengeAnswer("apple", "Apple")).toBe("correct")
+  })
+
+  it("treats an empty or whitespace submit as nothing", () => {
+    expect(gradeChallengeAnswer("", "apple")).toBe("empty")
+    expect(gradeChallengeAnswer("   ", "apple")).toBe("empty")
+  })
+
+  it("rejects a different spelling or extra letters", () => {
+    expect(gradeChallengeAnswer("appl", "apple")).toBe("incorrect")
+    expect(gradeChallengeAnswer("apples", "apple")).toBe("incorrect")
+  })
+})
+
+describe("challengePool", () => {
+  it("joins every learned word across topics", () => {
+    const pool = challengePool(WORDS, new Set(["w-1", "w-4", "w-6"]))
+
+    expect(pool.map((word) => word.id)).toEqual(["w-1", "w-4", "w-6"])
+    expect(pool[0]).toMatchObject({
+      image: "https://images.example.test/w1.webp",
+      emoji: "🔤",
+      meaningZh: "词1",
+    })
+  })
+
+  it("de-duplicates by id and excludes unlearned words", () => {
+    const pool = challengePool(
+      [WORDS[0]!, WORDS[0]!, WORDS[1]!],
+      new Set(["w-1"]),
+    )
+
+    expect(pool.map((word) => word.id)).toEqual(["w-1"])
+  })
+
+  it("is empty when nothing is learned", () => {
+    expect(challengePool(WORDS, new Set())).toEqual([])
+  })
+})
+
+describe("createChallengeQueue", () => {
+  it("serves every word once before repeating", () => {
+    const next = createChallengeQueue(WORDS, createRng(7))
+    const first = Array.from({ length: WORDS.length }, () => next()?.id)
+
+    expect(new Set(first).size).toBe(WORDS.length)
+    expect(first).not.toContain(undefined)
+
+    const second = Array.from({ length: WORDS.length }, () => next()?.id)
+    expect(new Set(second).size).toBe(WORDS.length)
+  })
+
+  it("repeats a one-word pool and returns null for an empty one", () => {
+    const next = createChallengeQueue([WORDS[0]!], createRng(1))
+
+    expect(next()?.id).toBe("w-1")
+    expect(next()?.id).toBe("w-1")
+    expect(createChallengeQueue([], createRng(1))()).toBeNull()
+  })
+
+  it("is deterministic for a fixed rng", () => {
+    const left = createChallengeQueue(WORDS, createRng(3))
+    const right = createChallengeQueue(WORDS, createRng(3))
+
+    expect(Array.from({ length: 12 }, () => left()?.id)).toEqual(
+      Array.from({ length: 12 }, () => right()?.id),
+    )
+  })
+})
+
+describe("buildChallengeResult", () => {
+  it("groups repeated words and awards 2 XP per correct spelling", () => {
+    const result = buildChallengeResult({
+      id: "challenge-1",
+      startedAt: 1_000,
+      finishedAt: 61_000,
+      answers: [
+        { wordId: "w-1", correct: true },
+        { wordId: "w-2", correct: false },
+        { wordId: "w-1", correct: true },
+      ],
+    })
+
+    expect(result.id).toBe("challenge-1")
+    expect(result.kind).toBe("challenge")
+    expect(result.startedAt).toBe(1_000)
+    expect(result.completedAt).toBe(61_000)
+    expect(result.xpEarned).toBe(2 * config.xp.firstTry)
+    expect(result.words.map((word) => word.wordId)).toEqual(["w-1", "w-2"])
+
+    const first = result.words[0]!
+    expect(first.firstAttemptCorrect).toBe(true)
+    expect(first.attempts).toHaveLength(2)
+    expect(first.attempts[0]).toMatchObject({
+      wordId: "w-1",
+      correct: true,
+      hintLevel: 0,
+      revealed: false,
+      wrongTaps: 0,
+      xp: config.xp.firstTry,
+    })
+
+    const second = result.words[1]!
+    expect(second.firstAttemptCorrect).toBe(false)
+    expect(second.attempts[0]).toMatchObject({
+      correct: false,
+      xp: 0,
+    })
+  })
+
+  it("marks a first wrong answer as not first-attempt correct", () => {
+    const result = buildChallengeResult({
+      id: "challenge-2",
+      startedAt: 1_000,
+      finishedAt: 5_000,
+      answers: [
+        { wordId: "w-1", correct: false },
+        { wordId: "w-1", correct: true },
+      ],
+    })
+
+    expect(result.words[0]!.firstAttemptCorrect).toBe(false)
+    expect(result.xpEarned).toBe(config.xp.firstTry)
+  })
+
+  it("produces an empty result for a zero-answer run", () => {
+    const result = buildChallengeResult({
+      id: "challenge-3",
+      startedAt: 1_000,
+      finishedAt: 61_000,
+      answers: [],
+    })
+
+    expect(result.words).toEqual([])
+    expect(result.xpEarned).toBe(0)
+  })
+})
+
+describe("challenge cursor and date", () => {
+  it("round-trips the finished time and id", () => {
+    const cursor = { finishedAt: 1_797_000_000_000, id: "challenge-1" }
+
+    expect(decodeChallengeCursor(encodeChallengeCursor(cursor))).toEqual(cursor)
+  })
+
+  it("is URL-safe and opaque, and rejects malformed values", () => {
+    const encoded = encodeChallengeCursor({ finishedAt: 1, id: "a+/=" })
+
+    expect(encoded).not.toMatch(/[+/=]/)
+    expect(encoded).not.toContain("challenge")
+    expect(decodeChallengeCursor("")).toBeNull()
+    expect(decodeChallengeCursor("not-base64!!")).toBeNull()
+    expect(decodeChallengeCursor(btoa("[]"))).toBeNull()
+    expect(decodeChallengeCursor(btoa('["x","y"]'))).toBeNull()
+  })
+
+  it("formats a local date in English and Chinese", () => {
+    const noon = new Date(2026, 9, 21, 12).getTime()
+
+    expect(formatChallengeDate(noon, "en")).toBe("21 Oct 2026")
+    expect(formatChallengeDate(noon, "zh")).toBe("2026年10月21日")
+  })
+})

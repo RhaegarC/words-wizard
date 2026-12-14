@@ -176,7 +176,12 @@ const MAX_COMMIT_ROWS = 40
  */
 const MAX_SESSION_ID_LENGTH = 128
 const MAX_SESSION_XP = 10_000
-const SESSION_KINDS: readonly SessionKind[] = ["daily", "monthly", "free"]
+const SESSION_KINDS: readonly SessionKind[] = [
+  "daily",
+  "monthly",
+  "free",
+  "challenge",
+]
 const PROGRESS_STATUSES: readonly ProgressStatus[] = [
   "new",
   "learning",
@@ -187,6 +192,7 @@ const SIGNED_METRIC: MetricName = "monthlyReview.strengthDelta"
 export function validateServerSessionPayload(
   payload: unknown,
   serverNow = Date.now(),
+  maxRows = MAX_COMMIT_ROWS,
 ): ServerSessionIssue[] {
   const issues: ServerSessionIssue[] = []
   const add = (issue: ServerSessionIssue) => {
@@ -271,7 +277,7 @@ export function validateServerSessionPayload(
   if (!Array.isArray(payload.progress)) {
     add("progress-value-invalid")
   } else {
-    validateProgress(payload.progress, now, add)
+    validateProgress(payload.progress, now, add, maxRows)
   }
 
   if (!Array.isArray(payload.introductions)) {
@@ -311,8 +317,9 @@ function validateProgress(
   rows: readonly unknown[],
   now: unknown,
   add: (issue: ServerSessionIssue) => void,
+  maxRows: number,
 ): void {
-  if (rows.length > MAX_COMMIT_ROWS) add("progress-too-many")
+  if (rows.length > maxRows) add("progress-too-many")
 
   const seen = new Set<string>()
 
