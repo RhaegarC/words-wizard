@@ -157,7 +157,7 @@ Feature 42 adds an assessment-only dictation exercise under the session family:
 
 | Hash | Screen |
 |---|---|
-| `#/session/dictation` | Instructions and Start |
+| `#/session/dictation` | Instructions, clue level and Start |
 | `#/session/dictation/run` | Three readings, a 5-second countdown, Next |
 | `#/session/dictation/summary` | Completion and the required photo |
 
@@ -173,12 +173,20 @@ run: the reading and writing phases, the 5-second wall-clock countdown
 save. Both constants live in `src/shared/dictation.ts`. It writes no progress or metric. The leave
 guard and a `beforeunload` prompt cover a run in progress or a summary before save.
 
+The landing shows a three-option radio group for the clue level. `difficulty` is the live landing
+selection (default `DEFAULT_DICTATION_DIFFICULTY`, Beginner); `start()` copies it into
+`runDifficulty`, and the run reads only `runDifficulty`, so changing the landing after a run starts
+cannot alter that run. `reset()` returns both to Beginner. `dictationClue(difficulty)` in
+`src/shared/dictation.ts` is the visibility matrix: Beginner `{ image: true, meaning: true }`,
+Intermediate `{ image: true, meaning: false }`, Expert both false. The run omits the clue block
+entirely at Expert; the speech-retry state uses the same captured level.
+
 Speech uses `speakAsync` in `src/page/speech.ts`, which resolves `ended`, `failed` or `cancelled`
 and treats a silent engine as a failure after 10 seconds. The voices-changed hook lives in
 `src/page/components/useSpeechAvailability.ts`, shared with `SessionProvider`. The spelling is never
-rendered during the run. The current word's authored image (or emoji) and Chinese meaning are shown
-from the first reading until the window ends or Next; the cue fields are in memory only, and the
-saved snapshot remains `{wordId, text}`.
+rendered during the run. The current word's clue — the authored image (or emoji) and, at Beginner
+only, the Chinese meaning — is shown from the first reading until the window ends or Next; the cue
+fields are in memory only, and the saved snapshot remains `{wordId, text}`.
 
 The summary normalises the chosen image in `src/page/domain/photo.ts` (longest edge 1600px, JPEG
 quality 0.85) and uploads it through `ProgressProvider.saveDictation`. The record id is generated
