@@ -1,0 +1,75 @@
+# Mission 8 — Sprint Goal: "A friendlier timed challenge"
+
+> Status: **Specced — feature 54 is ready for implementation.** Each feature moves to Done as its
+> implementation PR merges, then is archived under `archive/mission-8/`.
+> Depends on: Mission 7 (features 49–53) complete; the timed challenge (53), the session engine and
+> user API (07–09, 21–23), the practice hub (34) and i18n parity.
+> Source of truth: [docs/prd/00-PRD.md](../prd/00-PRD.md) as amended by this mission. Where this
+> file and a later Mission 8 feature doc disagree, the feature doc wins once its design is locked.
+
+## Goal
+
+Make the timed challenge comfortable on touch devices and retune its clock: keep the landing
+actions on one line, replace the system on-screen keyboard with an in-app keyboard, and score the
+clock at +5 seconds per correct spelling and −3 seconds per wrong one on the same 60-second base.
+
+The mission is client-only: no content, API, schema, bucket or deployment change.
+
+## What already exists to build on
+
+- **Timed challenge (53):** the Practice hub card, the landing, run and summary routes, the
+  `ChallengeProvider`, the shared clock helpers and constants in `src/shared/challenge.ts`, and the
+  owner-only history.
+- **The run clue and speech:** the word's image/emoji and Chinese meaning, read once with the
+  app's English voice; trimmed, case-insensitive grading and an empty submit doing nothing.
+- **The keyboard and copy:** `challenge.*` keys in both locales, i18n parity tests, and the
+  challenge CSS in `src/page/index.css`.
+- **The docs:** [PRD §7.12](../prd/23-PRD-TimedChallenge.md), the
+  [screen inventory](../prd/80-PRD-Appendix.md) and
+  [docs/develop/page.md](../develop/page.md).
+
+## Locked scope and decisions
+
+| Decision | Answer |
+|---|---|
+| Sprint scope | Feature 54: three timed-challenge UI changes — landing actions, an in-app virtual keyboard, and the retuned clock. |
+| Landing actions | **Start challenge** and **Back to practice** sit on one line at every width in a single action row; they never stack. The empty and no-speech states keep their single Back button. |
+| Virtual keyboard | Shown only on the challenge run screen. The answer field is read-only and summons no system keyboard; an in-app QWERTY keyboard provides the 26 lowercase letters, Backspace and Check, editing the provider's same answer state. Hardware keyboards still work while the run is active. |
+| Clock | Base **60 seconds**; correct **+5 seconds**; incorrect **−3 seconds**; no cap, ends at ≤0. The wall clock, 1.5-second feedback and the rest of the run are unchanged. |
+| Data | No migration, API, record or content change. History keeps its existing counts, duration and XP. |
+| Deployment | No new binding, bucket or migration. |
+
+## Definition of Done
+
+- [ ] The landing's Start challenge and Back to practice buttons share one line at phone, tablet
+      and desktop widths with no horizontal scroll.
+- [ ] On the challenge run, the system keyboard never opens; an in-app keyboard shows the 26
+      letters, Backspace and Check and edits the same answer state, with empty Check doing nothing.
+- [ ] Physical keyboard letters, Backspace and Enter still work during the run; modifier shortcuts
+      are ignored.
+- [ ] The keyboard is present only in the timed challenge; no other screen changes.
+- [ ] The clock starts at 60 seconds, adds 5 on a correct spelling and subtracts 3 on a wrong one,
+      ends at ≤0 with no cap, and every rule and feedback line says +5s / -3s in both locales.
+- [ ] The PRD §7.12, screen inventory and `docs/develop/page.md` are updated with the
+      implementation; tests cover the new constants and any extracted key-editing helper.
+
+## Features
+
+Mission 7 ends at feature 53, so Mission 8 claims **54 onwards**.
+
+| # | Feature | Status | Depends on |
+|---|---------|--------|------------|
+| 54 | [Timed challenge UI enhancements](54-challenge-ui-enhancements.md) — one-line landing actions, an in-app virtual keyboard, and a 60s/+5/−3 clock | Specced | 53 |
+
+## Sequencing caveats
+
+- **54 is self-contained** and builds only on feature 53's challenge screens and shared helpers.
+- **No migrations are ordered or added.** The feature is client-only and copy-only.
+- The clock constants are shared, so the page, the copy and the tests change in one feature.
+
+## Out of scope
+
+Changing the challenge pool, the read-once clue, the feedback duration, the 1.5-second feedback
+window, the starting base time, the history record, the session accounting or the API. A virtual
+keyboard for dictation, the exam or any other input; uppercase/shift, numbers, punctuation or space
+keys; keyboard layouts other than QWERTY; haptics or key sounds.
