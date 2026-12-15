@@ -5,7 +5,7 @@
 > Depends on: Mission 2 (features 21–27) and Mission 3 (features 28–31) repository work complete.
 > Buddy removal (backlog item 01) is deliberately not part of this mission; Buddy remains a live
 > online feature.
-> Source of truth: [docs/PRD.md](../../../PRD.md) as amended by this mission. Where this file and a
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) as amended by this mission. Where this file and a
 > later Mission 4 feature doc disagree, the feature doc wins once its design is locked.
 
 ## Goal
