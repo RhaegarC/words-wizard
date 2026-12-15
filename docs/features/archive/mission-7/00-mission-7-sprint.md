@@ -4,7 +4,7 @@
 > Depends on: Mission 6 (features 45–48) complete; paper dictation (42), dictation review (43) and
 > the picture/meaning clue (48), the child detail and portal record screens, the shared dictation
 > selector, and the session engine, progression and user API (07–09, 21–23).
-> Source of truth: [docs/PRD.md](../../../PRD.md) as amended by this mission. Where this file and a
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) as amended by this mission. Where this file and a
 > later Mission 7 feature doc disagree, the feature doc wins once its design is locked.
 
 ## Goal

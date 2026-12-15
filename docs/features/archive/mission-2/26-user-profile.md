@@ -4,7 +4,7 @@
 > design locked**
 > Depends on: 23 (user-data API), 24 (client online integration), 25 (deployment and domains)
 > Blocks: the Mission 3 role-gated portal.
-> Source of truth: [Mission 2 sprint](00-mission-2-sprint.md) and [PRD](../../../PRD.md) §8.3.
+> Source of truth: [Mission 2 sprint](00-mission-2-sprint.md) and [PRD](../../../prd/70-PRD-Platform.md) §8.3.
 
 ## Summary
 

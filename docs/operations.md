@@ -88,7 +88,7 @@ registration that signs users in but exposes no API on the configured
 Application ID URI produces a valid redirect
 and then fails the silent token request with `invalid_scope`; the page shows
 the generic retry screen because the failure happens before any API call. That
-symptom was reported as [bug 02](bugs/02-token-cache-after-login.md) and
+symptom was reported as [bug 02](bugs/archive/02-token-cache-after-login.md) and
 required this registration to be corrected; check it before debugging the
 client. Verify the registration with:
 

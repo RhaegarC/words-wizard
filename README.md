@@ -3,7 +3,7 @@
 A bilingual (English + 中文) PWA that helps Chinese-speaking children aged 9–12 learn English
 vocabulary through short, game-like sessions with a virtual word buddy.
 
-**Status:** [docs/PRD.md](docs/PRD.md) is v0.3, the Mission 2 online architecture: Microsoft Entra
+**Status:** [docs/prd/00-PRD.md](docs/prd/00-PRD.md) is v0.3, the Mission 2 online architecture: Microsoft Entra
 ID sign-in, a Cloudflare Worker API, and D1 for content and per-user progress (see
 [docs/features/archive/mission-2/00-mission-2-sprint.md](docs/features/archive/mission-2/00-mission-2-sprint.md)). Mission 3, the
 teacher/admin content portal, shipped as features 28–31, recorded in
@@ -17,6 +17,9 @@ Mission 6 is **complete** — features 45–48 are done and archived, in
 [docs/features/archive/mission-6/00-mission-6-sprint.md](docs/features/archive/mission-6/00-mission-6-sprint.md).
 Mission 7 is **complete** — features 49–53 are done and archived, in
 [docs/features/archive/mission-7/00-mission-7-sprint.md](docs/features/archive/mission-7/00-mission-7-sprint.md).
+Mission 8 is **specced** — features 54 (timed challenge UI enhancements), 55 (dictation landing UI
+enhancements) and 56 (Home UI enhancements) are ready for implementation, in
+[docs/features/00-mission-8-sprint.md](docs/features/00-mission-8-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
 export in [figma/](figma/) is a **read-only visual reference** — it is never edited, never imported,
@@ -50,8 +53,8 @@ and its toolchain is independent of the production app.
 
 | Path | Purpose |
 |---|---|
-| [docs/PRD.md](docs/PRD.md) | v0.3 product requirements — the document of record |
-| [docs/features/](docs/features/) | Mission 1–7 sprint indexes (all under `archive/`; Mission 7 is [archived](docs/features/archive/mission-7/00-mission-7-sprint.md)), the ordered feature specs, the backlog, and completed features |
+| [docs/prd/](docs/prd/00-PRD.md) | v0.3 product requirements — split by module; start at [00-PRD.md](docs/prd/00-PRD.md) |
+| [docs/features/](docs/features/) | Mission 1–7 sprint indexes (all under `archive/`), the live [Mission 8 sprint](docs/features/00-mission-8-sprint.md), the ordered feature specs, the backlog, and completed features |
 | [docs/sample_data/](docs/sample_data/) | Inputs kept for reference, not the v1 content set: `Init/` (historical discovery notes, superseded by the PRD), the Cambridge 2025 word-list PDF, the early 36-word `words.json`, and `content/` (scaffold topics, packs, and words) |
 | [src/](src/) | **Everything both apps need**: the package, `pnpm-lock.yaml`, TypeScript/Vite configs, `src/page/` (child React SPA and assets), `src/portal/` (admin portal SPA), `src/shared/` (pure domain), `src/worker/` (API, added in feature 21), and the generated `src/dist/` and `src/dist-portal/` builds |
 | Repository root | Only `README.md`, `LICENSE`, `.gitignore`, `docs/`, and `figma/` |
@@ -267,7 +270,7 @@ stale release.
 
 ## Key decisions
 
-The full decision log is in §14 of [docs/PRD.md](docs/PRD.md).
+The full decision log is in §14 of [docs/prd/80-PRD-Appendix.md](docs/prd/80-PRD-Appendix.md).
 The most important changes from the original concept:
 
 - Bilingual UI and content, not English-only.

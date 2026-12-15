@@ -1,0 +1,274 @@
+# 80 — Appendix
+
+> PRD module · Part of the [Product Requirements Document](00-PRD.md).
+> Covers: §11–§15, Appendix A.
+
+## 11. Facilitator (Parent/Teacher) Features
+
+The app is child-facing. There is no facilitator panel, JSON export, or diagnostics view;
+feature 38 removed the export and diagnostics cards. Data access and deletion follow the
+operator procedure in [privacy.md](../privacy.md) and [operations.md](../operations.md).
+
+**Phase 2:**
+- Tricky Words view for the child.
+
+**Phase 3:**
+- Focus list, mute/skip a word, custom words, import.
+
+No parent accounts, remote dashboard, or notifications in v1.
+
+---
+
+## 12. Extensibility & Configuration
+
+- Practice modes are **pluggable exercise modules**.
+- The content model supports future phrases/sentences (`examples`, `tags`,
+  `partOfSpeech`, paired translations).
+- Progress data is separated from UI so new features reuse it.
+- Topic/pack groupings live in data, not code.
+- **Built-in avatars live in bundled data (`avatars[]`), not code.**
+- Storage is accessed through a `ProgressProvider` interface; the API provider is one
+  implementation, so transport changes do not touch screen code.
+- All tunables live in a single config module:
+
+```ts
+export const config = {
+  xp: { firstTry: 2, afterHint: 1, mastered: 10, sessionComplete: 5 },
+  stages: [
+    { id: 'egg', minXp: 0 },
+    { id: 'hatchling', minXp: 50 },
+    { id: 'juvenile', minXp: 300 },
+    { id: 'adult', minXp: 900 },
+    { id: 'legendary', minXp: 2000 },
+  ],
+  dormancy: { sleepyDay: 4, sleepDay: 7, vitalityPerDay: 15 },
+  streak: { graceDays: 7, tokenCoversDays: 1 },
+  careTokens: { sessionsPerToken: 5, cap: 3 },
+  session: {
+    newWords: 5,
+    newWordModes: ['spellingBuilder'],
+    secondsPerScreen: 25,
+  },
+  scheduler: {
+    correctDelta: 0.2,
+    wrongDelta: -0.3,
+    masteredStrength: 0.8,
+    masteredCorrect: 3,
+    demoteStrength: 0.5,
+    intervals: [1, 2, 4, 7, 14, 30],
+  },
+  monthlyReview: {
+    intervalDays: 28,
+    minLearned: 5,
+    cap: 20,
+    highStrengthConfirmations: 3,
+  },
+  speech: { rate: 0.85, pitch: 1.0 },
+};
+```
+
+---
+
+## 13. Phased Delivery
+
+| Phase | Scope |
+|-------|-------|
+| **MVP** | Character creation gate; strong install prompt; topics and day-sized packs with no fixed counts; bilingual content and UI; all 5 practice modes; per-pack word introductions; escalating hints; Collection + Word Book tabs; streaks with 7-day grace; derived character with XP/stage and sleep/wake; Care Tokens (freeze and quick wake); SM-2-lite and daily session builder; Monthly Review (28 days, cap 20); D1 content and user storage; Web Speech + IPA fallback; word images (R2 URL) with emoji fallback and 8 buddy portraits; per-user metrics for badges; Cloudflare Pages and Worker hosting; hash routing; Vitest domain, model, database, and host tiers. |
+| **Mission 4** | Free Practice (feature 34), Exam Mode (35), Topic Status (36), and Badges (37) per this amendment. |
+| **Mission 5** | Session and Home defects (39–40), pack validation (41), paper dictation with its review (42–43), and Free Practice word lists (44) per this amendment. |
+| **Mission 6** | Random Free Practice (45), quiz word images (46), Free Practice word icons (47), and dictation picture/meaning clues (48) per this amendment. |
+| **Mission 7** | Numbered dictation word lists (49), full-screen dictation photos (50), thirty words and five seconds (51), dictation difficulty levels (52), and the timed challenge (53) per this amendment. |
+| **Phase 2** | Tricky Words; additional topics/packs; richer stage animations; spaced-repetition refinements; notification-free reminders. |
+| **Phase 3** | Facilitator panel (focus list, custom words, import); story mode; timed challenges; speaking practice; phrases and sentences; native packaging. |
+| **Future** | Co-op/team mode; parent/teacher reporting over the Mission 3 admin portal. |
+
+---
+
+## 14. Decision Log (resolves v0.1 §14)
+
+| # | Question | Resolution |
+|---|---|---|
+| 1 | Character stakes | Sleep + free revival; never dead. |
+| 2 | Care Token cadence | +1 per 5 completed sessions, cap 3; freeze and quick wake. |
+| 3 | Session length | 5 new words (intro + spelling) + one comprehensive exercise per word = 5 unique words / 15 screens, about 10 min. The daily review block is withdrawn. Supersedes feature 18's 10-new / 65-screen shape in feature 20. |
+| 4 | Word audio | Web Speech API + IPA fallback; no bundled audio. |
+| 5 | Topic count | Superseded by decision 18: topics are the starter word list's categories, and packs have no fixed size or count. |
+| 6 | ESL support | Bilingual EN + 中文, full UI and content; toggle; zh default on zh-CN. |
+| 7 | iPad onboarding | Strong, repeated install prompt; never a hard gate. |
+| 8 | Never-practiced dormancy | In-app only; no notifications. |
+| 9 | Avatar set and stage art | 8 buddy portraits (filename = character name); each stage maps to the portrait. Replaced the 3 × 5 stage set in feature 19; Radahn and Warden added 2026-10-27. |
+| 10 | XP tuning | First-try 2, hint 1, mastery 10, session 5; 50/300/900/2000. |
+| 11 | Monthly Review cadence | Rolling 28 days; ≥5 learned; cap 20. |
+| 12 | Mastery demotion | Strength < 0.5. |
+| 13 | Repository visibility | Child-facing; no facilitator UI. |
+| 14 | Multi-profile | One profile per Entra identity; no profile switcher. `users.oid` is the key. |
+| 15 | Streak reset | 7-day grace; token covers one missed day; best streak kept. |
+| 16 | Word Detail language | Meaning and definition appear in both English and Chinese; surrounding labels follow the UI language. Feature 20 reverses feature 19's English-only detail. |
+| 17 | Daily word limit | One five-word set introduced per local day **per pack**; after it commits, the same five can be practised again until midnight, but no new words from that pack. A pack larger than five continues on later days. Feature 20; per-pack scope in decision 18. |
+| 18 | Vocabulary model (Mission 2, 2026-10-29) | Four D1 tables (`topics`, `packs`, `words`, `pack_words`); one row per headword; a word may belong to packs of several topics and is introduced anew per pack; sequential pack unlock when the previous pack is fully introduced; soft delete via `archivedAt`; no fixed counts; `image` is a URL (R2 later) with `emoji` fallback. Replaces the bundled JSON and 20-slot shape. |
+| 19 | Identity (Mission 2, 2026-10-29; amended 2026-11-05, 2026-11-06) | Microsoft Entra ID SPA registration with authorization code + PKCE and no client secret. The `oid` is the only user key. The token-derived email and app role are now stored (`users.email`, `profiles.role`), and a user-uploaded photo is stored in R2 behind `profiles.user_avatar_key`; the Entra display name is still not stored. Role authorised nothing until Mission 3; from feature 28 it gates every `/v1/admin` route. |
+| 20 | Online-only (Mission 2, 2026-10-30) | No offline practice, cached content fallback, or guest profile. A failed API call shows retry. Installation remains a prompt, not a durability gate. |
+| 21 | API (Mission 2, 2026-10-29) | Hono Worker; bearer token validated against the tenant JWKS; CORS allowlist; versioned content with `ETag`; idempotent session commit; one D1 batch per commit. |
+| 22 | Deployment (Mission 2, 2026-10-30) | Cloudflare Git integration for Pages and Workers Builds. The Worker deploy applies migrations first. CI checks but never deploys, and the remote D1 job uses only `WORDS_TEST_*` credentials. |
+| 23 | Admin portal foundation (Mission 3, 2026-11-06) | A second Cloudflare Pages app at `wordsadmin.nioh.uk` (source `src/portal`, output `src/dist-portal`) reuses the child app's Entra registration. The Worker enforces `teacher`/`admin` from the verified token's `roles` claim on every `/v1/admin` route before any handler body (`401` anonymous, `403 forbidden` for a signed-in `user`); `profiles.role` is not consulted. `GET /v1/admin/content` returns a `no-store` snapshot that includes archived rows and words in no pack; `GET /v1/admin/access` returns the caller's role. |
+| 24 | Admin write model (Mission 3, 2026-11-06) | Topics and packs are created, edited, ordered, archived, and restored through `/v1/admin` routes. Ids are server-generated (`slugify(title)`; packs `<topicId>-<n>`) and immutable; a collision suffixes `-2`, `-3`, … across live and archived rows. The body is parsed against an allowlist before any database access. A request may send `If-Match: "<contentVersion>"`; a stale version is `409 conflict`. The change is validated against the shared validator in memory before writing — structural errors are `422` with an `issues` array, and `topic-no-packs`/`pack-no-words` are warnings because editing is incremental. The row write and the `content_version` bump share one `db.batch`, so the public `ETag` changes exactly when content does; a rejected or no-op change bumps nothing. Archive is soft and idempotent, and an archived row refuses edits (`409 archived`). Ordering is a full permutation of the live ids renumbered 1..N. |
+| 25 | Word library and membership (Mission 3, 2026-11-06) | Words are master records shared by every pack: `POST /v1/admin/words` (optional `packId` places the word in that pack in the same atomic batch) and `PATCH /v1/admin/words/:id` (rejects `id` and `image`). Word ids are `w-<slugify(headword)>`, suffixed on collision across live and archived rows and never reused. The headword is unique case-insensitively across all words including archived ones; a duplicate is `409 conflict` naming the colliding id, not a server error. Words are never deleted or archived — no such route exists — and a word in no live pack is omitted from `/v1/content` while remaining in the admin snapshot. `PUT /v1/admin/packs/:id/membership` takes the full ordered id list and replaces membership delete-then-insert at positions `1..N` in one atomic batch; duplicate ids, unknown or archived words, an archived pack or topic, and a list over 500 are rejected with nothing written. Every accepted change bumps the pack's `updated_at` and the content version; a no-op save bumps nothing. |
+| 26 | Word images (Mission 3, 2026-11-06) | Word pictures live in a dedicated R2 bucket, `words-wizard-images` (`WORD_IMAGES`), separate from avatars. `POST /v1/admin/words/:id/image` takes multipart `file` (JPEG/PNG/WebP by magic bytes, ≤2 MiB), stores `word-images/<wordId>/<uuid>.<ext>`, sets `words.image` to `<request origin>/v1/images/<key>`, deletes the previous object after the row update, and bumps the content version; `DELETE` clears the field and removes the object (a no-op without one). `GET /v1/images/*` is public, validates the key shape before reading R2, and serves the stored type with a one-year immutable cache. Create and edit still reject `image`, so only these routes write it. The child app caches `/v1/images/` cache-first. |
+| 27 | Free Practice (Mission 4, 2026-11-19) | The Practice nav opens a hub: Daily, Free Practice, Topic Exam. Free Practice selects **one unlocked pack of the current topic**, uses only its **introduced** words (no introductions, no daily-quota effect), rotates all five modes, caps at 40 words, and stores `sessions.kind = 'free'`. It counts fully: strength and next review, XP including +5 completion, streak, completed sessions and Care Token cadence. Home keeps a one-tap daily Practice button. |
+| 28 | Exam Mode (Mission 4, 2026-11-19) | One exam per topic over **every topic word**, spelling only, gated on **every distinct word having an introduction** (all packs unlocked). Parts hold **fewer than 50 words**, balanced and deterministically ordered; parts are taken in order and resume server-side. **One clean typed attempt per word**, no tiles, hints or reveal; a wrong spelling fails the part, which restarts from its first word, while earlier parts stay passed. **Assessment only**: no progress, scheduling, XP, streak, completed sessions or Care Token change. Passing every part marks the topic Completed (sticky); retakes are allowed and keep it Completed. A completed topic survives content growth; an unfinished exam resets when the content version changes. State lives in `topic_exam_progress`/`exam_attempts`; typed answers are never stored. |
+| 29 | Topic Status (Mission 4, 2026-11-19) | Topics are **None**, **Learning**, or **Completed**. None and Learning are derived from introductions; Completed is the exam's sticky `completed_at`. No status column or second table. The status appears on the topic picker and the hub exam card. |
+| 30 | Badges (Mission 4, 2026-11-19) | **Twenty badges**: 15 medals (Collection 10/50/100, Mastery 1/10/50, Streak 3/7/30, Sessions 10/50/100, Reviews 1/5/12) plus **one trophy per topic** (currently five), earned when the topic is Completed. Derived from monotonic counters and sticky completion — **no achievements table, earned dates or badge currency**. Session and exam summaries show newly earned badges. Per-topic trophies mean content growth adds a trophy and never re-locks one. |
+| 31 | Profile cleanup (Mission 4, 2026-11-23) | Settings is presented as **Profile** (the `#/settings` route and `settings.*` keys stay). **Export my data** and **Diagnostics** are removed with their implementation. Home's settings gear is replaced by a top-right photo/initial link, and the shared shell chip becomes the same link. worker.md gains a database-initialisation section. |
+| 32 | Badges page (2026-11-24) | The full badge catalogue lives on a dedicated `#/badges` page, reached from the link beside the **Profile** title. Profile no longer embeds the shelf; Home has no badge card, and `NewBadgeStrip` stays on session and exam summaries. |
+
+**Additional v0.3 decisions:**
+
+- Stage and vitality are derived; no stored duplicates.
+- Learned status begins on the first exercise attempt in a session that completes.
+- Progress commits at session end; confirm-on-exit; an unsent commit waits in the local
+  outbox; a browser kill before the session ends is accepted.
+- All five practice modes ship.
+- One My Words screen with Collection and Word Book tabs.
+- Hash routing; Pages + Worker hosting.
+- Per-user counters in D1; no telemetry.
+- Vitest unit, model, database, host, and remote tiers; manual E2E.
+- Flat bilingual word schema.
+- Content is AI-assisted and teacher-reviewed.
+
+---
+
+## 15. Success Metrics (per-user)
+
+There is no telemetry pipeline: counters live in D1 per `oid` and are shown only to the
+signed-in user. Product decisions rely on moderated testing and observed evidence.
+
+| Per-user counter | What it tells you |
+|---|---|
+| Session starts / completions / abandons | Loop completion and mid-session drop-off. |
+| Install status and content version | Whether the device is current and running installed. |
+| Words learned / mastered per week | Progression pace. |
+| Stage-ups and days-to-stage | Whether the XP curve fits. |
+| Collection and Word Book opens | Whether "seeing what you earned" motivates. |
+| Monthly Reviews offered / completed | Checkpoint engagement. |
+| Strength delta after Monthly Review | Whether the review catches decay in time. |
+| Free practice sessions | Whether children revisit packs beyond the daily plan. |
+| Exam parts passed / failed | Where the spelling gate bites, and how often a part is retried. |
+| Topics completed | How many topics have been proved by exam. |
+| Revivals (session vs quick wake) | Dormancy recovery rate. |
+| Speech unavailable | Web Speech coverage on real devices. |
+
+Badges are derived from these counters and topic completion; they add no stored metric of their
+own.
+
+**Not measurable in v1:** global install rate, retention cohorts, and class/teacher
+reporting. There is no aggregate view across users.
+
+---
+
+## Appendix A — Screen Inventory & Navigation
+
+### A.1 Screen list
+
+| # | Screen | Purpose | Entry points | Phase |
+|---|--------|---------|--------------|-------|
+| 0 | **Sign-in** | Microsoft Entra sign-in | Boot; expired session | MVP |
+| 1 | **Character Creation** | Name + avatar | No profile after sign-in | MVP |
+| 2 | **Install Prompt** | Add to Home Screen | After creation; each boot until installed | MVP |
+| 3 | **Topic Picker** | Choose a topic; shows None/Learning/Completed (Mission 4) | After install; Home "change topic" | MVP |
+| 4 | **Home** | Hub: character, streak, today's session, cards | After setup / boot | MVP |
+| 5 | **Session Intro** | Preview of today's session | Home "Practice" or the Practice hub | MVP |
+| 6 | **Word Introduction** | Card: word, IPA, audio, image, bilingual meaning/example | Within session | MVP |
+| 7 | **Practice Exercise** | One of the five exercise modules | Within session | MVP |
+| 8 | **Feedback** | Encouraging overlay + hint | After each answer | MVP |
+| 9 | **Session Summary** | XP, words practiced, stage progress, streak | End of session | MVP |
+| 10 | **My Words — Collection** | Learned-word count, filters, per-word detail | Home card | MVP |
+| 11 | **My Words — Word Book** | Illustrated, mastered-only, browseable | My Words tab | MVP |
+| 12 | **Word Detail** | Word, IPA, audio, image, definitions, example, strength | Collection / Word Book | MVP |
+| 13 | **Character Screen** | Avatar, stage, stage progress, vitality, Care Tokens | Home avatar tap | MVP |
+| 14 | **Sleepy / Sleeping** | Gentle wake screen + how to wake | Auto when `state !== 'awake'` | MVP |
+| 15 | **Monthly Review Intro** | "20 words want a visit" | Home card, when due | MVP |
+| 16 | **Monthly Review Summary** | Strong vs needs-a-look counts | End of Monthly Review | MVP |
+| 17 | **Profile** | Locale toggle, badge shelf, re-customize, sign out | Top-right profile link or sidebar mini-profile | MVP |
+| 18 | **Tricky Words** | Auto-populated from mistakes | Home card or Profile | Phase 2 |
+| 19 | **Facilitator Panel** | Focus list, custom words, import | Profile (gated) | Phase 3 |
+| 20 | **Practice Hub** | Choose Daily session, Dictation, Timed challenge, Free Practice, or Topic Exam | Practice nav | Mission 4 |
+| 21 | **Free Practice Picker** | Choose one unlocked pack of the current topic | Practice hub | Mission 4 |
+| 22 | **Exam Part** | Typed spelling, one clean attempt per word | Practice hub / resume | Mission 4 |
+| 23 | **Exam Summary** | Parts passed, topic status, newly earned badges | End of exam | Mission 4 |
+| 24 | **Badges** | Medals by category and one trophy per topic | Link beside the Profile title | Mission 4 |
+| 25 | **Dictation** | Instructions, clue level and Start; up to 30 learned words | Practice hub | Mission 5 |
+| 26 | **Dictation Run** | Three readings, a 5-second countdown, Next; no spelling shown | Dictation | Mission 5 |
+| 27 | **Dictation Summary** | Completion and the required photo | End of run | Mission 5 |
+| 28 | **Dictations** | The owner's saved records, newest first, with Load more | Profile | Mission 5 |
+| 29 | **Dictation Detail** | Ordered words beside the private photo; owner delete | Dictations | Mission 5 |
+| 30 | **Staff Dictations** | Child search and read-only review of records and photos | Portal sidebar | Mission 5 |
+| 31 | **Timed Challenge** | Rules (60s, +10/-5, read once) and Start | Practice hub | Mission 7 |
+| 32 | **Challenge Run** | Clock, picture/meaning clue, typed spelling, feedback | Timed Challenge | Mission 7 |
+| 33 | **Challenge Summary** | Correct/incorrect, time played, XP, newly earned badges, save state | End of run | Mission 7 |
+| 34 | **Challenges** | The owner's challenge history, newest first, with Load more | Profile | Mission 7 |
+
+There is no profile switcher in v1.
+
+### A.2 Navigation model
+
+```
+Boot
+ └─ signed in? ──no──> [0] Sign-in
+                    │
+                    └─yes─> GET /v1/me
+                              ├─ profile? ──no──> [1] Character Creation ──> [2] Install Prompt
+                              │                                      └──> [3] Topic Picker ──> [4] Home
+                              └─yes─> [4] Home
+
+#/home ──> #/topics
+        ──> #/session/hub ──> #/session ──> #/session/intro ──> #/session/exercise ⇄ feedback
+        │                                                        └──> #/session/summary ──> #/home
+        ├──> #/session/free ──> #/session/free/:packId ──> exercise ⇄ feedback ──> summary
+        ├──> #/session/dictation ──> #/session/dictation/run ──> #/session/dictation/summary
+        ├──> #/session/challenge ──> #/session/challenge/run ──> #/session/challenge/summary
+        ├──> #/dictations ──> #/dictations/:id
+        ├──> #/challenges
+        └──> #/session/exam ──> #/session/exam/part/:index ──> #/session/exam/summary
+        ──> #/words?tab=collection | #/words?tab=wordbook ──> #/words/:wordId ──> back
+        ──> #/character
+        ──> #/review (when due) ──> #/review/summary
+        ──> #/settings (Profile) ──> #/badges (from the title link)
+        ──> #/settings ──> re-customize / locale / sign out
+```
+
+Hash routes only; no server rewrite. Signing out or a rejected token returns to `[0]`
+Sign-in; it never falls through to Character Creation.
+
+### A.3 Empty states
+
+| Screen | Empty state | Copy | Behavior |
+|--------|-------------|------|----------|
+| Collection | 0 learned words | "Your word collection is waiting! Practice to add your first word." | CTA → start session |
+| Collection | 1–4 words | "You've collected X words. Keep going!" | Show list |
+| Word Book | 0 mastered | "Mastered words appear here." | CTA → session |
+| Monthly Review | <5 learned | Card hidden | Do not offer |
+| Monthly Review | 5–19 learned | "Time for a monthly check-in!" | Review all, cap 20 |
+| Monthly Review | ≥20 learned | "Time for a monthly check-in!" | 20-word sample per §7.4 |
+| Session | Today's five already learned | "Practice again" | Replay the same five words |
+| Session | No new words left in the topic | "You're all caught up!" | CTA → My Words or change topic |
+| Free Practice | No introduced words in the chosen pack | "Practise this pack in a daily session first." | Daily session CTA |
+| Free Practice | No unlocked pack | "A daily session unlocks your first pack." | Daily session CTA |
+| Topic Exam | Gate not met | "Learn every word in this topic to unlock the exam." | Show introduced / total; card disabled |
+| Dictation | No learned word in the topic | "Learn some words in this topic first." | Card disabled with the reason |
+| Dictation | No English speech voice | "This device has no English voice." | Card disabled with the reason |
+| Dictations | No saved records | "No dictations yet. Start one from the Practice hub." | Link to the Practice hub |
+| Challenges | No saved records | "No challenges yet. Start one from the Practice hub." | Link to the Practice hub |
+| Badges | No badge unlocked | "Your first medal is one session away." | Badges page invites practice |
+| Speech | No English voice | "Listen is unavailable on this device." | Show IPA; substitute a non-audio mode |
+| Tricky Words (P2) | 0 | "No tricky words yet — nice!" | — |
+
+### A.4 Modal / blocking rules
+
+- **[0] Sign-in** — blocking; the app cannot load a profile without a token.
+- **[1] Character Creation** — blocking; no way past without creating.
+- **[2] Install Prompt** — prominent; dismissible once per session; re-shown each
+  session until installed; never blocks practice.
+- **[14] Sleepy / Sleeping** — overlay card on Home; does not block practice; the wake
+  path is always visible.
+- **Monthly Review** — never blocking; a card the child can ignore.
+- **Mid-session exit** — confirmation; confirming discards the session.

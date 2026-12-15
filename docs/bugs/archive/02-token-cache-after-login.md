@@ -88,7 +88,7 @@ still failed — the "still the same" report after the code fix. Both had to be 
 - Tenant (outside the repository): set the Application ID URI to `api://<client-id>`, add the
   enabled delegated `access_as_user` scope, set `requestedAccessTokenVersion: 2`, add
   `https://words.nioh.uk/` alongside the localhost redirect URI, and grant admin consent.
-  Recorded as a checklist in [operations.md → Entra ID](../operations.md#entra-id).
+  Recorded as a checklist in [operations.md → Entra ID](../../operations.md#entra-id).
 - `auth/account.ts` — the narrowing now lives here as `toAccountLike` and preserves
   `homeAccountId`, `environment`, and `tenantId` alongside the identity fields the UI uses.
 - `auth/AuthProvider.tsx` — uses `toAccountLike` for both the context account and the token

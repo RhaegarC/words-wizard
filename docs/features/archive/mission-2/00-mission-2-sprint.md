@@ -3,7 +3,7 @@
 > Status: **Mission 2 is historical.** Features 17 and 21–27 are done and archived; content
 > sign-off (17) and production provisioning and deployment (25) are handled by the operator. The
 > Definition of Done checkboxes below are the original plan, not a current status.
-> Source of truth: [docs/PRD.md](../../../PRD.md) v0.3. Where the PRD and a Mission 2 feature doc
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) v0.3. Where the PRD and a Mission 2 feature doc
 > disagree, the Mission 2 doc wins.
 > Baseline: Mission 1 (features 01–20) is shipped on `develop`.
 
