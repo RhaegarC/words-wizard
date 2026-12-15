@@ -17,8 +17,8 @@ import type {
  */
 
 export const CHALLENGE_START_SECONDS = 60
-export const CHALLENGE_CORRECT_BONUS_SECONDS = 10
-export const CHALLENGE_WRONG_PENALTY_SECONDS = 5
+export const CHALLENGE_CORRECT_BONUS_SECONDS = 5
+export const CHALLENGE_WRONG_PENALTY_SECONDS = 3
 export const CHALLENGE_FEEDBACK_MS = 1_500
 export const CHALLENGE_PAGE_LIMIT = 20
 
@@ -112,6 +112,21 @@ export function formatChallengeClock(seconds: number): string {
   const rest = safe % 60
 
   return `${minutes}:${String(rest).padStart(2, "0")}`
+}
+
+/** Feature 54: a letter key appends one lowercase letter to the answer. */
+export function appendChallengeLetter(input: string, letter: string): string {
+  return input + letter.toLowerCase()
+}
+
+/** Feature 54: Backspace removes the last character; an empty answer stays empty. */
+export function removeChallengeLetter(input: string): string {
+  return input.slice(0, -1)
+}
+
+/** Feature 54: a physical keyboard letter maps to its lowercase answer letter. */
+export function challengeTypedLetter(key: string): string | null {
+  return /^[a-zA-Z]$/.test(key) ? key.toLowerCase() : null
 }
 
 export type ChallengeGrade = "empty" | "correct" | "incorrect"

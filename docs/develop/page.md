@@ -210,8 +210,8 @@ Feature 53 adds the timed spelling game beside dictation:
 
 | Hash | Screen |
 |---|---|
-| `#/session/challenge` | Rules (60s, +10/-5, read once) and Start |
-| `#/session/challenge/run` | Clock, picture/meaning clue, typed input and feedback |
+| `#/session/challenge` | Rules (60s, +5/-3, read once) and Start |
+| `#/session/challenge/run` | Clock, picture/meaning clue, in-app keyboard and feedback |
 | `#/session/challenge/summary` | Correct/incorrect, time played, XP, badges, save state and Done |
 | `#/challenges` | The owner's history, 20 per page with Load more, opened from Profile |
 
@@ -219,13 +219,22 @@ Feature 53 adds the timed spelling game beside dictation:
 `profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
 (`challengePool`) and creates the shuffled cycle queue (`createChallengeQueue`). The pure rules live
 in `src/shared/challenge.ts`: the clock deltas (`CHALLENGE_START_SECONDS`,
-`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), `formatChallengeClock`,
-`gradeChallengeAnswer`, `buildChallengeResult`, `challengeDurationSeconds`, and the keyset cursor.
+`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), the input helpers
+(`appendChallengeLetter`, `removeChallengeLetter`, `challengeTypedLetter`),
+`formatChallengeClock`, `gradeChallengeAnswer`, `buildChallengeResult`,
+`challengeDurationSeconds`, and the keyset cursor.
+
+The landing wraps Start challenge and Back to practice in one no-wrap `.challenge-actions` row.
+On the run, the answer field is read-only with `inputMode="none"` so it never opens the system
+keyboard; `ChallengeKeyboard` (`src/page/components/ChallengeKeyboard.tsx`) renders QWERTY letter
+rows, Backspace and Check and edits the provider's same `input` state. Pointer presses on the keys
+keep focus on the field, and hardware letters, Backspace and Enter are handled on the field
+(Ctrl/Meta/Alt are ignored).
 
 The run uses a wall-clock deadline, so a throttled background tab resumes at the real remaining
 time. Each word is read once through `speakAsync`; a failed reading is ignored and never replayed.
 On submit the answer is graded (trimmed, case-insensitive; empty does nothing), the deadline moves
-by +10s or -5s, the counts and feedback line update, and the next word loads immediately while the
+by +5s or -3s, the counts and feedback line update, and the next word loads immediately while the
 feedback shows the outcome and the correct spelling for 1.5s. Feedback shows the **previous** word's
 spelling, never the current word's.
 

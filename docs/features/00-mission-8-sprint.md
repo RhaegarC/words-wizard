@@ -1,7 +1,7 @@
 # Mission 8 — Sprint Goal: "A friendlier timed challenge"
 
-> Status: **Specced — features 54, 55 and 56 are ready for implementation.** Each feature moves to
-> Done as its implementation PR merges, then is archived under `archive/mission-8/`.
+> Status: **In progress — feature 54 is in review; features 55 and 56 are specced.** Each feature
+> moves to Done as its implementation PR merges, then is archived under `archive/mission-8/`.
 > Depends on: Mission 7 (features 49–53) complete; the timed challenge (53), dictation and its
 > difficulty selector (42, 52), Home and the profile link (11, 38), the session engine and user API
 > (07–09, 21–23), the practice hub (34) and i18n parity.
@@ -79,7 +79,7 @@ Mission 7 ends at feature 53, so Mission 8 claims **54 onwards**.
 
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
-| 54 | [Timed challenge UI enhancements](54-challenge-ui-enhancements.md) — one-line landing actions, an in-app virtual keyboard, and a 60s/+5/−3 clock | Specced | 53 |
+| 54 | [Timed challenge UI enhancements](54-challenge-ui-enhancements.md) — one-line landing actions, an in-app virtual keyboard, and a 60s/+5/−3 clock | In review | 53 |
 | 55 | [Dictation landing UI enhancements](55-dictation-ui-enhancements.md) — the three difficulty cards and the Start/Back actions each on one line | Specced | 42, 52 |
 | 56 | [Home UI enhancements](56-home-ui-enhancements.md) — drop the duplicate top identity chip and keep the user avatar undistorted at every width | Specced | 11, 38 |
 

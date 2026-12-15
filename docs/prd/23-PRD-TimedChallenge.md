@@ -15,11 +15,14 @@
   reshuffles; a one-word pool repeats that word.
 - **Run:** Start sets a 60-second wall-clock deadline. Each word shows its image (or emoji/📘) and
   Chinese meaning and is read once with the app's English voice; the English spelling is never
-  shown before the answer. The child types the spelling: trimmed and case-insensitive, with an
-  empty submit doing nothing. A correct answer adds 10 seconds, a wrong one subtracts 5 (no cap),
-  the counts increment, and feedback shows the outcome and the correct spelling for about 1.5
-  seconds while the next word loads and the clock runs. The run ends when the deadline is reached;
-  a submit racing the end is ignored. A TTS failure is non-fatal and never replayed.
+  shown before the answer. The child types the spelling on an in-app virtual keyboard: the answer
+  field is read-only and opens no system keyboard, and the keyboard offers the 26 letters,
+  Backspace and Check (physical keyboards still type letters, Backspace and Enter). Matching is
+  trimmed and case-insensitive, with an empty submit doing nothing. A correct answer adds 5
+  seconds, a wrong one subtracts 3 (no cap), the counts increment, and feedback shows the outcome
+  and the correct spelling for about 1.5 seconds while the next word loads and the clock runs. The
+  run ends when the deadline is reached; a submit racing the end is ignored. A TTS failure is
+  non-fatal and never replayed.
 - **Accounting:** a normal practice session with `kind = 'challenge'`. Each appearance is one
   attempt for the standard scheduler; +2 XP per correct spelling, the normal +5 completion bonus
   and the one-off +10 mastery bonus still apply; the standard profile commit updates XP,
