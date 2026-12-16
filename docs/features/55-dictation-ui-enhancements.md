@@ -1,6 +1,6 @@
 # Feature 55 — Dictation landing UI enhancements
 
-> Priority: Medium · Mission 8 · **Status: In review**
+> Priority: Medium · Mission 8 · **Status: In review — [PR #178](https://github.com/RhaegarC/words-wizard/pull/178)**
 > Depends on: 52 (the dictation difficulty selector) and 42 (the dictation landing and actions).
 > Blocks: none.
 > Source of truth: [Mission 8 sprint](00-mission-8-sprint.md).
