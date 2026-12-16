@@ -1831,7 +1831,9 @@ a:focus-visible,
   padding: 10px 12px;
   display: grid;
   gap: 2px;
-  text-align: left;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: white;

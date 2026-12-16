@@ -29,9 +29,10 @@ other, so I can compare the levels and start or go back without scrolling past a
 - `.dictation-difficulty-options` becomes one row of three equal columns —
   `display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch` with the
   existing gap — so the cards are always side by side at phone, tablet and desktop widths.
-- Cards are equal width and height within the row; each card's label and short body wrap inside the
-  card on narrow screens instead of pushing the row to a second line or scrolling horizontally.
-  Card padding and type scale may step down on narrow phones so the text stays legible.
+- Cards are equal width and height within the row; each card's label and short body are centred
+  and wrap inside the card on narrow screens instead of pushing the row to a second line or
+  scrolling horizontally. Card padding and type scale may step down on narrow phones so the text
+  stays legible.
 - The radio-group semantics (`role="radiogroup"`, `role="radio"`, `aria-checked`), the selected
   style, the click handlers and the copy are unchanged.
 - The difficulty container's existing max-width may widen (for example to ~560 px) if needed for

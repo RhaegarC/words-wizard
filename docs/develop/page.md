@@ -180,7 +180,8 @@ cannot alter that run. `reset()` returns both to Beginner. `dictationClue(diffic
 `src/shared/dictation.ts` is the visibility matrix: Beginner `{ image: true, meaning: true }`,
 Intermediate `{ image: true, meaning: false }`, Expert both false. The run omits the clue block
 entirely at Expert; the speech-retry state uses the same captured level. The three level cards sit
-in one equal-width row (`.dictation-difficulty-options`) whose text wraps inside each card, and
+in one equal-width row (`.dictation-difficulty-options`) whose centred text wraps inside each card,
+and
 Start dictation and Back to practice share one no-wrap `.dictation-landing-actions` row; both fit a
 320 px-wide screen without horizontal scrolling.
 
