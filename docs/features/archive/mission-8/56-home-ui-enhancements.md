@@ -3,7 +3,7 @@
 > Priority: Medium · Mission 8 · **Status: Done — merged in [PR #180](https://github.com/RhaegarC/words-wizard/pull/180)**
 > Depends on: 11 (Home), 38 (the profile link and avatar helpers).
 > Blocks: none.
-> Source of truth: [Mission 8 sprint](../../00-mission-8-sprint.md).
+> Source of truth: [Mission 8 sprint](00-mission-8-sprint.md).
 
 ## Summary
 
@@ -83,9 +83,9 @@ oval and cropping or stretching the picture.
 
 ## Documentation impact
 
-- [docs/develop/page.md](../develop/page.md): the “Profile link” paragraph — Home uses only its
+- [docs/develop/page.md](../../../develop/page.md): the “Profile link” paragraph — Home uses only its
   compact top-bar link, the shell chip is for other routes, and the avatar sizes are locked square.
-- No PRD change: [10-PRD-Home.md](../prd/10-PRD-Home.md) still describes the top-right photo/initial
+- No PRD change: [10-PRD-Home.md](../../../prd/10-PRD-Home.md) still describes the top-right photo/initial
   link and the Home hub; no levels, rules or data change.
 
 ## Risks

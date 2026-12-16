@@ -3,7 +3,7 @@
 > Priority: Medium · Mission 8 · **Status: Done — merged in [PR #178](https://github.com/RhaegarC/words-wizard/pull/178)**
 > Depends on: 52 (the dictation difficulty selector) and 42 (the dictation landing and actions).
 > Blocks: none.
-> Source of truth: [Mission 8 sprint](../../00-mission-8-sprint.md).
+> Source of truth: [Mission 8 sprint](00-mission-8-sprint.md).
 
 ## Summary
 
@@ -71,7 +71,7 @@ other, so I can compare the levels and start or go back without scrolling past a
 
 ## Documentation impact
 
-- [docs/develop/page.md](../develop/page.md): the landing's one-line difficulty row and action row.
+- [docs/develop/page.md](../../../develop/page.md): the landing's one-line difficulty row and action row.
 - No PRD change: the levels, clue rules and per-run choice in §7.10 are unchanged.
 - No locale change; no API or schema change.
 
