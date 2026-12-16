@@ -1,8 +1,14 @@
 import { useEffect, type FormEvent } from "react"
 
-import { formatChallengeClock } from "@shared/challenge"
+import {
+  appendChallengeLetter,
+  challengeTypedLetter,
+  formatChallengeClock,
+  removeChallengeLetter,
+} from "@shared/challenge"
 
 import { useChallenge } from "../challenge/ChallengeProvider"
+import { ChallengeKeyboard } from "../components/ChallengeKeyboard"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
 
@@ -24,6 +30,41 @@ export function ChallengeRunScreen() {
     }
   }, [navigate, phase])
 
+  useEffect(() => {
+    if (phase !== "running") return
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+
+      const target = event.target
+      if (target instanceof HTMLElement && target.closest("button") !== null) {
+        return
+      }
+
+      if (event.key === "Backspace") {
+        event.preventDefault()
+        setInput((current) => removeChallengeLetter(current))
+        return
+      }
+
+      if (event.key === "Enter") {
+        event.preventDefault()
+        submit()
+        return
+      }
+
+      const letter = challengeTypedLetter(event.key)
+
+      if (letter !== null) {
+        event.preventDefault()
+        setInput((current) => appendChallengeLetter(current, letter))
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [phase, setInput, submit])
+
   if (phase !== "running" || word === null) {
     return (
       <section className="session-intro">
@@ -37,6 +78,14 @@ export function ChallengeRunScreen() {
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     submit()
+  }
+
+  function onKeyLetter(letter: string) {
+    setInput((current) => appendChallengeLetter(current, letter))
+  }
+
+  function onKeyBackspace() {
+    setInput((current) => removeChallengeLetter(current))
   }
 
   return (
@@ -69,7 +118,8 @@ export function ChallengeRunScreen() {
           className="challenge-input"
           type="text"
           value={input}
-          onChange={(event) => setInput(event.target.value)}
+          readOnly
+          inputMode="none"
           placeholder={t("challenge.typeAnswer")}
           aria-label={t("challenge.typeAnswer")}
           autoComplete="off"
@@ -78,9 +128,6 @@ export function ChallengeRunScreen() {
           spellCheck={false}
           autoFocus
         />
-        <button type="submit" className="button primary">
-          {t("challenge.submit")}
-        </button>
       </form>
 
       <p className="challenge-feedback" role="status" aria-live="polite">
@@ -90,6 +137,12 @@ export function ChallengeRunScreen() {
             ? t("challenge.feedbackCorrect", { word: feedback.spelling })
             : t("challenge.feedbackWrong", { word: feedback.spelling })}
       </p>
+
+      <ChallengeKeyboard
+        onLetter={onKeyLetter}
+        onBackspace={onKeyBackspace}
+        onSubmit={submit}
+      />
     </section>
   )
 }

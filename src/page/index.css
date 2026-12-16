@@ -1888,6 +1888,24 @@ a:focus-visible,
   text-align: left;
 }
 
+.challenge-actions {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.challenge-actions .button {
+  min-width: 0;
+  padding: 8px 16px;
+  flex: 0 1 auto;
+  white-space: normal;
+  line-height: 1.2;
+}
+
 .challenge-clock {
   margin: 0 0 4px;
   color: var(--purple);
@@ -1918,6 +1936,60 @@ a:focus-visible,
   margin: 6px 0 0;
   color: var(--muted);
   font-weight: 800;
+}
+
+.challenge-keyboard {
+  width: 100%;
+  max-width: 520px;
+  margin-top: 10px;
+  display: grid;
+  gap: 5px;
+}
+
+.challenge-keyboard-row {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.challenge-key {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 46px;
+  padding: 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.challenge-key:active {
+  background: var(--pale-purple);
+}
+
+.challenge-key-backspace {
+  flex-grow: 1.6;
+  font-size: 16px;
+}
+
+.challenge-key-submit {
+  flex: 1 1 auto;
+  max-width: 220px;
+  border-color: var(--purple);
+  background: var(--purple);
+  color: white;
+  font-size: 15px;
+}
+
+.challenge-key-submit:active {
+  background: var(--dark-purple);
 }
 
 .challenge-history-row {

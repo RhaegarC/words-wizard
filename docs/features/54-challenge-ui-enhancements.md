@@ -1,6 +1,6 @@
 # Feature 54 — Timed challenge UI enhancements
 
-> Priority: Medium · Mission 8 · **Status: Specced**
+> Priority: Medium · Mission 8 · **Status: In review — [PR #176](https://github.com/RhaegarC/words-wizard/pull/176)**
 > Depends on: 53 (the timed challenge landing, run screen, provider, shared clock helpers and tests).
 > Blocks: none.
 > Source of truth: [Mission 8 sprint](00-mission-8-sprint.md).
@@ -50,10 +50,11 @@ Rendered only by `ChallengeRunScreen` during the run; no other screen or text in
   Backspace removes the last character and does nothing on an empty field; Check calls the existing
   submit, so trimmed, case-insensitive grading and the empty-submit no-op are unchanged. No new
   answer state is stored.
-- **Keys.** Every key is a `<button type="button">` with a touch target of at least 44 px, styled
-  with the existing tokens and laid out to fit a 320 px-wide screen without horizontal scrolling.
-  Pointer presses on a key do not move focus away from the answer field, so physical typing
-  continues to work; keyboard users can still Tab to a key and activate it normally.
+- **Keys.** Every key is a `<button type="button">` with a touch target at least 44 px tall, styled
+  with the existing tokens and laid out so the columns flex to fit a 320 px-wide screen without
+  horizontal scrolling. Pointer presses on a key do not move focus away from the answer field, so
+  physical typing continues to work; keyboard users can still Tab to a key and activate it
+  normally.
 - **Hardware keyboard.** While the run is active, letter keys append (lowercased), Backspace
   removes, and Enter submits. Shortcuts with Ctrl, Meta or Alt are ignored.
 - The keyboard stays visible for the whole run, including the 1.5-second feedback; the next word is
@@ -80,19 +81,19 @@ Rendered only by `ChallengeRunScreen` during the run; no other screen or text in
 
 ## Acceptance criteria
 
-- [ ] On the challenge landing, **Start challenge** and **Back to practice** are on one line at
+- [x] On the challenge landing, **Start challenge** and **Back to practice** are on one line at
       phone, tablet and desktop widths, with no horizontal scroll.
-- [ ] The challenge run never opens the system keyboard; the answer field is read-only with
+- [x] The challenge run never opens the system keyboard; the answer field is read-only with
       `inputMode="none"`.
-- [ ] The in-app keyboard renders the 26 letters, Backspace and Check; keys append, remove and
+- [x] The in-app keyboard renders the 26 letters, Backspace and Check; keys append, remove and
       submit into the existing answer state; an empty Check does nothing.
-- [ ] Hardware letter, Backspace and Enter keys work during the run; Ctrl/Meta/Alt shortcuts do
+- [x] Hardware letter, Backspace and Enter keys work during the run; Ctrl/Meta/Alt shortcuts do
       nothing.
-- [ ] The keyboard appears only on the challenge run; no other screen's input changes.
-- [ ] The clock starts at 60 seconds, adds 5 seconds per correct spelling and subtracts 3 per
+- [x] The keyboard appears only on the challenge run; no other screen's input changes.
+- [x] The clock starts at 60 seconds, adds 5 seconds per correct spelling and subtracts 3 per
       wrong one, ends at ≤0 and has no cap.
-- [ ] The landing rules and feedback lines say +5s / -3s in both locales.
-- [ ] No API, schema, record, history or session-accounting change.
+- [x] The landing rules and feedback lines say +5s / -3s in both locales.
+- [x] No API, schema, record, history or session-accounting change.
 
 ## Test plan
 
@@ -135,3 +136,24 @@ Changing the 60-second base, the feedback duration, the word pool, the read-once
 the grading rule or the 1.5-second feedback; the challenge history, XP, scheduler or API; a virtual
 keyboard for dictation, the exam or any other input; uppercase/shift, numbers, punctuation, space
 keys, other layouts, haptics or key sounds.
+
+## Verification
+
+**Unit.** `shared/test/challenge.test.ts` — clock constants 60 / 5 / 3; `challengeDeltaSeconds`
++5 / −3; `challengeRemainingSeconds` and the ≤0 end condition; `appendChallengeLetter` (lowercases
+and appends), `removeChallengeLetter` (drops the last character, empty stays empty) and
+`challengeTypedLetter` (physical letters lowercase, other keys rejected).
+`page/test/domain/challengeCopy.test.ts` — both locales carry the exact +5 / −3 rules and feedback
+lines and the new keyboard labels, with no +10 / −5 copy left.
+
+**Page.** The page tier has no DOM renderer; `pnpm typecheck` passes all four projects and guards
+the landing, the provider's `setInput` type, the run screen and `ChallengeKeyboard`.
+
+**Suite.** `pnpm test`: 98 files passed, 1 skipped; **1,321 tests passed**, 5 skipped.
+`pnpm build` and `pnpm build:portal` pass.
+
+**Manual (for the reviewer).** On a phone and a tablet: confirm Start challenge and Back to practice
+share one line, the system keyboard never opens, the in-app keys type/backspace/submit (empty
+Check does nothing), hardware letters/Backspace/Enter work and Ctrl/Meta/Alt do not, a correct
+answer adds 5 s, a wrong one subtracts 3 s, and the rules and feedback read +5s / -3s in both
+locales. At 320 px the keyboard fits without horizontal scrolling.

@@ -6,18 +6,21 @@ import {
   CHALLENGE_CORRECT_BONUS_SECONDS,
   CHALLENGE_START_SECONDS,
   CHALLENGE_WRONG_PENALTY_SECONDS,
+  appendChallengeLetter,
   buildChallengeResult,
   challengeDeltaSeconds,
   challengeDurationSeconds,
   challengeEnded,
   challengePool,
   challengeRemainingSeconds,
+  challengeTypedLetter,
   createChallengeQueue,
   decodeChallengeCursor,
   encodeChallengeCursor,
   formatChallengeClock,
   formatChallengeDate,
   gradeChallengeAnswer,
+  removeChallengeLetter,
   type ChallengeWord,
 } from "../challenge"
 
@@ -30,27 +33,28 @@ const WORDS: ChallengeWord[] = Array.from({ length: 6 }, (_, index) => ({
 }))
 
 describe("challenge clock", () => {
-  it("starts at 60 seconds and adds 10 or subtracts 5", () => {
+  it("starts at 60 seconds and adds 5 or subtracts 3", () => {
     expect(CHALLENGE_START_SECONDS).toBe(60)
-    expect(CHALLENGE_CORRECT_BONUS_SECONDS).toBe(10)
-    expect(CHALLENGE_WRONG_PENALTY_SECONDS).toBe(5)
+    expect(CHALLENGE_CORRECT_BONUS_SECONDS).toBe(5)
+    expect(CHALLENGE_WRONG_PENALTY_SECONDS).toBe(3)
 
-    expect(challengeRemainingSeconds(60, true)).toBe(70)
-    expect(challengeRemainingSeconds(60, false)).toBe(55)
-    expect(challengeDeltaSeconds(true)).toBe(10)
-    expect(challengeDeltaSeconds(false)).toBe(-5)
+    expect(challengeRemainingSeconds(60, true)).toBe(65)
+    expect(challengeRemainingSeconds(60, false)).toBe(57)
+    expect(challengeDeltaSeconds(true)).toBe(5)
+    expect(challengeDeltaSeconds(false)).toBe(-3)
   })
 
   it("ends at or below zero", () => {
     expect(challengeEnded(1)).toBe(false)
     expect(challengeEnded(0)).toBe(true)
     expect(challengeEnded(-4)).toBe(true)
-    expect(challengeRemainingSeconds(3, false)).toBe(-2)
+    expect(challengeRemainingSeconds(3, false)).toBe(0)
     expect(challengeEnded(challengeRemainingSeconds(3, false))).toBe(true)
+    expect(challengeRemainingSeconds(2, false)).toBe(-1)
   })
 
   it("has no upper cap", () => {
-    expect(challengeRemainingSeconds(120, true)).toBe(130)
+    expect(challengeRemainingSeconds(120, true)).toBe(125)
   })
 
   it("formats the clock as m:ss", () => {
@@ -65,6 +69,28 @@ describe("challenge clock", () => {
     expect(challengeDurationSeconds(1_000, 61_400)).toBe(60)
     expect(challengeDurationSeconds(1_000, 1_000)).toBe(0)
     expect(challengeDurationSeconds(2_000, 1_000)).toBe(0)
+  })
+})
+
+describe("challenge keyboard editing", () => {
+  it("appends a lowercase letter to the answer", () => {
+    expect(appendChallengeLetter("", "a")).toBe("a")
+    expect(appendChallengeLetter("ap", "P")).toBe("app")
+  })
+
+  it("removes the last character and keeps an empty answer empty", () => {
+    expect(removeChallengeLetter("app")).toBe("ap")
+    expect(removeChallengeLetter("a")).toBe("")
+    expect(removeChallengeLetter("")).toBe("")
+  })
+
+  it("maps physical keyboard letters to lowercase and rejects other keys", () => {
+    expect(challengeTypedLetter("a")).toBe("a")
+    expect(challengeTypedLetter("Z")).toBe("z")
+    expect(challengeTypedLetter("Enter")).toBeNull()
+    expect(challengeTypedLetter("Backspace")).toBeNull()
+    expect(challengeTypedLetter("1")).toBeNull()
+    expect(challengeTypedLetter(" ")).toBeNull()
   })
 })
 

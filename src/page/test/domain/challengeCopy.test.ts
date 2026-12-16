@@ -31,6 +31,8 @@ const COPY_KEYS = [
   "challenge.loadError",
   "challenge.clockLabel",
   "challenge.typeAnswer",
+  "challenge.keyboardLabel",
+  "challenge.backspace",
   "challenge.submit",
   "challenge.feedbackCorrect",
   "challenge.feedbackWrong",
@@ -65,4 +67,38 @@ describe("challenge copy", () => {
       }
     })
   }
+
+  it("states the +5 / -3 clock in both locales", () => {
+    const en = readLocale("en")
+    const zh = readLocale("zh")
+
+    expect(en["challenge.ruleCorrect"]).toBe("Correct spelling: +5 seconds")
+    expect(en["challenge.ruleWrong"]).toBe("Wrong spelling: -3 seconds")
+    expect(en["challenge.feedbackCorrect"]).toBe("Correct +5s — {word}")
+    expect(en["challenge.feedbackWrong"]).toBe("Not quite -3s — {word}")
+    expect(en["challenge.keyboardLabel"]).toBe("On-screen keyboard")
+    expect(en["challenge.backspace"]).toBe("Backspace")
+
+    expect(zh["challenge.ruleCorrect"]).toBe("拼对：+5 秒")
+    expect(zh["challenge.ruleWrong"]).toBe("拼错：-3 秒")
+    expect(zh["challenge.feedbackCorrect"]).toBe("答对了 +5 秒 —— {word}")
+    expect(zh["challenge.feedbackWrong"]).toBe("差一点 -3 秒 —— {word}")
+    expect(zh["challenge.keyboardLabel"]).toBe("屏幕键盘")
+    expect(zh["challenge.backspace"]).toBe("退格")
+  })
+
+  it("no longer mentions the old +10 / -5 values", () => {
+    for (const locale of ["en", "zh"] as const) {
+      const dictionary = readLocale(locale)
+
+      for (const key of [
+        "challenge.ruleCorrect",
+        "challenge.ruleWrong",
+        "challenge.feedbackCorrect",
+        "challenge.feedbackWrong",
+      ]) {
+        expect(dictionary[key], `${locale}:${key}`).not.toMatch(/\+10|-5/)
+      }
+    }
+  })
 })

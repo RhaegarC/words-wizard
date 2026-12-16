@@ -202,8 +202,8 @@ reporting. There is no aggregate view across users.
 | 28 | **Dictations** | The owner's saved records, newest first, with Load more | Profile | Mission 5 |
 | 29 | **Dictation Detail** | Ordered words beside the private photo; owner delete | Dictations | Mission 5 |
 | 30 | **Staff Dictations** | Child search and read-only review of records and photos | Portal sidebar | Mission 5 |
-| 31 | **Timed Challenge** | Rules (60s, +10/-5, read once) and Start | Practice hub | Mission 7 |
-| 32 | **Challenge Run** | Clock, picture/meaning clue, typed spelling, feedback | Timed Challenge | Mission 7 |
+| 31 | **Timed Challenge** | Rules (60s, +5/-3, read once) and Start | Practice hub | Mission 7 |
+| 32 | **Challenge Run** | Clock, picture/meaning clue, in-app keyboard, feedback | Timed Challenge | Mission 7 |
 | 33 | **Challenge Summary** | Correct/incorrect, time played, XP, newly earned badges, save state | End of run | Mission 7 |
 | 34 | **Challenges** | The owner's challenge history, newest first, with Load more | Profile | Mission 7 |
 
