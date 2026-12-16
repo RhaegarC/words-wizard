@@ -318,6 +318,7 @@ a:focus-visible,
 .profile-link {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 10px;
   padding: 0;
   border: 0;
@@ -331,8 +332,14 @@ a:focus-visible,
 .profile-link-initials {
   width: 38px;
   height: 38px;
+  flex: 0 0 auto;
+  aspect-ratio: 1 / 1;
   border-radius: 50%;
   object-fit: cover;
+}
+
+.profile-link-photo {
+  display: block;
 }
 
 .profile-link-initials {
@@ -1045,8 +1052,14 @@ a:focus-visible,
 .mini-profile-initials {
   width: 46px;
   height: 46px;
+  flex: 0 0 auto;
+  aspect-ratio: 1 / 1;
   border-radius: 14px;
   object-fit: cover;
+}
+
+.mini-profile-photo {
+  display: block;
 }
 
 .mini-profile-initials {
@@ -1097,9 +1110,17 @@ a:focus-visible,
   display: none;
 }
 
+/* Home carries its own profile identity, so on desktop this bar is empty. */
+@media (min-width: 901px) {
+  .shell-topbar-home {
+    display: none;
+  }
+}
+
 .user-chip {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 10px;
 }
 
@@ -1107,8 +1128,14 @@ a:focus-visible,
 .user-chip-initials {
   width: 34px;
   height: 34px;
+  flex: 0 0 auto;
+  aspect-ratio: 1 / 1;
   border-radius: 50%;
   object-fit: cover;
+}
+
+.user-chip-photo {
+  display: block;
 }
 
 .user-chip-initials {

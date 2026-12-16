@@ -101,6 +101,7 @@ export function AppShell({
   const auth = useAuth()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const active = activeNav(route)
+  const onHome = route.id === "home"
   const photo =
     auth.config === null
       ? null
@@ -153,13 +154,17 @@ export function AppShell({
       </aside>
 
       <main key={routeKey} className="content">
-        <div className="shell-topbar">
+        <div
+          className={onHome ? "shell-topbar shell-topbar-home" : "shell-topbar"}
+        >
           <Brand />
-          <ProfileLink
-            profile={profile}
-            variant="chip"
-            active={route.id === "settings"}
-          />
+          {onHome ? null : (
+            <ProfileLink
+              profile={profile}
+              variant="chip"
+              active={route.id === "settings"}
+            />
+          )}
         </div>
         <h1 ref={headingRef} tabIndex={-1} className="sr-only">
           {title}

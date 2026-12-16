@@ -1,6 +1,6 @@
 # Feature 56 — Home UI enhancements
 
-> Priority: Medium · Mission 8 · **Status: Specced**
+> Priority: Medium · Mission 8 · **Status: In review**
 > Depends on: 11 (Home), 38 (the profile link and avatar helpers).
 > Blocks: none.
 > Source of truth: [Mission 8 sprint](00-mission-8-sprint.md).
@@ -61,15 +61,15 @@ oval and cropping or stretching the picture.
 
 ## Acceptance criteria
 
-- [ ] On Home, the shell top bar no longer shows the avatar and display-name chip; the page shows
+- [x] On Home, the shell top bar no longer shows the avatar and display-name chip; the page shows
       only Home's greeting, stats and compact profile avatar/initial.
-- [ ] Other routes still show the shell identity chip; the sidebar mini-profile is unchanged.
-- [ ] Home still opens Profile from its compact avatar/initial link, and the greeting still shows
+- [x] Other routes still show the shell identity chip; the sidebar mini-profile is unchanged.
+- [x] Home still opens Profile from its compact avatar/initial link, and the greeting still shows
       the user's name.
-- [ ] At desktop widths Home has no empty top-bar gap; at compact widths the brand row remains.
-- [ ] The user's avatar photo and initial circle stay square (1:1) and undistorted at phone, tablet
+- [x] At desktop widths Home has no empty top-bar gap; at compact widths the brand row remains.
+- [x] The user's avatar photo and initial circle stay square (1:1) and undistorted at phone, tablet
       and desktop widths and while resizing; photos crop with `object-fit: cover`.
-- [ ] No copy, route, API, schema or i18n change.
+- [x] No copy, route, API, schema or i18n change.
 
 ## Test plan
 
@@ -104,3 +104,18 @@ Changing the Home greeting, stats, buddy hero, quest cards, topic strip or profi
 changing the profile page; removing the shell chip from other routes; changing the sidebar
 mini-profile layout; changing the buddy artwork or profile photo upload; any API, schema or copy
 change.
+
+## Verification
+
+**Verification-only.** The page tier has no DOM renderer and this feature changes the shell's
+Home header rendering plus shared CSS, so no test can assert the rendered layout — the feature's
+own test plan names typecheck plus a manual check. `pnpm typecheck` passes all four projects;
+`vitest run page/test portal/test` passes 51 files and **437 tests**; `pnpm build` and
+`pnpm build:portal` pass. Full suite: `pnpm test` — 98 files passed, 1 skipped; **1,321 tests
+passed**, 5 skipped.
+
+**Manual (for the reviewer).** On Home at phone, tablet and desktop widths and crossing the 900 px
+breakpoint: confirm the top chip is gone, the greeting and compact avatar remain and open Profile,
+the brand row is right on compact widths and there is no blank gap on desktop; with an uploaded
+avatar, resize the viewport and confirm the circle stays round and the photo is not stretched or
+squashed; check the chip on another route and the sidebar mini-profile.

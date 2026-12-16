@@ -124,11 +124,16 @@ including how to re-apply migrations and reset the local database, is in
 name and photo; role and email are server-owned and are never rendered.
 
 **Profile link.** `AppShell` renders the top-right identity chip as a link to the Profile page
-(`#/settings`), and Home keeps a compact version in its top stats; the sidebar mini-profile is the
-second entry. Both show the stored photo when `userAvatarKey` is set, otherwise the display name's
-first code point. `ProfileLink` reuses the helpers in `src/page/avatar.ts`: `avatarUrl(baseUrl,
-key)` returns `null` for a missing or malformed key, so a bad value degrades to initials instead of
-a broken image, and `avatarInitials(name)` handles CJK and empty names.
+(`#/settings`) on every route except Home, where the shell chip is omitted so Home shows only its
+own greeting and compact avatar link in `.top-stats`; on desktop the empty shell top bar collapses
+on Home, while the brand row remains on compact widths. The sidebar mini-profile is the second
+entry. The avatar photo or initial is a locked square in every variant: `flex: 0 0 auto`,
+`aspect-ratio: 1 / 1`, fixed 38 px / 34 px / 46 px sizes and `object-fit: cover` on photos, so a
+changing viewport cannot shrink or distort it. All variants show the stored photo when
+`userAvatarKey` is set, otherwise the display name's first code point. `ProfileLink` reuses the
+helpers in `src/page/avatar.ts`: `avatarUrl(baseUrl, key)` returns `null` for a missing or
+malformed key, so a bad value degrades to initials instead of a broken image, and
+`avatarInitials(name)` handles CJK and empty names.
 
 **Profile photo.** The photo field accepts JPEG, PNG, or WebP. The browser preview comes from
 `URL.createObjectURL` and is revoked when the file changes or the screen unmounts. Choosing a
