@@ -1,9 +1,9 @@
 # Feature 54 — Timed challenge UI enhancements
 
-> Priority: Medium · Mission 8 · **Status: In review — [PR #176](https://github.com/RhaegarC/words-wizard/pull/176)**
+> Priority: Medium · Mission 8 · **Status: Done — merged in [PR #176](https://github.com/RhaegarC/words-wizard/pull/176)**
 > Depends on: 53 (the timed challenge landing, run screen, provider, shared clock helpers and tests).
 > Blocks: none.
-> Source of truth: [Mission 8 sprint](00-mission-8-sprint.md).
+> Source of truth: [Mission 8 sprint](../../00-mission-8-sprint.md).
 
 ## Summary
 

@@ -1,7 +1,7 @@
 # Mission 8 — Sprint Goal: "A friendlier timed challenge"
 
-> Status: **In progress — feature 54 is done; feature 55 is in review; feature 56 is specced.**
-> Each feature moves to Done as its implementation PR merges, then is archived under
+> Status: **In progress — feature 54 is done and archived; feature 55 is in review; feature 56 is
+> specced.** Each feature moves to Done as its implementation PR merges, then is archived under
 > `archive/mission-8/`.
 > Depends on: Mission 7 (features 49–53) complete; the timed challenge (53), dictation and its
 > difficulty selector (42, 52), Home and the profile link (11, 38), the session engine and user API
@@ -80,9 +80,11 @@ Mission 7 ends at feature 53, so Mission 8 claims **54 onwards**.
 
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
-| 54 | [Timed challenge UI enhancements](54-challenge-ui-enhancements.md) — one-line landing actions, an in-app virtual keyboard, and a 60s/+5/−3 clock | In review — [PR #176](https://github.com/RhaegarC/words-wizard/pull/176) | 53 |
+| 54 | [Timed challenge UI enhancements](archive/mission-8/54-challenge-ui-enhancements.md) — one-line landing actions, an in-app virtual keyboard, and a 60s/+5/−3 clock | Done — [PR #176](https://github.com/RhaegarC/words-wizard/pull/176) merged | 53 |
 | 55 | [Dictation landing UI enhancements](55-dictation-ui-enhancements.md) — the three difficulty cards and the Start/Back actions each on one line | In review — [PR #178](https://github.com/RhaegarC/words-wizard/pull/178) | 42, 52 |
 | 56 | [Home UI enhancements](56-home-ui-enhancements.md) — drop the duplicate top identity chip and keep the user avatar undistorted at every width | Specced | 11, 38 |
+
+Feature 54 now lives in `archive/mission-8/`; features 55 and 56 remain beside this index.
 
 ## Sequencing caveats
 
