@@ -147,24 +147,26 @@ export function DictationLandingScreen() {
         </div>
       </div>
 
-      <button
-        type="button"
-        className="button primary"
-        onClick={() => {
-          if (start()) {
-            navigate({ id: "session-dictation-run" })
-          }
-        }}
-      >
-        {t("dictation.start")}
-      </button>
-      <button
-        type="button"
-        className="button secondary"
-        onClick={() => navigate({ id: "session-hub" })}
-      >
-        {t("dictation.backHome")}
-      </button>
+      <div className="dictation-landing-actions">
+        <button
+          type="button"
+          className="button primary"
+          onClick={() => {
+            if (start()) {
+              navigate({ id: "session-dictation-run" })
+            }
+          }}
+        >
+          {t("dictation.start")}
+        </button>
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => navigate({ id: "session-hub" })}
+        >
+          {t("dictation.backHome")}
+        </button>
+      </div>
     </section>
   )
 }
