@@ -97,24 +97,26 @@ export function ChallengeLandingScreen() {
         {t("challenge.poolSize", { count: pool.length })}
       </p>
 
-      <button
-        type="button"
-        className="button primary"
-        onClick={() => {
-          if (start()) {
-            navigate({ id: "session-challenge-run" })
-          }
-        }}
-      >
-        {t("challenge.start")}
-      </button>
-      <button
-        type="button"
-        className="button secondary"
-        onClick={() => navigate({ id: "session-hub" })}
-      >
-        {t("challenge.backHome")}
-      </button>
+      <div className="challenge-actions">
+        <button
+          type="button"
+          className="button primary"
+          onClick={() => {
+            if (start()) {
+              navigate({ id: "session-challenge-run" })
+            }
+          }}
+        >
+          {t("challenge.start")}
+        </button>
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => navigate({ id: "session-hub" })}
+        >
+          {t("challenge.backHome")}
+        </button>
+      </div>
     </section>
   )
 }

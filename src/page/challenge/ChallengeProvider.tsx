@@ -6,7 +6,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from "react"
 
 import {
@@ -62,7 +64,7 @@ export interface ChallengeContextValue {
   readonly saving: boolean
   readonly saveError: boolean
   readonly start: () => boolean
-  readonly setInput: (value: string) => void
+  readonly setInput: Dispatch<SetStateAction<string>>
   readonly submit: () => void
   readonly retrySave: () => void
   readonly reload: () => void

@@ -4,7 +4,7 @@
 > Depends on: Mission 5 (features 39–44) complete; the session builder and Free Practice (34, 44),
 > `WordArtwork` and the content word record (12, 31), the dictation run (42), and the admin portal
 > pack contents (30).
-> Source of truth: [docs/PRD.md](../../../PRD.md) as amended by this mission. Where this file and
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) as amended by this mission. Where this file and
 > a later Mission 6 feature doc disagree, the feature doc wins once its design is locked.
 
 ## Goal

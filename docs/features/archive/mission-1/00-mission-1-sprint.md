@@ -4,7 +4,7 @@
 > content production continues inside [Mission 2](../mission-2/00-mission-2-sprint.md), which makes the product
 > online and supersedes this mission's offline-first, no-account, Dexie-only posture. The Definition
 > of Done checkboxes below are the original plan, not a current status.
-> Source of truth: [docs/PRD.md](../../../PRD.md) v0.3. This file records the Mission 1 plan; where it
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) v0.3. This file records the Mission 1 plan; where it
 > and v0.3 disagree, v0.3 wins.
 
 ## Goal

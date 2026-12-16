@@ -124,11 +124,16 @@ including how to re-apply migrations and reset the local database, is in
 name and photo; role and email are server-owned and are never rendered.
 
 **Profile link.** `AppShell` renders the top-right identity chip as a link to the Profile page
-(`#/settings`), and Home keeps a compact version in its top stats; the sidebar mini-profile is the
-second entry. Both show the stored photo when `userAvatarKey` is set, otherwise the display name's
-first code point. `ProfileLink` reuses the helpers in `src/page/avatar.ts`: `avatarUrl(baseUrl,
-key)` returns `null` for a missing or malformed key, so a bad value degrades to initials instead of
-a broken image, and `avatarInitials(name)` handles CJK and empty names.
+(`#/settings`) on every route except Home, where the shell chip is omitted so Home shows only its
+own greeting and compact avatar link in `.top-stats`; on desktop the empty shell top bar collapses
+on Home, while the brand row remains on compact widths. The sidebar mini-profile is the second
+entry. The avatar photo or initial is a locked square in every variant: `flex: 0 0 auto`,
+`aspect-ratio: 1 / 1`, fixed 38 px / 34 px / 46 px sizes and `object-fit: cover` on photos, so a
+changing viewport cannot shrink or distort it. All variants show the stored photo when
+`userAvatarKey` is set, otherwise the display name's first code point. `ProfileLink` reuses the
+helpers in `src/page/avatar.ts`: `avatarUrl(baseUrl, key)` returns `null` for a missing or
+malformed key, so a bad value degrades to initials instead of a broken image, and
+`avatarInitials(name)` handles CJK and empty names.
 
 **Profile photo.** The photo field accepts JPEG, PNG, or WebP. The browser preview comes from
 `URL.createObjectURL` and is revoked when the file changes or the screen unmounts. Choosing a
@@ -179,7 +184,11 @@ selection (default `DEFAULT_DICTATION_DIFFICULTY`, Beginner); `start()` copies i
 cannot alter that run. `reset()` returns both to Beginner. `dictationClue(difficulty)` in
 `src/shared/dictation.ts` is the visibility matrix: Beginner `{ image: true, meaning: true }`,
 Intermediate `{ image: true, meaning: false }`, Expert both false. The run omits the clue block
-entirely at Expert; the speech-retry state uses the same captured level.
+entirely at Expert; the speech-retry state uses the same captured level. The three level cards sit
+in one equal-width row (`.dictation-difficulty-options`) whose centred text wraps inside each card,
+and
+Start dictation and Back to practice share one no-wrap `.dictation-landing-actions` row; both fit a
+320 px-wide screen without horizontal scrolling.
 
 Speech uses `speakAsync` in `src/page/speech.ts`, which resolves `ended`, `failed` or `cancelled`
 and treats a silent engine as a failure after 10 seconds. The voices-changed hook lives in
@@ -210,8 +219,8 @@ Feature 53 adds the timed spelling game beside dictation:
 
 | Hash | Screen |
 |---|---|
-| `#/session/challenge` | Rules (60s, +10/-5, read once) and Start |
-| `#/session/challenge/run` | Clock, picture/meaning clue, typed input and feedback |
+| `#/session/challenge` | Rules (60s, +5/-3, read once) and Start |
+| `#/session/challenge/run` | Clock, picture/meaning clue, in-app keyboard and feedback |
 | `#/session/challenge/summary` | Correct/incorrect, time played, XP, badges, save state and Done |
 | `#/challenges` | The owner's history, 20 per page with Load more, opened from Profile |
 
@@ -219,13 +228,22 @@ Feature 53 adds the timed spelling game beside dictation:
 `profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
 (`challengePool`) and creates the shuffled cycle queue (`createChallengeQueue`). The pure rules live
 in `src/shared/challenge.ts`: the clock deltas (`CHALLENGE_START_SECONDS`,
-`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), `formatChallengeClock`,
-`gradeChallengeAnswer`, `buildChallengeResult`, `challengeDurationSeconds`, and the keyset cursor.
+`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), the input helpers
+(`appendChallengeLetter`, `removeChallengeLetter`, `challengeTypedLetter`),
+`formatChallengeClock`, `gradeChallengeAnswer`, `buildChallengeResult`,
+`challengeDurationSeconds`, and the keyset cursor.
+
+The landing wraps Start challenge and Back to practice in one no-wrap `.challenge-actions` row.
+On the run, the answer field is read-only with `inputMode="none"` so it never opens the system
+keyboard; `ChallengeKeyboard` (`src/page/components/ChallengeKeyboard.tsx`) renders QWERTY letter
+rows, Backspace and Check and edits the provider's same `input` state. Pointer presses on the keys
+keep focus on the field, and hardware letters, Backspace and Enter are handled on the field
+(Ctrl/Meta/Alt are ignored).
 
 The run uses a wall-clock deadline, so a throttled background tab resumes at the real remaining
 time. Each word is read once through `speakAsync`; a failed reading is ignored and never replayed.
 On submit the answer is graded (trimmed, case-insensitive; empty does nothing), the deadline moves
-by +10s or -5s, the counts and feedback line update, and the next word loads immediately while the
+by +5s or -3s, the counts and feedback line update, and the next word loads immediately while the
 feedback shows the outcome and the correct spelling for 1.5s. Feedback shows the **previous** word's
 spelling, never the current word's.
 

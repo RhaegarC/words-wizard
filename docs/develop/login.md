@@ -2,7 +2,7 @@
 
 The page signs in with Microsoft Entra ID using the authorization-code + PKCE redirect flow. The
 browser app is public: there is no client secret, and no token is minted by the Worker. This note
-describes the workflow end to end, the failure recorded as [bug 02](../bugs/02-token-cache-after-login.md),
+describes the workflow end to end, the failure recorded as [bug 02](../bugs/archive/02-token-cache-after-login.md),
 and the Entra app-registration changes that fixed it.
 
 ## Login workflow

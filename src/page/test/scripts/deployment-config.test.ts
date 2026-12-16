@@ -12,7 +12,7 @@ const pagesDoc = new URL("docs/develop/page.md", repoRoot)
 const operationsDoc = new URL("docs/operations.md", repoRoot)
 const privacyDoc = new URL("docs/privacy.md", repoRoot)
 const readme = new URL("README.md", repoRoot)
-const prd = new URL("docs/PRD.md", repoRoot)
+const prd = new URL("docs/prd/00-PRD.md", repoRoot)
 const backlog = new URL("docs/features/backlog.md", repoRoot)
 const checkDeploy = new URL("check-deploy.mjs", scriptsDir)
 const wrangler = new URL("worker/wrangler.jsonc", new URL("../../../", import.meta.url))
@@ -251,6 +251,17 @@ describe("documentation truth", () => {
     ).toBe(true)
     expect(
       existsSync(new URL("docs/features/00-mission-7-sprint.md", repoRoot)),
+    ).toBe(false)
+  })
+
+  it("keeps Mission 8 closed and in the archive", () => {
+    expect(
+      existsSync(
+        new URL("docs/features/archive/mission-8/00-mission-8-sprint.md", repoRoot),
+      ),
+    ).toBe(true)
+    expect(
+      existsSync(new URL("docs/features/00-mission-8-sprint.md", repoRoot)),
     ).toBe(false)
   })
 

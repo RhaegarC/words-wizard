@@ -2,7 +2,7 @@
 
 The Worker keeps every learner-owned row in Cloudflare D1. This page is the schema reference: the
 tables, their keys and constraints, and the rules the Worker enforces around them. The product model
-is [PRD §8.3](../PRD.md#83-data-model); the operator procedure for deleting an account is in
+is [PRD §8.3](../prd/70-PRD-Platform.md#83-data-model); the operator procedure for deleting an account is in
 [operations.md](../operations.md#admin-only-deletion), and the content tables are not covered here.
 
 The schema is defined in `src/worker/db/schema.ts` and applied by the forward-only migrations in

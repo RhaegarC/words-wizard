@@ -3,7 +3,7 @@
 > Status: **Mission 5 is complete.** Features 39–44 are done and archived beside this index.
 > Depends on: Mission 4 (features 34–38) complete; the session engine (07–09), the practice hub
 > (34), the Worker and D1 (21–23), R2 image handling (30–31), and the admin pack editors (29–30).
-> Source of truth: [docs/PRD.md](../../../PRD.md) as amended by this mission. Where this file and
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) as amended by this mission. Where this file and
 > a later Mission 5 feature doc disagree, the feature doc wins once its design is locked.
 
 ## Goal
