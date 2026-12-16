@@ -81,7 +81,7 @@ Mission 7 ends at feature 53, so Mission 8 claims **54 onwards**.
 |---|---------|--------|------------|
 | 54 | [Timed challenge UI enhancements](archive/mission-8/54-challenge-ui-enhancements.md) — one-line landing actions, an in-app virtual keyboard, and a 60s/+5/−3 clock | Done — [PR #176](https://github.com/RhaegarC/words-wizard/pull/176) merged | 53 |
 | 55 | [Dictation landing UI enhancements](55-dictation-ui-enhancements.md) — the three difficulty cards and the Start/Back actions each on one line | Done — [PR #178](https://github.com/RhaegarC/words-wizard/pull/178) merged | 42, 52 |
-| 56 | [Home UI enhancements](56-home-ui-enhancements.md) — drop the duplicate top identity chip and keep the user avatar undistorted at every width | In review | 11, 38 |
+| 56 | [Home UI enhancements](56-home-ui-enhancements.md) — drop the duplicate top identity chip and keep the user avatar undistorted at every width | In review — [PR #180](https://github.com/RhaegarC/words-wizard/pull/180) | 11, 38 |
 
 Feature 54 now lives in `archive/mission-8/`; features 55 and 56 remain beside this index.
 
