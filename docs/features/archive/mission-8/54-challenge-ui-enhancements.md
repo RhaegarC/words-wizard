@@ -3,7 +3,7 @@
 > Priority: Medium · Mission 8 · **Status: Done — merged in [PR #176](https://github.com/RhaegarC/words-wizard/pull/176)**
 > Depends on: 53 (the timed challenge landing, run screen, provider, shared clock helpers and tests).
 > Blocks: none.
-> Source of truth: [Mission 8 sprint](../../00-mission-8-sprint.md).
+> Source of truth: [Mission 8 sprint](00-mission-8-sprint.md).
 
 ## Summary
 
@@ -110,10 +110,10 @@ Rendered only by `ChallengeRunScreen` during the run; no other screen or text in
 
 ## Documentation impact
 
-- [PRD §7.12](../prd/23-PRD-TimedChallenge.md): the clock line changes to +5 seconds / −3 seconds
+- [PRD §7.12](../../../prd/23-PRD-TimedChallenge.md): the clock line changes to +5 seconds / −3 seconds
   and the run notes the in-app keyboard.
-- [PRD Appendix A.1](../prd/80-PRD-Appendix.md) screen 31: rules become `60s, +5/-3, read once`.
-- [docs/develop/page.md](../develop/page.md): the run screen's keyboard, the landing action row and
+- [PRD Appendix A.1](../../../prd/80-PRD-Appendix.md) screen 31: rules become `60s, +5/-3, read once`.
+- [docs/develop/page.md](../../../develop/page.md): the run screen's keyboard, the landing action row and
   the updated constants.
 - Both locale files. No API, schema or content change.
 

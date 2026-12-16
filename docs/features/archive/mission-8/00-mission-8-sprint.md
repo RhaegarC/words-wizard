@@ -1,12 +1,10 @@
 # Mission 8 — Sprint Goal: "A friendlier timed challenge"
 
-> Status: **In progress — features 54–56 are done and archived; the mission close is pending.**
-> Each feature moves to Done as its implementation PR merges, then is archived under
-> `archive/mission-8/`.
+> Status: **Mission 8 is complete.** Features 54–56 are done and archived beside this index.
 > Depends on: Mission 7 (features 49–53) complete; the timed challenge (53), dictation and its
 > difficulty selector (42, 52), Home and the profile link (11, 38), the session engine and user API
 > (07–09, 21–23), the practice hub (34) and i18n parity.
-> Source of truth: [docs/prd/00-PRD.md](../prd/00-PRD.md) as amended by this mission. Where this
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) as amended by this mission. Where this
 > file and a later Mission 8 feature doc disagree, the feature doc wins once its design is locked.
 
 ## Goal
@@ -34,9 +32,9 @@ The mission is client-only: no content, API, schema, bucket or deployment change
 - **Home and the profile link (11, 38):** the Home top bar with its greeting, stats and compact
   avatar link, the shell identity chip in `AppShell`, and the `ProfileLink` avatar/initial styles
   used by both plus the sidebar mini-profile.
-- **The docs:** [PRD §7.12](../prd/23-PRD-TimedChallenge.md), the
-  [screen inventory](../prd/80-PRD-Appendix.md) and
-  [docs/develop/page.md](../develop/page.md).
+- **The docs:** [PRD §7.12](../../../prd/23-PRD-TimedChallenge.md), the
+  [screen inventory](../../../prd/80-PRD-Appendix.md) and
+  [docs/develop/page.md](../../../develop/page.md).
 
 ## Locked scope and decisions
 
@@ -54,24 +52,24 @@ The mission is client-only: no content, API, schema, bucket or deployment change
 
 ## Definition of Done
 
-- [ ] The landing's Start challenge and Back to practice buttons share one line at phone, tablet
+- [x] The landing's Start challenge and Back to practice buttons share one line at phone, tablet
       and desktop widths with no horizontal scroll.
-- [ ] On the challenge run, the system keyboard never opens; an in-app keyboard shows the 26
+- [x] On the challenge run, the system keyboard never opens; an in-app keyboard shows the 26
       letters, Backspace and Check and edits the same answer state, with empty Check doing nothing.
-- [ ] Physical keyboard letters, Backspace and Enter still work during the run; modifier shortcuts
+- [x] Physical keyboard letters, Backspace and Enter still work during the run; modifier shortcuts
       are ignored.
-- [ ] The keyboard is present only in the timed challenge; no other screen changes.
-- [ ] The clock starts at 60 seconds, adds 5 on a correct spelling and subtracts 3 on a wrong one,
+- [x] The keyboard is present only in the timed challenge; no other screen changes.
+- [x] The clock starts at 60 seconds, adds 5 on a correct spelling and subtracts 3 on a wrong one,
       ends at ≤0 with no cap, and every rule and feedback line says +5s / -3s in both locales.
-- [ ] The dictation landing shows its three difficulty cards on one line with no horizontal scroll,
+- [x] The dictation landing shows its three difficulty cards on one line with no horizontal scroll,
       and Start dictation and Back to practice on one line at phone, tablet and desktop widths.
-- [ ] The dictation levels, radio semantics, default, clue rules, run and saved record are
+- [x] The dictation levels, radio semantics, default, clue rules, run and saved record are
       unchanged.
-- [ ] Home shows one profile identity — its greeting name and compact avatar link — with no shell
+- [x] Home shows one profile identity — its greeting name and compact avatar link — with no shell
       chip above it; other routes keep the chip.
-- [ ] The user's avatar photo and initial circle stay square and undistorted at every width and
+- [x] The user's avatar photo and initial circle stay square and undistorted at every width and
       while resizing, on Home and the shared chip.
-- [ ] The PRD §7.12, screen inventory and `docs/develop/page.md` are updated with the
+- [x] The PRD §7.12, screen inventory and `docs/develop/page.md` are updated with the
       implementation; tests cover the new constants and any extracted key-editing helper.
 
 ## Features
@@ -80,11 +78,11 @@ Mission 7 ends at feature 53, so Mission 8 claims **54 onwards**.
 
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
-| 54 | [Timed challenge UI enhancements](archive/mission-8/54-challenge-ui-enhancements.md) — one-line landing actions, an in-app virtual keyboard, and a 60s/+5/−3 clock | Done — [PR #176](https://github.com/RhaegarC/words-wizard/pull/176) merged | 53 |
-| 55 | [Dictation landing UI enhancements](archive/mission-8/55-dictation-ui-enhancements.md) — the three difficulty cards and the Start/Back actions each on one line | Done — [PR #178](https://github.com/RhaegarC/words-wizard/pull/178) merged | 42, 52 |
-| 56 | [Home UI enhancements](archive/mission-8/56-home-ui-enhancements.md) — drop the duplicate top identity chip and keep the user avatar undistorted at every width | Done — [PR #180](https://github.com/RhaegarC/words-wizard/pull/180) merged | 11, 38 |
+| 54 | [Timed challenge UI enhancements](54-challenge-ui-enhancements.md) — one-line landing actions, an in-app virtual keyboard, and a 60s/+5/−3 clock | Done — [PR #176](https://github.com/RhaegarC/words-wizard/pull/176) merged | 53 |
+| 55 | [Dictation landing UI enhancements](55-dictation-ui-enhancements.md) — the three difficulty cards and the Start/Back actions each on one line | Done — [PR #178](https://github.com/RhaegarC/words-wizard/pull/178) merged | 42, 52 |
+| 56 | [Home UI enhancements](56-home-ui-enhancements.md) — drop the duplicate top identity chip and keep the user avatar undistorted at every width | Done — [PR #180](https://github.com/RhaegarC/words-wizard/pull/180) merged | 11, 38 |
 
-Features 54–56 now live in `archive/mission-8/`.
+Features 54–56 live beside this index in `archive/mission-8/`.
 
 ## Sequencing caveats
 
