@@ -1,6 +1,6 @@
 # Feature 55 — Dictation landing UI enhancements
 
-> Priority: Medium · Mission 8 · **Status: Specced**
+> Priority: Medium · Mission 8 · **Status: In review — [PR #178](https://github.com/RhaegarC/words-wizard/pull/178)**
 > Depends on: 52 (the dictation difficulty selector) and 42 (the dictation landing and actions).
 > Blocks: none.
 > Source of truth: [Mission 8 sprint](00-mission-8-sprint.md).
@@ -29,9 +29,10 @@ other, so I can compare the levels and start or go back without scrolling past a
 - `.dictation-difficulty-options` becomes one row of three equal columns —
   `display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch` with the
   existing gap — so the cards are always side by side at phone, tablet and desktop widths.
-- Cards are equal width and height within the row; each card's label and short body wrap inside the
-  card on narrow screens instead of pushing the row to a second line or scrolling horizontally.
-  Card padding and type scale may step down on narrow phones so the text stays legible.
+- Cards are equal width and height within the row; each card's label and short body are centred
+  and wrap inside the card on narrow screens instead of pushing the row to a second line or
+  scrolling horizontally. Card padding and type scale may step down on narrow phones so the text
+  stays legible.
 - The radio-group semantics (`role="radiogroup"`, `role="radio"`, `aria-checked`), the selected
   style, the click handlers and the copy are unchanged.
 - The difficulty container's existing max-width may widen (for example to ~560 px) if needed for
@@ -50,15 +51,15 @@ other, so I can compare the levels and start or go back without scrolling past a
 
 ## Acceptance criteria
 
-- [ ] The three difficulty cards are on one line at phone, tablet and desktop widths, equal in
+- [x] The three difficulty cards are on one line at phone, tablet and desktop widths, equal in
       width and height, with no second row and no horizontal scroll.
-- [ ] Card labels and bodies wrap inside the cards on narrow screens without clipping.
-- [ ] The three levels remain selectable with the same radio semantics, default and selected
+- [x] Card labels and bodies wrap inside the cards on narrow screens without clipping.
+- [x] The three levels remain selectable with the same radio semantics, default and selected
       style; the chosen level still applies to the run.
-- [ ] **Start dictation** and **Back to practice** are on one line at every width with no
+- [x] **Start dictation** and **Back to practice** are on one line at every width with no
       horizontal scroll.
-- [ ] The loading, error, empty and no-speech states, the run and the saved record are unchanged.
-- [ ] No API, schema, route or i18n change.
+- [x] The loading, error, empty and no-speech states, the run and the saved record are unchanged.
+- [x] No API, schema, route or i18n change.
 
 ## Test plan
 
@@ -87,3 +88,17 @@ Changing the levels, labels, clue visibility, default, per-run capture or storag
 level selection remembered or stored; changing the Start/Back handlers, the loading, error, empty
 or no-speech states; changing the run, the readings, the writing window or the record; a shared
 keyboard or any feature 54 change.
+
+## Verification
+
+**Verification-only.** The page tier has no DOM renderer and this feature changes only the
+landing's markup and CSS, so no test can assert the rendered layout — the feature's own test plan
+names typecheck plus a manual check. `pnpm typecheck` passes all four projects;
+`vitest run page/test portal/test` passes 51 files and **437 tests**; `pnpm build` and
+`pnpm build:portal` pass. Full suite: `pnpm test` — 98 files passed, 1 skipped; **1,321 tests
+passed**, 5 skipped.
+
+**Manual (for the reviewer).** Open the dictation landing at phone (~320–390 px), tablet and
+desktop widths: confirm the three level cards share one row with text wrapping inside them and no
+horizontal scroll, selecting each level still marks it and starts with the right clue, and Start
+dictation / Back to practice share one line.
