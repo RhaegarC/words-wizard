@@ -1,9 +1,9 @@
 # Feature 56 — Home UI enhancements
 
-> Priority: Medium · Mission 8 · **Status: In review — [PR #180](https://github.com/RhaegarC/words-wizard/pull/180)**
+> Priority: Medium · Mission 8 · **Status: Done — merged in [PR #180](https://github.com/RhaegarC/words-wizard/pull/180)**
 > Depends on: 11 (Home), 38 (the profile link and avatar helpers).
 > Blocks: none.
-> Source of truth: [Mission 8 sprint](00-mission-8-sprint.md).
+> Source of truth: [Mission 8 sprint](../../00-mission-8-sprint.md).
 
 ## Summary
 

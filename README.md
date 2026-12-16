@@ -17,9 +17,9 @@ Mission 6 is **complete** — features 45–48 are done and archived, in
 [docs/features/archive/mission-6/00-mission-6-sprint.md](docs/features/archive/mission-6/00-mission-6-sprint.md).
 Mission 7 is **complete** — features 49–53 are done and archived, in
 [docs/features/archive/mission-7/00-mission-7-sprint.md](docs/features/archive/mission-7/00-mission-7-sprint.md).
-Mission 8 is **in progress** — features 54 (timed challenge UI enhancements) and 55 (dictation
-landing UI enhancements) are done and archived; feature 56 (Home UI enhancements) is in review, in
-[docs/features/00-mission-8-sprint.md](docs/features/00-mission-8-sprint.md).
+Mission 8 is **in progress** — features 54 (timed challenge UI enhancements), 55 (dictation landing
+UI enhancements) and 56 (Home UI enhancements) are done and archived; the mission close is pending,
+in [docs/features/00-mission-8-sprint.md](docs/features/00-mission-8-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
 export in [figma/](figma/) is a **read-only visual reference** — it is never edited, never imported,
