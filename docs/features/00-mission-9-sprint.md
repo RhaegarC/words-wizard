@@ -1,0 +1,119 @@
+# Mission 9 — Sprint Goal: "Feed my buddy, finish daily tasks, import words"
+
+> Status: **Specced — features 57–61 are ready for implementation.** Each feature moves to Done as
+> its implementation PR merges, then is archived under `archive/mission-9/`.
+> Depends on: Mission 8 (features 54–56) complete; the session engine and progression (07–09),
+> Home and the buddy (11), the profile link (38), dictation (42), the timed challenge (53), badges
+> (37), and the admin portal, word library and content writes (28–31).
+> Source of truth: [docs/prd/00-PRD.md](../prd/00-PRD.md) as amended by this mission. Where this
+> file and a later Mission 9 feature doc disagree, the feature doc wins once its design is locked.
+
+## Goal
+
+Give the buddy a real feeding loop and a collection to complete, give each day three concrete
+tasks whose completion drives a redesigned streak, clear the remaining duplicate profile chips,
+and let teachers import new words with AI-drafted records from the admin portal.
+
+- **57 Buddy collection and feeding:** practice XP becomes the child's wallet; feeding transfers
+  it to the current buddy; reaching Legendary records the buddy and unlocks choosing a new
+  uncollected avatar.
+- **58 UI enhancement:** the shell avatar/name chip is hidden on the four main pages, and every
+  “your buddy” becomes “my buddy”.
+- **59 Daily tasks:** new words, dictation and timed challenge form the three daily tasks on a
+  UTC+8 day, shown on a Home card.
+- **60 Daily-task streak redesign:** a strict consecutive-day streak derived from completed daily
+  tasks; six new streak badges replace the three old ones.
+- **61 Words import:** paste a word list in the admin portal; existing words are skipped, DeepSeek
+  drafts the new records, the teacher reviews and saves them — standalone (library only) or during
+  new-topic creation (packs of 5).
+
+The mission is client, Worker and admin portal work. Features 57 and 60 add migrations; feature 61
+adds two Worker settings for the LLM API. There is no new content, avatar art or bucket.
+
+## What already exists to build on
+
+- **Session engine and XP (07–09):** `buildSessionCommit`, XP awards (+2/+1 first try,
+  +10 mastery, +5 completion), `config.stages` thresholds 0/50/300/900/2000, and the derived stage
+  shown on Home and My Buddy.
+- **Profile and shell (11, 38, 56):** `profiles.xp`/`avatar`/`characterName`, the profile patch,
+  `AppShell` with the shell identity chip hidden on Home since feature 56, the sidebar
+  mini-profile and Profile photo/locale controls.
+- **Badges (37):** derived `MEDAL_DEFINITIONS` (15 medals in 3 tiers per category) plus topic
+  trophies; the streak category currently reads `bestStreak`.
+- **Daily activity rows (42, 53):** `sessions` (`kind`, `finished_at`), `dictation_sessions`
+  (`created_at`), `challenge_sessions` (`finished_at`, `correct_count`, `incorrect_count`).
+- **Admin portal and word writes (28–31):** the teacher/admin-gated `/v1/admin` routes, the word
+  library, `parseWordCreate`/content validation, atomic D1 batches and content-version bumps, the
+  Topics/Word forms, and the 8 bundled avatars with their built-in names.
+- **Worker configuration:** Hono routes, `WorkerEnv` bindings/vars and secrets, and host tests
+  backed by `wrangler dev`.
+
+## Locked scope and decisions
+
+| Decision | Answer |
+|---|---|
+| Sprint scope | Five H/M backlog items in backlog order: Buddy Collection (01), UI Enhancement (03), Daily Tasks (04), Streak (05) and Words import (07) → features 57–61. |
+| Buddy XP | Practice XP goes into the child's **wallet** (`profiles.xp` becomes unspent XP); every buddy has its own **fed XP**. Stage and progress derive from the current buddy's fed XP with the unchanged thresholds **0 / 50 / 300 / 900 / 2000**. Existing users' XP migrates to their current buddy's fed XP (stage unchanged); their wallet starts at 0. |
+| Feeding | The My Buddy page shows a `fed XP / current stage target` progress bar, the wallet XP and a **Feed** button. One click moves `min(target − fed XP, wallet XP)` 1:1 from wallet to buddy, never crossing a stage boundary; disabled at 0 wallet or Legendary. |
+| Collection | Reaching 2,000 fed XP marks the buddy **Legendary** and puts it in the view-only collection (portrait + name, out of 8). Once the current buddy is Legendary, **Select new buddy** offers only uncollected avatars; choosing one starts a fresh awake Egg buddy with a new dormancy clock and the avatar's built-in name. Collected buddies cannot be re-selected; when all 8 are collected the collection is complete. |
+| Buddy edits | Initial Character Creation keeps avatar + name; Profile loses the buddy avatar picker and buddy-name editing so the only way to change buddy is reaching Legendary. |
+| UI enhancement | The shell avatar + display-name chip is hidden on the four main routes — Practice hub, My Words, My Buddy and Profile — as on Home; other routes keep it, and the sidebar mini-profile stays. Every visible “your buddy” becomes “my buddy” in both locales (Chinese “你的伙伴” → “我的伙伴”). |
+| Daily tasks | Per **UTC+8** day, derived from existing rows (no new table): a completed daily session (`kind = 'daily'`), a saved dictation record, and a completed timed challenge with at least one answer. All three mark the day done; shown on a Home card with shortcuts; no extra reward beyond the streak. |
+| Streak | A streak day is a UTC+8 day with all three daily tasks complete. Current streak is consecutive complete days ending today or yesterday; best streak is the longest run. Strict: no grace pause and no Care Token freeze for streak. Drop the old profile streak columns/data, add daily-task streak columns, start fresh at release (no backfill). Replace the three streak medals with six at **7 / 14 / 30 / 90 / 180 / 365** best-streak days (medal total 15 → 18). |
+| Words import | Two entry points: optional import in **New topic** (new words split in order into packs of 5 numbered bilingual titles, atomic with the topic) and **Import words** on the Words screen (library-only). Plain-text input split on spaces, commas or `/`; existing and duplicate headwords ignored; max 30 new words. DeepSeek drafts full bilingual word records and an emoji icon in chunks of 5 with per-row retry; teacher edits/removes drafts and saves atomically through the portal. Two new Worker settings: `LLM_API_ENDPOINT` and secret `LLM_API_KEY`. |
+| Data | Feature 57 adds migration **0007** (`buddies` table + backfill). Feature 60 adds migration **0008** (drops old streak columns, adds daily-task streak columns). Features 58, 59 and 61 add no tables or migrations. Feature 61 adds the two LLM settings (no new bucket or binding). |
+| Deployment | Cloudflare auto-deploys after merge; apply migrations 0007/0008 with the normal Worker deploy; configure the LLM endpoint/key before using import. |
+
+## Definition of Done
+
+- [ ] Practice XP lands in the wallet; feeding moves the capped amount to the current buddy and
+      advances stages at 50/300/900/2000; a Legendary buddy joins the view-only collection and a
+      fresh uncollected buddy can be selected with built-in name and a new dormancy clock;
+      Profile no longer edits buddy avatar/name.
+- [ ] The shell identity chip is hidden on Practice hub, My Words, My Buddy and Profile; every
+      visible “your buddy” is “my buddy” in both locales; docs tests cover the copy.
+- [ ] Daily tasks show on Home for the UTC+8 day from existing rows, with the three shortcuts and
+      the completed state; no new table; no extra reward.
+- [ ] The old streak columns/data and old streak medals are gone; daily-task current/best streak
+      advances on completed UTC+8 days (fresh at release), ignores Care Token freezes; six new
+      streak badges unlock at 7/14/30/90/180/365 best-streak days in both locales.
+- [ ] Words import exists in New topic (packs of 5 with numbered bilingual titles) and on Words
+      (library-only); parses spaces/commas/slashes, skips existing/duplicate headwords, calls
+      DeepSeek with `LLM_API_ENDPOINT`/`LLM_API_KEY`, previews editable drafts with per-row retry,
+      and saves atomically with validation and a content-version bump.
+- [ ] Each feature has tests in its tier and the PRD and developer docs are updated with its
+      implementation.
+
+## Features
+
+Mission 8 ends at feature 56, so Mission 9 claims **57 onwards**.
+
+| # | Feature | Status | Depends on |
+|---|---------|--------|------------|
+| 57 | [Buddy collection and feeding](57-buddy-collection.md) — wallet XP, feeding progress, Legendary collection, new-buddy selection | Specced | 07–09, 11, 38 |
+| 58 | [UI enhancement](58-ui-enhancement.md) — hide the profile chip on four main pages and rename “your buddy” to “my buddy” | Specced | 11, 38, 56 |
+| 59 | [Daily tasks](59-daily-tasks.md) — new words, dictation and timed challenge per UTC+8 day on a Home card | Specced | 42, 53 |
+| 60 | [Daily-task streak redesign](60-streak-redesign.md) — strict daily-task streak and six new streak badges | Specced | 37, 59 |
+| 61 | [Words import](61-words-import.md) — DeepSeek-drafted word import in the admin portal, with packs of 5 during topic creation | Specced | 28–31 |
+
+## Sequencing caveats
+
+- **59 before 60.** The streak reads the daily-task completion rule; 60 cannot land meaningfully
+  before 59.
+- **Migrations 0007 then 0008.** Feature 57 owns `0007` (`buddies` + backfill), feature 60 owns
+  `0008` (streak column replacement); apply in that order. Both touch the profile/session
+  accounting surface, so rebase whichever lands second.
+- **57 changes XP semantics** for the buddy and Profile; **60 changes streak semantics** for
+  sessions; **58** only touches shell routing and copy; **59** adds a derived read and Home card.
+- **61 is independent** of the avatar/daily-task work; it touches the Worker config and admin
+  portal and adds no schema.
+- No new content, avatar art, bucket or deployment workflow.
+
+## Out of scope
+
+Buying or purchasing buddies; re-selecting a collected Legendary buddy; buddy renaming after
+selection; new avatar art; changing the 0/50/300/900/2000 stage thresholds; a Care Token freeze
+covering streak days; tracking daily tasks in a new table or allowing the client day to define
+tasks; reminders or push notifications; AI-generated word images (only emoji icons); importing
+phrases, pack membership files or spreadsheets; changing the existing word create/edit validation
+rules beyond the import path.

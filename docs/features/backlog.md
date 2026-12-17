@@ -6,13 +6,8 @@ Open ideas that are not yet features. Completed items are removed once their fea
 
 | No | Priority | Title | Description |
 |---|---|---|---|
-| 01 | M | **Buddy Collection** | Select another buddy after current one grow up to Legendary. Add a collection for all Legendary buddy. |
 | 02 | L | **Tabpage for Prifile** | Too many elements in user's profile. Use taps for different ones. |
-| 03 | M | **UI Enhancement** | Remove the avatar and name from Practice/My Words/Your buddy/Profile page. Rename 'Your buddy' to 'My buddy'. |
-| 04 | M | **Daily Tasks** | 3 practices of daily task: new words, dictation, timed challenge. Complete all of the 3 to mark daily tasks done. |
-| 05 | M | **Streak** | Delete(hard) current 'Streak' records from database. Re-design of Streak badges base on daily tasks for 1 week, 2 weeks, 1 month, 3 months, 6 monthes and 1 year. |
 | 06 | L | **Badge Managenet** | Add badge management in admin portal for users with teacher/admin roles. |
-| 07 | H | **Words import** | Import new words in admin portal with duplication vaidation, and AI generated contents such as icons, meanings and examples. |
 | 10 | L | **Notification-free reminders** | A reminder needs a return-visit hook without push permission. |
 | 11 | L | **Co-op / team mode** | Requires a social design and consent model. |
 | 12 | L | **Parent dashboard** | Requires a reporting model, an admin portal, and a privacy review. |
