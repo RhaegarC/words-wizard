@@ -22,7 +22,8 @@ Mission 8 is **complete** — features 54–56 are done and archived, in
 Mission 9 is **in progress** — features 57 (buddy collection and feeding) and 58 (UI enhancement,
 including the shared spelling keyboard) are done and archived; features 59–61 (daily tasks,
 daily-task streak redesign, and words import) are specced; feature 62 (Random Practice) is in
-review, in [docs/features/00-mission-9-sprint.md](docs/features/00-mission-9-sprint.md).
+review ([PR #188](https://github.com/RhaegarC/words-wizard/pull/188)), in
+[docs/features/00-mission-9-sprint.md](docs/features/00-mission-9-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
 export in [figma/](figma/) is a **read-only visual reference** — it is never edited, never imported,

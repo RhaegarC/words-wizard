@@ -1,6 +1,6 @@
 # Feature 62 — Random Practice
 
-> Priority: Medium · Mission 9 · **Status: In review**
+> Priority: Medium · Mission 9 · **Status: In review — [PR #188](https://github.com/RhaegarC/words-wizard/pull/188)**
 > Depends on: 07–09 (session engine and progression), 34 (Free Practice), 45 (random Free
 > Practice nonce and mode shuffling).
 > Blocks: none.
