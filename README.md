@@ -20,10 +20,8 @@ Mission 7 is **complete** — features 49–53 are done and archived, in
 Mission 8 is **complete** — features 54–56 are done and archived, in
 [docs/features/archive/mission-8/00-mission-8-sprint.md](docs/features/archive/mission-8/00-mission-8-sprint.md).
 Mission 9 is **in progress** — features 57 (buddy collection and feeding), 58 (UI enhancement,
-including the shared spelling keyboard) and 62 (Random Practice) are done and archived; feature 59
-(daily tasks) is done ([PR #190](https://github.com/RhaegarC/words-wizard/pull/190)); feature 60
-(daily-task streak redesign) is in review ([PR #191](https://github.com/RhaegarC/words-wizard/pull/191));
-feature 61 (words import) is specced, in
+including the shared spelling keyboard), 59 (daily tasks), 60 (daily-task streak redesign) and 62
+(Random Practice) are done and archived; feature 61 (words import) is specced, in
 [docs/features/00-mission-9-sprint.md](docs/features/00-mission-9-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
@@ -77,8 +75,9 @@ sub-categories, and a pack may span several days. One row represents one headwor
 belong to packs of several topics and is introduced anew in each, while mastery stays at word
 level. See [feature 22](docs/features/archive/mission-2/22-d1-content-store.md).
 
-Content is authored AI-assisted, reviewed in full by a Chinese-speaking English teacher, and
-committed as reviewed migration SQL. The integrity gate assembles the bundle from D1 and runs
+Content is authored and reviewed in full by a Chinese-speaking English teacher through the admin
+portal (including pasted word-list imports saved as draft topics and filled via the downloaded
+UPDATE script) and stored in D1. The integrity gate assembles the bundle from D1 and runs
 `validateContent`: structural rules always, editorial rules (Cambridge allowlist, abstract-word
 coverage, first example containing the headword, forbidden IP terms) at `dataset: "final"`.
 `docs/sample_data/vocab.json` is reference input for the topic and headword list, not a seed file.

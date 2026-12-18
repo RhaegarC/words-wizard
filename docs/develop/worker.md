@@ -324,6 +324,48 @@ day.
   (`week1`/`week2`/`month1`/`month3`/`month6`/`year1`) at 7/14/30/90/180/365 best-streak days, and
   the old three streak medals/copy are removed.
 
+### Draft topics and words import (feature 61)
+
+Feature 61 removes AI drafting and makes every new topic a draft with an import-to-Active
+workflow.
+
+- **Schema — migration `0009_topic_drafts`:**
+  - `topics.status text NOT NULL DEFAULT 'active'` with `CHECK (status IN ('draft', 'active'))`;
+    existing topics are active and `archived_at` remains the archive flag for active topics.
+  - `words` fillable content columns (`phonetic`, `part_of_speech`, `meaning_en`, `meaning_zh`,
+    `definition_en`, `definition_zh`, `examples`, `emoji`, `tags`) become nullable for draft
+    words; `level` stays `INTEGER NOT NULL DEFAULT 1` with the 1–3 CHECK; existing JSON checks,
+    the global case-insensitive headword unique index and the shared word/pack membership model
+    stay. Imported words insert `NULL` in fillable columns, `level = 1`, `image = NULL`.
+- **Public isolation:** `/v1/content` and child content reads filter
+  `topics.status = 'active' AND archived_at IS NULL` and include only words in active packs.
+  Live-content validation/admin writes ignore draft-only topics/words so incomplete drafts cannot
+  block active saves.
+- **Admin draft routes:** `POST /v1/admin/topics` creates a draft topic and accepts optional
+  `words` headwords (parse/dedupe/cap rules, packs of 5 with numbered titles, empty draft words,
+  ordered membership) in one batch without bumping `content_version`. Existing topic, pack, word,
+  membership and ordering routes operate on draft rows too; edits to draft topics skip full live
+  validation and the version bump. `GET /v1/admin/content` includes drafts with `status`; the
+  portal filters draft-only words out of the Words library. Feature 61 adds
+  `POST /v1/admin/topics/:id/activate` (re-reads D1, validates every topic word and at least one
+  non-empty pack; 422 per-word/field issues on failure; 409 if active; on success sets status
+  `active` and bumps `content_version` once in one batch),
+  `POST /v1/admin/topics/:id/discard` (deletes the draft topic/packs/membership and draft-only
+  words, keeps shared words, no version bump), and `GET /v1/admin/topics/:id/words-update.sql`
+  (authenticated `application/sql` attachment, no-store).
+- **UPDATE script:** one `UPDATE words SET <missing fillable columns> WHERE id = '<wordId>';` per
+  incomplete draft word with `-- word:` labels and a header command hint; text/emoji missing values
+  are `''`, `examples`/`tags` are `'[]'` (valid JSON for the CHECK constraints), `level` is
+  omitted (default 1), and `updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000`; complete
+  columns/words are omitted and no status/version is changed. The header notes the script is a
+  snapshot to re-download after portal edits.
+- **Active validation:** requires non-empty text fields, at least one example with non-empty
+  `en`/`zh`, one non-empty `emoji`, level 1–3, valid tags JSON array (empty allowed), `image`
+  optional, at least one pack and every pack non-empty. Editorial warnings are returned but do not
+  block; structural errors reject before any write.
+- **No AI/LLM:** no DeepSeek adapter, `LLM_API_ENDPOINT`, `LLM_API_KEY`, chunking, retries or
+  external-service tier exist.
+
 ### Admin routes
 
 `src/worker/admin.ts` owns the staff boundary. Every route under `/v1/admin` runs the same ordered
@@ -341,9 +383,12 @@ The role comes from the **verified token's** `roles` claim (`admin` > `teacher` 
 |---|---|---|
 | `GET /v1/admin/access` | teacher, admin | `{ role }` for the signed-in caller |
 | `GET /v1/admin/content` | teacher, admin | one content snapshot (see below) |
-| `POST /v1/admin/topics` | teacher, admin | create a topic; the id is derived (`201`) |
-| `PATCH /v1/admin/topics/:id` | teacher, admin | edit bilingual title, icon, descriptions |
-| `POST /v1/admin/topics/:id/archive` · `/restore` | teacher, admin | flip `archived_at` |
+| `POST /v1/admin/topics` | teacher, admin | create a **draft** topic (optional imported `words`); the id is derived (`201`) |
+| `PATCH /v1/admin/topics/:id` | teacher, admin | edit bilingual title, icon, descriptions (draft edits skip the version bump) |
+| `POST /v1/admin/topics/:id/archive` · `/restore` | teacher, admin | flip `archived_at` (active topics only) |
+| `GET /v1/admin/topics/:id/words-update.sql` | teacher, admin | download the draft UPDATE script (`application/sql`, attachment, no-store) |
+| `POST /v1/admin/topics/:id/activate` | teacher, admin | **Active**: validate current rows and flip draft to active + bump version once |
+| `POST /v1/admin/topics/:id/discard` | teacher, admin | delete a draft topic's rows and draft-only words (no version bump) |
 | `PUT /v1/admin/topics/order` | teacher, admin | renumber `sort_order` 1..N |
 | `POST /v1/admin/packs` | teacher, admin | create a pack under a topic (`201`) |
 | `PATCH /v1/admin/packs/:id` | teacher, admin | edit the bilingual title; the topic is immutable |
@@ -359,8 +404,8 @@ child app cannot see:
 | Field | Contents |
 |---|---|
 | `contentVersion`, `dataset` | the same values `/v1/content` reports |
-| `topics`, `packs` | **archived rows included**, each with `archivedAt`; ordered by `sortOrder` (packs grouped by their topic's order) |
-| `words` | every word, including words assigned to no pack, each with `archivedAt`; ordered by id |
+| `topics`, `packs` | **archived rows included**, each with `archivedAt` and topics with `status` (`draft`/`active`); ordered by `sortOrder` (packs grouped by their topic's order) |
+| `words` | every word, including words assigned to no pack and nullable draft words, each with `archivedAt`; ordered by id |
 | `memberships` | one entry **per pack**, including empty packs, with `wordIds` in `position` order |
 
 The pure mapper is `toAdminSnapshot(rows)` in `src/worker/adminContent.ts`; it shares the row reader,
@@ -385,9 +430,10 @@ the Worker agree on them:
   validation_failed` with an `issues` array in the error envelope, and nothing is written.
   Editorial warnings are returned in the successful response. `topic-no-packs` and `pack-no-words`
   are downgraded to warnings because the editor is incremental.
-- **Atomic version bump.** The row write and
+- **Atomic version bump.** For active topics, the row write and
   `UPDATE content_meta SET content_version = <patch+1>` share one `db.batch`, so the public `ETag`
-  changes exactly when content does. A rejected or no-op write bumps nothing.
+  changes exactly when content does. A rejected or no-op write bumps nothing. Feature 61: writes
+  to draft topics skip live validation and do not bump the version; activation bumps it once.
 - **Archive is soft and idempotent.** Only `archived_at` changes; a pack under an archived topic
   keeps `archivedAt: null` and is hidden by its ancestor in the read model. Archiving or restoring
   a row already in that state is a no-op. Editing an archived row is `409 archived`.

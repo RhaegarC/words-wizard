@@ -1,9 +1,7 @@
 # Mission 9 — Sprint Goal: "Feed my buddy, finish daily tasks, import words"
 
-> Status: **In progress — features 57, 58 and 62 are done and archived; feature 59 is done
-> ([PR #190](https://github.com/RhaegarC/words-wizard/pull/190)); feature 60 is in review
-> ([PR #191](https://github.com/RhaegarC/words-wizard/pull/191)); feature 61 is specced.** Each
-> feature moves to Done as its implementation PR merges, then is archived under
+> Status: **In progress — features 57, 58, 59, 60 and 62 are done and archived; feature 61 is
+> specced.** Each feature moves to Done as its implementation PR merges, then is archived under
 > `archive/mission-9/`.
 > Depends on: Mission 8 (features 54–56) complete; the session engine and progression (07–09),
 > Home and the buddy (11), the profile link (38), dictation (42), the timed challenge (53), badges
@@ -15,7 +13,7 @@
 
 Give the buddy a real feeding loop and a collection to complete, give each day three concrete
 tasks whose completion drives a redesigned streak, clear the remaining duplicate profile chips,
-let teachers import new words with AI-drafted records from the admin portal, and replace Free
+let teachers import new word lists as draft topics in the admin portal, and replace Free
 Practice with Random Practice.
 
 - **57 Buddy collection and feeding:** practice XP becomes the child's wallet; feeding transfers
@@ -27,15 +25,17 @@ Practice with Random Practice.
   dictation and timed challenge form the three daily tasks on a UTC+8 day, shown on a Home card.
 - **60 Daily-task streak redesign:** a strict consecutive-day streak derived from completed daily
   tasks; six new streak badges replace the three old ones.
-- **61 Words import:** paste a word list in the admin portal; existing words are skipped, DeepSeek
-  drafts the new records, the teacher reviews and saves them — standalone (library only) or during
-  new-topic creation (packs of 5).
+- **61 Words import:** paste a word list while creating a new topic in the admin portal; existing
+  words are skipped, new words are saved with empty fields in a draft topic and split into packs
+  of 5; the admin fills the missing fields in a downloaded UPDATE SQL script (run directly against
+  D1), then presses **Active** to validate and publish the topic.
 - **62 Random Practice:** replaces Free Practice with 8 random words from all completed packs of
   the current topic, all 5 modes in one shuffled 40-puzzle deck (32 without an English voice),
   unlocked after two packs are complete.
 
-The mission is client, Worker and admin portal work. Features 57 and 60 add migrations; feature 61
-adds two Worker settings for the LLM API. There is no new content, avatar art or bucket.
+The mission is client, Worker and admin portal work. Features 57, 60 and 61 add migrations
+(0007, 0008 and 0009). Feature 61 adds no Worker settings or external service. There is no new
+content, avatar art or bucket.
 
 ## What already exists to build on
 
@@ -70,14 +70,14 @@ adds two Worker settings for the LLM API. There is no new content, avatar art or
 | UI enhancement | The shell avatar + display-name chip is hidden on the four main routes — Practice hub, My Words, My Buddy and Profile — as on Home; other routes keep it, and the sidebar mini-profile stays. Every visible “your buddy” becomes “my buddy” in both locales (Chinese “你的伙伴” → “我的伙伴”). |
 | Daily tasks | Per **UTC+8** day, derived from existing rows (no new table): a completed daily session (`kind = 'daily'`) or, when the current topic has no new words left (every live pack word introduced), a completed Random Practice run (`kind = 'free'`); a saved dictation record; and a completed timed challenge with at least one answer. All three mark the day done; shown on a Home card with shortcuts; no extra reward beyond the streak. |
 | Streak | A streak day is a UTC+8 day with all three daily tasks complete. Current streak is consecutive complete days ending today or yesterday; best streak is the longest run. Strict: no grace pause and no Care Token freeze for streak. Drop the old profile streak columns/data, add daily-task streak columns, start fresh at release (no backfill). Replace the three streak medals with six at **7 / 14 / 30 / 90 / 180 / 365** best-streak days (medal total 15 → 18). |
-| Words import | Two entry points: optional import in **New topic** (new words split in order into packs of 5 numbered bilingual titles, atomic with the topic) and **Import words** on the Words screen (library-only). Plain-text input split on spaces, commas or `/`; existing and duplicate headwords ignored; max 30 new words. DeepSeek drafts full bilingual word records and an emoji icon in chunks of 5 with per-row retry; teacher edits/removes drafts and saves atomically through the portal. Two new Worker settings: `LLM_API_ENDPOINT` and secret `LLM_API_KEY`. |
+| Words import | One entry point: optional **Import words** on **New topic**. All new topics are created as drafts (`topics.status`, default active for existing rows); draft content is hidden from children and does not bump `content_version`. Plain-text input split on spaces, commas or `/`; existing (live/archived/draft) and duplicate headwords ignored; max 30 new words; parse preview with remove/skipped/invalid/overflow and packs of 5 numbered bilingual titles. New words are inserted with fillable fields NULL and level 1; topic, packs, words and membership are written atomically. Draft topics are fully editable with the existing portal forms (draft-only words hidden from the Words library), can be discarded, and offer a downloaded UPDATE SQL script (`UPDATE words`, missing fields only: text/emoji `''`, examples/tags `'[]'`, level omitted, `updated_at` set) to run directly against D1. **Active** re-reads D1, requires every word complete (text fields, paired example, emoji, level 1–3, valid tags array) and at least one pack with every pack non-empty; structural errors 422, warnings non-blocking; success sets status active and bumps content version once. No AI/LLM/DeepSeek. |
 | Random Practice entry | Visible rename of Free Practice to **Random Practice**; the hub card opens a landing with Start/Back and the old pack picker is removed. Internal `session-free*` routes and `sessions.kind = 'free'` stay unchanged. |
 | Random Practice unlock | Unlocks for the current topic when at least **two packs are complete** — every word of the pack has a pack-introduction row; fewer than two completed packs disables the card with a reason. |
 | Random Practice pool | Every introduced/learned word in **all completed packs** of the current topic; each run samples up to **8 distinct words** at random (all when fewer than 8). |
 | Random Practice deck | One puzzle per `(word, mode)` across all 5 modes: **8 × 5 = 40 puzzles**, all uniformly shuffled in one random order, fresh per run and stable on resume; **no English voice drops listen & choose → 32 puzzles** and stays enabled. |
 | Random Practice accounting | Full session accounting with `kind = 'free'`: every puzzle is one attempt (standard scheduler deltas, answer XP +2/+1, +5 completion, mastery +10 once), 8 progress rows, no `word.learned`, normal streak/care tokens/badges; every run counts. |
-| Data | Feature 57 adds migration **0007** (`buddies` table + backfill). Feature 60 adds migration **0008** (drops old streak columns, adds daily-task streak columns). Features 58, 59, 61 and 62 add no tables or migrations. Feature 61 adds the two LLM settings (no new bucket or binding). |
-| Deployment | Cloudflare auto-deploys after merge; apply migrations 0007/0008 with the normal Worker deploy; configure the LLM endpoint/key before using import. |
+| Data | Feature 57 adds migration **0007** (`buddies` table + backfill). Feature 60 adds migration **0008** (drops old streak columns, adds daily-task streak columns). Feature 61 adds migration **0009** (`topics.status` draft/active CHECK + nullable fillable word columns with level default 1). Features 58, 59 and 62 add no tables or migrations. Feature 61 adds no Worker settings or secrets. |
+| Deployment | Cloudflare auto-deploys after merge; apply migrations 0007/0008/0009 with the normal Worker deploy. Imported draft words are completed by editing and running the downloaded UPDATE script directly against D1, then pressing Active in the portal. |
 
 ## Definition of Done
 
@@ -93,10 +93,13 @@ adds two Worker settings for the LLM API. There is no new content, avatar art or
 - [x] The old streak columns/data and old streak medals are gone; daily-task current/best streak
       advances on completed UTC+8 days (fresh at release), ignores Care Token freezes; six new
       streak badges unlock at 7/14/30/90/180/365 best-streak days in both locales.
-- [ ] Words import exists in New topic (packs of 5 with numbered bilingual titles) and on Words
-      (library-only); parses spaces/commas/slashes, skips existing/duplicate headwords, calls
-      DeepSeek with `LLM_API_ENDPOINT`/`LLM_API_KEY`, previews editable drafts with per-row retry,
-      and saves atomically with validation and a content-version bump.
+- [ ] Words import exists on New topic only (packs of 5 with numbered bilingual titles); every new
+      topic is created as a draft hidden from children with empty draft words (level 1), parse
+      preview supports Remove/skipped/invalid/overflow, existing/duplicate headwords across
+      live/archived/draft are skipped, max 30 new words; draft editing uses existing forms, drafts
+      can be discarded or have an UPDATE script downloaded (missing fields only), and **Active**
+      validates every word plus pack content before activating and bumping the content version
+      once; no AI/LLM settings.
 - [x] Free Practice is renamed Random Practice with a landing (Start/Back) and no pack picker;
       the card unlocks after two fully-introduced packs of the current topic (locked with a reason
       before that) and samples up to 8 distinct words from all completed packs.
@@ -114,12 +117,12 @@ Mission 8 ends at feature 56, so Mission 9 claims **57 onwards**.
 |---|---------|--------|------------|
 | 57 | [Buddy collection and feeding](archive/mission-9/57-buddy-collection.md) — wallet XP, feeding progress, Legendary collection, new-buddy selection | Done — [PR #185](https://github.com/RhaegarC/words-wizard/pull/185) merged | 07–09, 11, 38 |
 | 58 | [UI enhancement](archive/mission-9/58-ui-enhancement.md) — hide the profile chip on four main pages, rename “your buddy” to “my buddy”, and use the shared in-app keyboard for all typed spelling | Done — [PR #186](https://github.com/RhaegarC/words-wizard/pull/186) merged | 11, 38, 56 |
-| 59 | [Daily tasks](59-daily-tasks.md) — new words or Random Practice, dictation and timed challenge per UTC+8 day on a Home card | Done — [PR #190](https://github.com/RhaegarC/words-wizard/pull/190) merged | 42, 53 |
-| 60 | [Daily-task streak redesign](60-streak-redesign.md) — strict daily-task streak and six new streak badges | In review — [PR #191](https://github.com/RhaegarC/words-wizard/pull/191) | 37, 59 |
-| 61 | [Words import](61-words-import.md) — DeepSeek-drafted word import in the admin portal, with packs of 5 during topic creation | Specced | 28–31 |
+| 59 | [Daily tasks](archive/mission-9/59-daily-tasks.md) — new words or Random Practice, dictation and timed challenge per UTC+8 day on a Home card | Done — [PR #190](https://github.com/RhaegarC/words-wizard/pull/190) merged | 42, 53 |
+| 60 | [Daily-task streak redesign](archive/mission-9/60-streak-redesign.md) — strict daily-task streak and six new streak badges | Done — [PR #191](https://github.com/RhaegarC/words-wizard/pull/191) merged | 37, 59 |
+| 61 | [Words import](61-words-import.md) — paste words on New topic, create a draft topic with empty words in packs of 5, download/fill an UPDATE script, activate after validation | Specced | 28–31 |
 | 62 | [Random Practice](archive/mission-9/62-random-practice.md) — replaces Free Practice: 8 random words from completed packs × all 5 modes in a shuffled 40-puzzle deck (32 without voice), unlocked at two complete packs | Done — [PR #188](https://github.com/RhaegarC/words-wizard/pull/188) merged | 07–09, 34, 45 |
 
-Features 57, 58 and 62 live in `archive/mission-9/`; features 59–61 remain beside this index.
+Features 57, 58, 59, 60 and 62 live in `archive/mission-9/`; feature 61 remains beside this index.
 
 ## Sequencing caveats
 
@@ -130,8 +133,8 @@ Features 57, 58 and 62 live in `archive/mission-9/`; features 59–61 remain bes
   accounting surface, so rebase whichever lands second.
 - **57 changes XP semantics** for the buddy and Profile; **60 changes streak semantics** for
   sessions; **58** only touches shell routing and copy; **59** adds a derived read and Home card.
-- **61 is independent** of the avatar/daily-task work; it touches the Worker config and admin
-  portal and adds no schema.
+- **61 is independent** of the avatar/daily-task work; it adds migration **0009** (draft topics
+  and nullable draft word fields) and touches the admin portal and Worker; no LLM config.
 - **62 is client-only and independent** of 59–61; it replaces the Free Practice picker/flow,
   extends the session plan for 40 puzzle entries, and adds no migration, kind or API change.
 - No new content, avatar art, bucket or deployment workflow.
@@ -141,9 +144,10 @@ Features 57, 58 and 62 live in `archive/mission-9/`; features 59–61 remain bes
 Buying or purchasing buddies; re-selecting a collected Legendary buddy; buddy renaming after
 selection; new avatar art; changing the 0/50/300/900/2000 stage thresholds; a Care Token freeze
 covering streak days; tracking daily tasks in a new table or allowing the client day to define
-tasks; reminders or push notifications; AI-generated word images (only emoji icons); importing
+tasks; reminders or push notifications; AI drafting or any DeepSeek/LLM integration/settings;
+standalone library-only word import; AI-generated word images (only emoji icons); importing
 phrases, pack membership files or spreadsheets; changing the existing word create/edit validation
-rules beyond the import path. For Random Practice: keeping the pack picker or one-pack sessions;
+rules beyond draft NULL allowance and Active validation. For Random Practice: keeping the pack picker or one-pack sessions;
   including unintroduced words; changing the five modes' exercise/hint/feedback rules or other
   session kinds; a new `sessions.kind`, migration or API; anti-adjacency ordering; bonus rewards
   or daily limits; changing the two-complete-pack unlock rule.

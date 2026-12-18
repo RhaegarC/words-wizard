@@ -136,7 +136,7 @@ export const config = {
 - Per-user counters in D1; no telemetry.
 - Vitest unit, model, database, host, and remote tiers; manual E2E.
 - Flat bilingual word schema.
-- Content is AI-assisted and teacher-reviewed.
+- Content is authored and reviewed by teachers in the admin portal and validated against the Cambridge allowlist.
 
 ---
 
