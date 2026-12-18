@@ -127,7 +127,7 @@ For a user and a UTC+8 day range `[start, end)`:
 - PRD [10-PRD-Home.md](../prd/10-PRD-Home.md) (Home card), [20-PRD-Practice.md](../prd/20-PRD-Practice.md)
   / [21-PRD-DailySession.md](../prd/21-PRD-DailySession.md), [22-PRD-Dictation.md](../prd/22-PRD-Dictation.md),
   [23-PRD-TimedChallenge.md](../prd/23-PRD-TimedChallenge.md) and
-  [24-PRD-FreePractice.md](../prd/24-PRD-FreePractice.md) (the task definitions), plus the Appendix
+  [24-PRD-RandomPractice.md](../prd/24-PRD-RandomPractice.md) (the task definitions), plus the Appendix
   screen inventory.
 - `docs/develop/page.md` (Home card) and `docs/develop/worker.md` (the derived endpoint, UTC+8
   rule, no new table); both locale files. No schema change.

@@ -105,7 +105,7 @@ and without seeing the same question pattern every time.
 
 - Both locales rename the hub/landing/labels and add the unlock/disabled reasons and landing
   copy (8 words, 5 modes, 40 puzzles / 32 without voice, Start, Back to practice).
-- PRD module `24-PRD-FreePractice.md` is rewritten as Random Practice, and the screen inventory,
+- PRD module `24-PRD-RandomPractice.md` is rewritten as Random Practice, and the screen inventory,
   empty states and `docs/develop/page.md` describe the new flow.
 
 ## Acceptance criteria
@@ -151,7 +151,7 @@ and without seeing the same question pattern every time.
 
 ## Documentation impact
 
-- PRD [24-PRD-FreePractice.md](../../../prd/24-PRD-FreePractice.md) (renamed/rewritten as Random
+- PRD [24-PRD-RandomPractice.md](../../../prd/24-PRD-RandomPractice.md) (renamed/rewritten as Random
   Practice), [10-PRD-Home.md](../../../prd/10-PRD-Home.md) copy if it names Free Practice, and
   [80-PRD-Appendix.md](../../../prd/80-PRD-Appendix.md) screen inventory (Practice hub, Random Practice
   landing/run, empty/locked states, decision log).
