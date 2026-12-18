@@ -22,8 +22,8 @@ Practice with Random Practice.
   uncollected avatar.
 - **58 UI enhancement:** the shell avatar/name chip is hidden on the four main pages, every
   “your buddy” becomes “my buddy”, and the shared in-app keyboard serves all typed spelling.
-- **59 Daily tasks:** new words, dictation and timed challenge form the three daily tasks on a
-  UTC+8 day, shown on a Home card.
+- **59 Daily tasks:** new words or Random Practice (when the current topic has no new words left),
+  dictation and timed challenge form the three daily tasks on a UTC+8 day, shown on a Home card.
 - **60 Daily-task streak redesign:** a strict consecutive-day streak derived from completed daily
   tasks; six new streak badges replace the three old ones.
 - **61 Words import:** paste a word list in the admin portal; existing words are skipped, DeepSeek
@@ -67,7 +67,7 @@ adds two Worker settings for the LLM API. There is no new content, avatar art or
 | Collection | Reaching 2,000 fed XP marks the buddy **Legendary** and puts it in the view-only collection (portrait + name, out of 8). Once the current buddy is Legendary, **Select new buddy** offers only uncollected avatars; choosing one starts a fresh awake Egg buddy with a new dormancy clock and the avatar's built-in name. Collected buddies cannot be re-selected; when all 8 are collected the collection is complete. |
 | Buddy edits | Initial Character Creation keeps avatar + name; Profile loses the buddy avatar picker and buddy-name editing so the only way to change buddy is reaching Legendary. |
 | UI enhancement | The shell avatar + display-name chip is hidden on the four main routes — Practice hub, My Words, My Buddy and Profile — as on Home; other routes keep it, and the sidebar mini-profile stays. Every visible “your buddy” becomes “my buddy” in both locales (Chinese “你的伙伴” → “我的伙伴”). |
-| Daily tasks | Per **UTC+8** day, derived from existing rows (no new table): a completed daily session (`kind = 'daily'`), a saved dictation record, and a completed timed challenge with at least one answer. All three mark the day done; shown on a Home card with shortcuts; no extra reward beyond the streak. |
+| Daily tasks | Per **UTC+8** day, derived from existing rows (no new table): a completed daily session (`kind = 'daily'`) or, when the current topic has no new words left (every live pack word introduced), a completed Random Practice run (`kind = 'free'`); a saved dictation record; and a completed timed challenge with at least one answer. All three mark the day done; shown on a Home card with shortcuts; no extra reward beyond the streak. |
 | Streak | A streak day is a UTC+8 day with all three daily tasks complete. Current streak is consecutive complete days ending today or yesterday; best streak is the longest run. Strict: no grace pause and no Care Token freeze for streak. Drop the old profile streak columns/data, add daily-task streak columns, start fresh at release (no backfill). Replace the three streak medals with six at **7 / 14 / 30 / 90 / 180 / 365** best-streak days (medal total 15 → 18). |
 | Words import | Two entry points: optional import in **New topic** (new words split in order into packs of 5 numbered bilingual titles, atomic with the topic) and **Import words** on the Words screen (library-only). Plain-text input split on spaces, commas or `/`; existing and duplicate headwords ignored; max 30 new words. DeepSeek drafts full bilingual word records and an emoji icon in chunks of 5 with per-row retry; teacher edits/removes drafts and saves atomically through the portal. Two new Worker settings: `LLM_API_ENDPOINT` and secret `LLM_API_KEY`. |
 | Random Practice entry | Visible rename of Free Practice to **Random Practice**; the hub card opens a landing with Start/Back and the old pack picker is removed. Internal `session-free*` routes and `sessions.kind = 'free'` stay unchanged. |
@@ -87,7 +87,8 @@ adds two Worker settings for the LLM API. There is no new content, avatar art or
 - [x] The shell identity chip is hidden on Practice hub, My Words, My Buddy and Profile; every
       visible “your buddy” is “my buddy” in both locales; docs tests cover the copy.
 - [ ] Daily tasks show on Home for the UTC+8 day from existing rows, with the three shortcuts and
-      the completed state; no new table; no extra reward.
+      the completed state (task 1 accepts a daily session or, when the current topic has no new
+      words left, a Random Practice run); no new table; no extra reward.
 - [ ] The old streak columns/data and old streak medals are gone; daily-task current/best streak
       advances on completed UTC+8 days (fresh at release), ignores Care Token freezes; six new
       streak badges unlock at 7/14/30/90/180/365 best-streak days in both locales.
@@ -112,7 +113,7 @@ Mission 8 ends at feature 56, so Mission 9 claims **57 onwards**.
 |---|---------|--------|------------|
 | 57 | [Buddy collection and feeding](archive/mission-9/57-buddy-collection.md) — wallet XP, feeding progress, Legendary collection, new-buddy selection | Done — [PR #185](https://github.com/RhaegarC/words-wizard/pull/185) merged | 07–09, 11, 38 |
 | 58 | [UI enhancement](archive/mission-9/58-ui-enhancement.md) — hide the profile chip on four main pages, rename “your buddy” to “my buddy”, and use the shared in-app keyboard for all typed spelling | Done — [PR #186](https://github.com/RhaegarC/words-wizard/pull/186) merged | 11, 38, 56 |
-| 59 | [Daily tasks](59-daily-tasks.md) — new words, dictation and timed challenge per UTC+8 day on a Home card | Specced | 42, 53 |
+| 59 | [Daily tasks](59-daily-tasks.md) — new words or Random Practice, dictation and timed challenge per UTC+8 day on a Home card | Specced | 42, 53 |
 | 60 | [Daily-task streak redesign](60-streak-redesign.md) — strict daily-task streak and six new streak badges | Specced | 37, 59 |
 | 61 | [Words import](61-words-import.md) — DeepSeek-drafted word import in the admin portal, with packs of 5 during topic creation | Specced | 28–31 |
 | 62 | [Random Practice](62-random-practice.md) — replaces Free Practice: 8 random words from completed packs × all 5 modes in a shuffled 40-puzzle deck (32 without voice), unlocked at two complete packs | In review — [PR #188](https://github.com/RhaegarC/words-wizard/pull/188) | 07–09, 34, 45 |

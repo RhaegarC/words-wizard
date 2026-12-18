@@ -8,8 +8,8 @@
 ## Summary
 
 Replace the current practice-based streak with a strict **daily-task streak** and rebuild the
-streak badges around it. A streak day is a UTC+8 day whose three daily tasks (new words, dictation
-and timed challenge) are all complete. The old 7-day grace pause and Care Token freeze no longer
+streak badges around it. A streak day is a UTC+8 day whose three daily tasks (new words or Random
+Practice, dictation and timed challenge) are all complete. The old 7-day grace pause and Care Token freeze no longer
 apply to the streak; Care Tokens still cover buddy dormancy. The old profile streak columns and
 data are dropped and replaced by daily-task streak columns that start fresh at release. The three
 old streak medals (3/7/30 days) are removed and six new streak badges unlock at **7, 14, 30, 90,
@@ -26,7 +26,8 @@ earn a badge at one week, two weeks, one month, three months, six months and one
 ### Definition
 
 - **Streak day:** a UTC+8 day in which all three daily tasks of feature 59 are complete
-  (`new words` daily session + saved dictation + timed challenge with at least one answer).
+  (new words or, when the current topic has no new words left, Random Practice + saved dictation +
+  timed challenge with at least one answer).
 - **Current streak:** the number of consecutive complete UTC+8 days ending today, or ending
   yesterday while today is still in progress (not yet complete); if the most recent complete day
   is older than yesterday, the current streak shows 0. Today becoming complete increments the
