@@ -1,10 +1,10 @@
 # Feature 62 — Random Practice
 
-> Priority: Medium · Mission 9 · **Status: In review — [PR #188](https://github.com/RhaegarC/words-wizard/pull/188)**
+> Priority: Medium · Mission 9 · **Status: Done — merged in [PR #188](https://github.com/RhaegarC/words-wizard/pull/188)**
 > Depends on: 07–09 (session engine and progression), 34 (Free Practice), 45 (random Free
 > Practice nonce and mode shuffling).
 > Blocks: none.
-> Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
+> Source of truth: [Mission 9 sprint](../../00-mission-9-sprint.md).
 
 ## Summary
 
@@ -151,9 +151,9 @@ and without seeing the same question pattern every time.
 
 ## Documentation impact
 
-- PRD [24-PRD-FreePractice.md](../prd/24-PRD-FreePractice.md) (renamed/rewritten as Random
-  Practice), [10-PRD-Home.md](../prd/10-PRD-Home.md) copy if it names Free Practice, and
-  [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md) screen inventory (Practice hub, Random Practice
+- PRD [24-PRD-FreePractice.md](../../../prd/24-PRD-FreePractice.md) (renamed/rewritten as Random
+  Practice), [10-PRD-Home.md](../../../prd/10-PRD-Home.md) copy if it names Free Practice, and
+  [80-PRD-Appendix.md](../../../prd/80-PRD-Appendix.md) screen inventory (Practice hub, Random Practice
   landing/run, empty/locked states, decision log).
 - `docs/develop/page.md` (landing, plan/deck, unlock and nonce) and `docs/develop/profile.md` if
   the session history description names the old flow; both locale files.
