@@ -255,7 +255,6 @@ export function SessionProvider({
         sessionNow.current,
         kind,
         getContentMeta().contentVersion,
-        undefined,
         kind === "free" ? practiceNonce : undefined,
       ),
     [kind, profile.id, practiceNonce],

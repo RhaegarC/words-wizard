@@ -52,9 +52,9 @@ adds two Worker settings for the LLM API. There is no new content, avatar art or
   Topics/Word forms, and the 8 bundled avatars with their built-in names.
 - **Worker configuration:** Hono routes, `WorkerEnv` bindings/vars and secrets, and host tests
   backed by `wrangler dev`.
-- **Free Practice (34, 45):** the one-pack picker, introduced-pack words and pack cards, the
-  `kind = 'free'` session with full accounting, and the per-mount nonce that reshuffles a Free
-  Practice run; `assignSessionWords(..., randomizeModes)` and the session plan/reducer.
+- **Random Practice (34, 45, 62):** the landing, completed-pack pool, sampled words and shuffled
+  40/32-puzzle deck, the `kind = 'free'` session with full accounting, and the per-mount nonce that
+  reshuffles each run; the session plan/reducer.
 
 ## Locked scope and decisions
 
