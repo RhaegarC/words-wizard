@@ -1,6 +1,6 @@
 # Feature 57 — Buddy collection and feeding
 
-> Priority: Medium · Mission 9 · **Status: In review**
+> Priority: Medium · Mission 9 · **Status: In review — [PR #185](https://github.com/RhaegarC/words-wizard/pull/185)**
 > Depends on: 07–09 (session accounting and XP), 11 (the buddy and Home stage), 38 (Profile and the
 > profile link).
 > Blocks: none.
