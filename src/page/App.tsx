@@ -131,7 +131,7 @@ async function boot(deps: BootDeps): Promise<BootOutcome> {
   return { result, legacyImport }
 }
 
-/** The session family a route belongs to; a free pack gets its own mount. */
+/** The session family a route belongs to; Random Practice gets its own mount. */
 function sessionProviderKey(route: Route): string {
   if (
     route.id === "review" ||
@@ -484,7 +484,7 @@ export default function App() {
         </ChallengeProvider>
       ) : inSession && profile ? (
         <SessionProvider
-          // A switch between session families or free packs starts clean.
+          // A switch between session families starts clean.
           key={sessionProviderKey(route)}
           profile={profile}
           route={route}

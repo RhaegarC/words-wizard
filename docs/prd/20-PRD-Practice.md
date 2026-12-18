@@ -10,7 +10,7 @@ The Practice nav opens the Practice hub. It offers five cards, in this order:
 1. Daily session — [21 Daily Session](21-PRD-DailySession.md)
 2. Dictation — [22 Dictation](22-PRD-Dictation.md)
 3. Timed challenge — [23 Timed Challenge](23-PRD-TimedChallenge.md)
-4. Random Practice — [24 Random Practice](24-PRD-FreePractice.md)
+4. Random Practice — [24 Random Practice](24-PRD-RandomPractice.md)
 5. Topic Exam — [25 Topic Exam](25-PRD-TopicExam.md)
 
 Each card's eligibility and disabled reason live in its module document. The rules below apply to

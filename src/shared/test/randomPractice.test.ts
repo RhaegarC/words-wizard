@@ -110,7 +110,7 @@ function combinedIntroductions(
   return groups.flat()
 }
 
-const SEED = sessionSeed("oid-1", NOW, "free", "dev", undefined, "run-a")
+const SEED = sessionSeed("oid-1", NOW, "free", "dev", "run-a")
 
 function build(
   overrides: Partial<Parameters<typeof buildRandomPractice>[0]> = {},

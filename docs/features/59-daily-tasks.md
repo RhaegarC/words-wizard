@@ -9,7 +9,8 @@
 
 Every UTC+8 calendar day has three tasks for the child:
 
-1. **New words** — complete a daily session.
+1. **New words or Random Practice** — complete a daily session, or — when the current topic has
+   no new words left — complete a Random Practice run.
 2. **Dictation** — save a dictation record (with its photo).
 3. **Timed challenge** — complete a challenge run with at least one submitted answer.
 
@@ -40,27 +41,39 @@ For a user and a UTC+8 day range `[start, end)`:
 
 | Task | Counts as done when | Does not count |
 |---|---|---|
-| **New words** | `sessions` has a row for the user with `kind = 'daily'` and `finished_at ∈ [start, end)` | Free Practice (`kind = 'free'`), Monthly Review (`kind = 'monthly'`), abandoned sessions |
+| **New words or Random Practice** | `sessions` has a row for the user with `kind = 'daily'` and `finished_at ∈ [start, end)`, **or** the current topic has no new words left and `sessions` has a row with `kind = 'free'` and `finished_at ∈ [start, end)` | Monthly Review (`kind = 'monthly'`), abandoned sessions, and a Random Practice run (`kind = 'free'`) while the current topic still has an unintroduced word |
 | **Dictation** | `dictation_sessions` has a row for the user with `created_at ∈ [start, end)` (photo uploaded, record saved) | abandoned dictations; a deleted dictation record stops counting |
 | **Timed challenge** | `challenge_sessions` has a row for the user with `finished_at ∈ [start, end)` and `correct_count + incorrect_count > 0` | zero-answer timeouts; abandoned runs |
 
 - A daily session is only committed when a run completed; a repeat-practice daily session
-  (`kind = 'daily'`) counts. The task label is **New words** even though a repeat daily session
-  also completes it.
+  (`kind = 'daily'`) counts. The task label is **New words or Random Practice** even though a
+  repeat daily session also completes it.
+- **Task 1's no-new-words condition:** the current topic has no new words left when every word in
+  every live pack of the profile's current topic has a pack-introduction row for the user — the
+  same fully-introduced rule as sequential pack unlock/Random Practice. A profile with no current
+  topic, or a topic with any unintroduced live pack word, does not meet it. A Random Practice run
+  completed while new words remain counts for XP, progress and history as usual, but does not tick
+  task 1.
 - A day is **complete** only when all three tasks are done.
 - Completion is computed when read, not stored: today's card always reflects the current rows.
 
 ### Server read and Home card
 
-- Add an owner-scoped read, e.g. `GET /v1/me/daily-tasks`, returning today's UTC+8 `day` and the
-  three booleans (`newWords`, `dictation`, `challenge`), `completedCount` and `done` (all three).
-  The Worker computes `now`/the day, queries the three existing tables (indexed by user + time
-  where needed) and answers `no-store`. No migration, no new table, no change to the save payloads
-  of sessions/dictations/challenges.
+- Add an owner-scoped read, e.g. `GET /v1/me/daily-tasks`, returning today's UTC+8 `day`, the
+  three booleans (`newWords`, `dictation`, `challenge`), `completedCount`, `done` (all three) and
+  `noNewWords` (the current topic has no new words left). The `newWords` boolean covers either
+  task-1 path. The Worker computes `now`/the day, queries the existing activity tables (indexed by
+  user + time where needed) plus `profiles.current_topic_id`, the current topic's live packs and
+  `pack_words`, and the user's `pack_introductions` for the `noNewWords` check, and answers
+  `no-store`. Archived packs are excluded. No migration, no new table, no change to the save
+  payloads of sessions/dictations/challenges.
 - **Home card:** a new card next to the existing Home content (below the hero/today's session area,
   above the feature cards) titled **Daily tasks** with the three rows:
   - each row has a task label, a done/not-done mark and a shortcut control to its activity:
-    - New words → the daily session entry (same route as the Home Practice button);
+    - New words or Random Practice → the daily session entry (same route as the Home Practice
+      button) while new words remain; when `noNewWords` is true and the current topic has at least
+      two live packs, the Random Practice landing (`#/session/free`) instead; a single-pack topic
+      keeps the daily session entry (Random Practice is still locked there);
     - Dictation → `#/session/dictation`;
     - Timed challenge → `#/session/challenge`;
   - the card header shows progress (e.g. `1/3`) and a completed visual state when all three are
@@ -69,8 +82,8 @@ For a user and a UTC+8 day range `[start, end)`:
     activity (the route remount/refresh re-reads the endpoint);
   - loading/error states follow Home's existing patterns (a small loading placeholder; a retry
     affordance on failure without blocking the rest of Home).
-- New copy in both locales: `dailyTasks.title`, task labels (New words / Dictation / Timed
-  challenge), the completed label and the shortcut button labels.
+- New copy in both locales: `dailyTasks.title`, task labels (New words or Random Practice /
+  Dictation / Timed challenge), the completed label and the shortcut button labels.
 - No changes to the Dictation or Challenge landing/summary flows; their existing disabled reasons
   still apply when a shortcut is opened.
 
@@ -78,8 +91,10 @@ For a user and a UTC+8 day range `[start, end)`:
 
 - [ ] The three tasks use a **UTC+8** calendar day computed from stored timestamps in the Worker;
       the client timezone/localDate does not affect completion.
-- [ ] New words counts a completed daily session (`kind = 'daily'`); Free Practice and Monthly
-      Review do not count.
+- [ ] New words or Random Practice counts a completed daily session (`kind = 'daily'`) or, when
+      the current topic has no new words left (every live pack word introduced), a completed
+      Random Practice run (`kind = 'free'`); a Random Practice run while new words remain and
+      Monthly Review do not count.
 - [ ] Dictation counts a saved dictation record; abandoned runs do not, and a deleted record no
       longer counts.
 - [ ] Timed challenge counts a completed challenge with at least one answer; zero-answer timeouts
@@ -96,10 +111,13 @@ For a user and a UTC+8 day range `[start, end)`:
   (e.g. 15:59:59 UTC = 23:59:59 UTC+8 same day; 16:00 UTC = next day), month/year rollover, and
   task label/complete logic.
 - **Model/Database** — no schema change; existing model tests stay green.
-- **Host** — `GET /v1/me/daily-tasks` for a user with seeded rows: each task alone counts; Free
-  Practice/Monthly Review rows do not satisfy New words; zero-answer challenge does not satisfy
-  Timed challenge; a deleted dictation stops counting; rows on the previous/next UTC+8 day do not
-  count at the boundary; unauthenticated is 401 and another user's rows are never included.
+- **Host** — `GET /v1/me/daily-tasks` for a user with seeded rows: each task alone counts; a
+  `kind = 'free'` run satisfies New words or Random Practice when all live pack words of the
+  current topic are introduced (`noNewWords` true) and does not satisfy it while any current-topic
+  word is still unintroduced; a `kind = 'monthly'` row never satisfies it; no topic leaves
+  `noNewWords` false; zero-answer challenge does not satisfy Timed challenge; a deleted dictation
+  stops counting; rows on the previous/next UTC+8 day do not count at the boundary; unauthenticated
+  is 401 and another user's rows are never included.
 - **Page** — no DOM renderer; `pnpm typecheck` guards the Home card and provider read; the manual
   check completes each activity and confirms the card updates on return, including completing all
   three.
@@ -107,9 +125,10 @@ For a user and a UTC+8 day range `[start, end)`:
 ## Documentation impact
 
 - PRD [10-PRD-Home.md](../prd/10-PRD-Home.md) (Home card), [20-PRD-Practice.md](../prd/20-PRD-Practice.md)
-  / [21-PRD-DailySession.md](../prd/21-PRD-DailySession.md), [22-PRD-Dictation.md](../prd/22-PRD-Dictation.md)
-  and [23-PRD-TimedChallenge.md](../prd/23-PRD-TimedChallenge.md) (the task definitions), plus the
-  Appendix screen inventory.
+  / [21-PRD-DailySession.md](../prd/21-PRD-DailySession.md), [22-PRD-Dictation.md](../prd/22-PRD-Dictation.md),
+  [23-PRD-TimedChallenge.md](../prd/23-PRD-TimedChallenge.md) and
+  [24-PRD-RandomPractice.md](../prd/24-PRD-RandomPractice.md) (the task definitions), plus the Appendix
+  screen inventory.
 - `docs/develop/page.md` (Home card) and `docs/develop/worker.md` (the derived endpoint, UTC+8
   rule, no new table); both locale files. No schema change.
 
@@ -125,10 +144,16 @@ For a user and a UTC+8 day range `[start, end)`:
   dictation saved before release) show as done; this is intended.
 - **No extra reward.** Children may expect a reward; the card and copy should present the streak
   as the outcome rather than inventing XP/Care Tokens.
+- **No-new-words check.** The Worker's `noNewWords` join must read live packs and live pack words
+  of the current topic plus the user's introductions; a stale boot value could let the earlier
+  state persist until the Home card re-reads. A topic with a single completed pack has no daily new
+  words and Random Practice is still locked (two completed packs required), so task 1 cannot be
+  completed there until a second pack or more content exists.
 
 ## Out of scope
 
 Storing daily-task rows in a new table; extra XP/Care Token rewards or badges for daily tasks;
 reminders/notifications; making daily tasks editable or resetting them manually; changing the
-three activity flows, their save payloads or the daily-session selection; changing the streak
-calculation (feature 60) or the Home layout beyond adding the card.
+three activity flows, their save payloads or the daily-session selection; counting a Random
+Practice run while current-topic new words remain; changing the streak calculation (feature 60) or
+the Home layout beyond adding the card.

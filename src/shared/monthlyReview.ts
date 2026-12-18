@@ -118,7 +118,7 @@ export function buildReview(input: BuildReviewInput): SessionPlan {
     input.words,
     config.monthlyReview.cap,
   ).map((wordId) => ({ wordId, kind: "review" as const }))
-  const words = assignSessionWords(entries, input.seed, input.speechAvailable)
+  const words = assignSessionWords(entries, input.speechAvailable)
 
   // A review introduces no words; it only revisits progress rows.
   return { words, caughtUp: words.length === 0, introductions: [] }
