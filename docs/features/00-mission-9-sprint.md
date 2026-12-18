@@ -119,7 +119,7 @@ Mission 8 ends at feature 56, so Mission 9 claims **57 onwards**.
 | 58 | [UI enhancement](archive/mission-9/58-ui-enhancement.md) — hide the profile chip on four main pages, rename “your buddy” to “my buddy”, and use the shared in-app keyboard for all typed spelling | Done — [PR #186](https://github.com/RhaegarC/words-wizard/pull/186) merged | 11, 38, 56 |
 | 59 | [Daily tasks](archive/mission-9/59-daily-tasks.md) — new words or Random Practice, dictation and timed challenge per UTC+8 day on a Home card | Done — [PR #190](https://github.com/RhaegarC/words-wizard/pull/190) merged | 42, 53 |
 | 60 | [Daily-task streak redesign](archive/mission-9/60-streak-redesign.md) — strict daily-task streak and six new streak badges | Done — [PR #191](https://github.com/RhaegarC/words-wizard/pull/191) merged | 37, 59 |
-| 61 | [Words import](61-words-import.md) — paste words on New topic, create a draft topic with empty words in packs of 5, download/fill an UPDATE script, activate after validation | In review | 28–31 |
+| 61 | [Words import](61-words-import.md) — paste words on New topic, create a draft topic with empty words in packs of 5, download/fill an UPDATE script, activate after validation | In review — [PR #193](https://github.com/RhaegarC/words-wizard/pull/193) | 28–31 |
 | 62 | [Random Practice](archive/mission-9/62-random-practice.md) — replaces Free Practice: 8 random words from completed packs × all 5 modes in a shuffled 40-puzzle deck (32 without voice), unlocked at two complete packs | Done — [PR #188](https://github.com/RhaegarC/words-wizard/pull/188) merged | 07–09, 34, 45 |
 
 Features 57, 58, 59, 60 and 62 live in `archive/mission-9/`; feature 61 remains beside this index.

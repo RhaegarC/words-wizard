@@ -1,6 +1,6 @@
 # Feature 61 — Words import
 
-> Priority: High · Mission 9 · **Status: In review**
+> Priority: High · Mission 9 · **Status: In review — [PR #193](https://github.com/RhaegarC/words-wizard/pull/193)**
 > Depends on: 28–31 (admin portal, word library, word writes and images), 25 (word schema and
 > validation).
 > Blocks: none.
