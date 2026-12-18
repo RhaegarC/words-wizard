@@ -14,7 +14,6 @@ export const config = {
     { id: "legendary", minXp: 2000 },
   ],
   dormancy: { sleepyDay: 4, sleepDay: 7, vitalityPerDay: 15 },
-  streak: { graceDays: 7, tokenCoversDays: 1 },
   careTokens: {
     sessionsPerToken: 5,
     cap: 3,

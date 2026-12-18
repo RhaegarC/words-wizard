@@ -10,13 +10,22 @@ import type { D1Database } from "./d1"
  * activity rows. Nothing is stored; a fresh read always reflects the current
  * rows on the fixed UTC+8 day.
  */
-export async function readDailyTasks(
+export interface DayFacts {
+  hasDailySession: boolean
+  hasFreeSession: boolean
+  hasDictation: boolean
+  hasChallenge: boolean
+  noNewWords: boolean
+}
+
+/** The existing rows of one UTC+8 day, before the pure completion rule. */
+export async function readDayFacts(
   db: D1Database,
   oid: string,
   currentTopicId: string | null,
-  now: number,
-): Promise<DailyTasks> {
-  const { start, end } = utc8DayRange(now)
+  timestamp: number,
+): Promise<DayFacts> {
+  const { start, end } = utc8DayRange(timestamp)
 
   const [sessions, dictation, challenge] = await Promise.all([
     db
@@ -78,12 +87,22 @@ export async function readDailyTasks(
     noNewWords = missing === null
   }
 
-  return buildDailyTasks({
-    now,
+  return {
     hasDailySession: kinds.has("daily"),
     hasFreeSession: kinds.has("free"),
     noNewWords,
     hasDictation: dictation !== null,
     hasChallenge: challenge !== null,
-  })
+  }
+}
+
+export async function readDailyTasks(
+  db: D1Database,
+  oid: string,
+  currentTopicId: string | null,
+  now: number,
+): Promise<DailyTasks> {
+  const facts = await readDayFacts(db, oid, currentTopicId, now)
+
+  return buildDailyTasks({ now, ...facts })
 }

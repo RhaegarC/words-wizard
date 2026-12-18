@@ -108,9 +108,10 @@ export interface Profile {
   careTokens: number
   sessionsSinceLastToken: number
   completedSessions: number
+  /** Feature 60: effective current daily-task streak from the server. */
   streakCount: number
+  /** Feature 60: longest daily-task streak ever, monotonic. */
   bestStreak: number
-  lastStreakDate: string | null
   lastMonthlyReviewAt: number | null
   locale: Locale
   /** Token-derived; stored for Mission 3, not displayed in Mission 2. */

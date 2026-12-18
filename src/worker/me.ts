@@ -36,6 +36,7 @@ import {
   type DictationRow,
 } from "./db/dictation"
 import { readDailyTasks } from "./db/dailyTasks"
+import { streakUpdateForActivity } from "./db/dailyStreak"
 import { registerOwnerDictationReviewRoutes } from "./dictationReview"
 import { readExamStates, readTopicExam, submitExam } from "./db/exams"
 import {
@@ -472,8 +473,25 @@ export function registerMeRoutes(
       created_at: now,
     }
 
+    const profile = await readProfile(db, oid)
+    const streakUpdate =
+      profile === null
+        ? null
+        : await streakUpdateForActivity(
+            db,
+            oid,
+            profile.current_topic_id,
+            {
+              count: profile.daily_streak_count,
+              best: profile.daily_best_streak,
+              lastDate: profile.daily_last_complete_date,
+            },
+            row.created_at,
+            { dictation: true },
+          )
+
     try {
-      if (await insertDictation(db, row)) {
+      if (await insertDictation(db, row, streakUpdate)) {
         return c.json(toDictationRecord(row), 201)
       }
     } catch (caught) {

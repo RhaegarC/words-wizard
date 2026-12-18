@@ -28,7 +28,19 @@ export const MEDAL_TIERS = ["bronze", "silver", "gold"] as const
 
 export type MedalTier = (typeof MEDAL_TIERS)[number]
 
-export type BadgeTier = MedalTier | "trophy"
+/** The streak category has six ordered tiers instead of bronze/silver/gold. */
+export const STREAK_TIERS = [
+  "week1",
+  "week2",
+  "month1",
+  "month3",
+  "month6",
+  "year1",
+] as const
+
+export type StreakTier = (typeof STREAK_TIERS)[number]
+
+export type BadgeTier = MedalTier | StreakTier | "trophy"
 
 export interface BadgeFacts {
   /** Cumulative `word.learned` metric, never a live Collection count. */
@@ -47,7 +59,7 @@ export type BadgeFactKey = keyof BadgeFacts
 export interface BadgeDefinition {
   id: string
   category: BadgeCategory
-  /** Medals are bronze → gold; a topic trophy has no tier. */
+  /** Four categories use bronze → gold; streak has six tiers; a trophy has none. */
   tier: BadgeTier
   /** `null` on a trophy: it completes, it does not count. */
   threshold: number | null
@@ -57,7 +69,7 @@ export interface BadgeDefinition {
 }
 
 /**
- * The fifteen static medals, in catalogue order. Trophies are appended per
+ * The eighteen static medals, in catalogue order. Trophies are appended per
  * live topic by `buildBadgeCatalogue`.
  */
 export const MEDAL_DEFINITIONS: readonly BadgeDefinition[] = [
@@ -67,9 +79,12 @@ export const MEDAL_DEFINITIONS: readonly BadgeDefinition[] = [
   { id: "mastery.bronze", category: "mastery", tier: "bronze", threshold: 1, fact: "wordsMastered" },
   { id: "mastery.silver", category: "mastery", tier: "silver", threshold: 10, fact: "wordsMastered" },
   { id: "mastery.gold", category: "mastery", tier: "gold", threshold: 50, fact: "wordsMastered" },
-  { id: "streak.bronze", category: "streak", tier: "bronze", threshold: 3, fact: "bestStreak" },
-  { id: "streak.silver", category: "streak", tier: "silver", threshold: 7, fact: "bestStreak" },
-  { id: "streak.gold", category: "streak", tier: "gold", threshold: 30, fact: "bestStreak" },
+  { id: "streak.week1", category: "streak", tier: "week1", threshold: 7, fact: "bestStreak" },
+  { id: "streak.week2", category: "streak", tier: "week2", threshold: 14, fact: "bestStreak" },
+  { id: "streak.month1", category: "streak", tier: "month1", threshold: 30, fact: "bestStreak" },
+  { id: "streak.month3", category: "streak", tier: "month3", threshold: 90, fact: "bestStreak" },
+  { id: "streak.month6", category: "streak", tier: "month6", threshold: 180, fact: "bestStreak" },
+  { id: "streak.year1", category: "streak", tier: "year1", threshold: 365, fact: "bestStreak" },
   { id: "sessions.bronze", category: "sessions", tier: "bronze", threshold: 10, fact: "completedSessions" },
   { id: "sessions.silver", category: "sessions", tier: "silver", threshold: 50, fact: "completedSessions" },
   { id: "sessions.gold", category: "sessions", tier: "gold", threshold: 100, fact: "completedSessions" },
@@ -184,10 +199,16 @@ export function badgeProgress(
   return { current, target, remaining: target - current }
 }
 
-const TIER_RANK: Readonly<Record<MedalTier, number>> = {
+const TIER_RANK: Readonly<Record<MedalTier | StreakTier, number>> = {
   bronze: 0,
   silver: 1,
   gold: 2,
+  week1: 3,
+  week2: 4,
+  month1: 5,
+  month3: 6,
+  month6: 7,
+  year1: 8,
 }
 
 /**
@@ -303,7 +324,9 @@ export function factsAfterSession(
   return {
     wordsLearned: before.wordsLearned + delta(METRIC_NAMES.wordLearned),
     wordsMastered: before.wordsMastered + delta(METRIC_NAMES.wordMastered),
-    bestStreak: commit.profile.bestStreak ?? before.bestStreak,
+    // The server owns streak advancement (it reads all three daily tasks);
+    // a client session commit never carries streak fields.
+    bestStreak: before.bestStreak,
     completedSessions:
       commit.profile.completedSessions ?? before.completedSessions,
     monthlyReviews:

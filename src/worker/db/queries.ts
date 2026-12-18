@@ -4,7 +4,10 @@ import {
   isBuddyLegendary,
 } from "../../shared/buddy"
 import { spendOnFreeze, spendOnQuickWake } from "../../shared/character"
+import { effectiveDailyStreak } from "../../shared/dailyStreak"
+import { utc8DayKey } from "../../shared/dailyTasks"
 import { deriveStage } from "../../shared/progression"
+import { streakUpdateForActivity, streakUpdateStatement } from "./dailyStreak"
 import type {
   CareAction,
   MeResponse,
@@ -83,9 +86,9 @@ export interface ProfileRow {
   care_tokens: number
   sessions_since_last_token: number
   completed_sessions: number
-  streak_count: number
-  best_streak: number
-  last_streak_date: string | null
+  daily_streak_count: number
+  daily_best_streak: number
+  daily_last_complete_date: string | null
   last_monthly_review_at: number | null
   locale: string
   role: string
@@ -142,8 +145,17 @@ function toBuddyRecord(row: BuddyRow): BuddyRecord {
 export function toServerProfile(
   row: ProfileRow,
   buddies: readonly BuddyRow[] = [],
+  now = Date.now(),
 ): ServerProfile {
   const current = buddies.find((buddy) => buddy.avatar_id === row.avatar)
+  const streak = effectiveDailyStreak(
+    {
+      count: row.daily_streak_count,
+      best: row.daily_best_streak,
+      lastDate: row.daily_last_complete_date,
+    },
+    utc8DayKey(now),
+  )
 
   return {
     name: row.character_name,
@@ -158,9 +170,8 @@ export function toServerProfile(
     careTokens: row.care_tokens,
     sessionsSinceLastToken: row.sessions_since_last_token,
     completedSessions: row.completed_sessions,
-    streakCount: row.streak_count,
-    bestStreak: row.best_streak,
-    lastStreakDate: row.last_streak_date,
+    streakCount: streak.streakCount,
+    bestStreak: streak.bestStreak,
     lastMonthlyReviewAt: row.last_monthly_review_at,
     locale: row.locale === "zh" ? "zh" : "en",
     role: toRole(row.role),
@@ -222,8 +233,9 @@ WHERE user_id = ? AND role <> ?`
 const INSERT_PROFILE = `INSERT OR IGNORE INTO profiles (
   user_id, character_name, avatar, current_topic_id, xp, created_at,
   last_practice_at, last_wake_at, frozen_days, care_tokens,
-  sessions_since_last_token, completed_sessions, streak_count, best_streak,
-  last_streak_date, last_monthly_review_at, locale, role
+  sessions_since_last_token, completed_sessions, daily_streak_count,
+  daily_best_streak, daily_last_complete_date, last_monthly_review_at,
+  locale, role
 ) VALUES (?, ?, ?, ?, 0, ?, ?, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, ?, ?)`
 
 const INSERT_FIRST_BUDDY = `INSERT OR IGNORE INTO buddies (
@@ -272,7 +284,7 @@ WHERE user_id = ? AND name = ? AND changes() = 1`
 
 const UPDATE_CARE_PROFILE = `UPDATE profiles
 SET care_tokens = ?, sessions_since_last_token = ?, last_wake_at = ?,
-    frozen_days = ?, streak_count = ?, best_streak = ?, last_streak_date = ?
+    frozen_days = ?
 WHERE user_id = ? AND changes() = 1`
 
 /**
@@ -300,9 +312,9 @@ export async function readProfile(
     .prepare(
       `SELECT user_id, character_name, avatar, current_topic_id, xp, created_at,
               last_practice_at, last_wake_at, frozen_days, care_tokens,
-              sessions_since_last_token, completed_sessions, streak_count,
-              best_streak, last_streak_date, last_monthly_review_at, locale,
-              role, user_avatar_key
+              sessions_since_last_token, completed_sessions, daily_streak_count,
+              daily_best_streak, daily_last_complete_date, last_monthly_review_at,
+              locale, role, user_avatar_key
          FROM profiles WHERE user_id = ?`,
     )
     .bind(oid)
@@ -347,7 +359,7 @@ export async function readUser(
     .first<UserRow>()
 }
 
-export async function readMe(db: D1Database, oid: string) {
+export async function readMe(db: D1Database, oid: string, now = Date.now()) {
   const [user, profile, buddies, progress, metrics, introductions] =
     await Promise.all([
       readUser(db, oid),
@@ -388,7 +400,7 @@ export async function readMe(db: D1Database, oid: string) {
   return {
     email: user?.email ?? null,
     profile:
-      profile === null ? null : toServerProfile(profile, buddies.results),
+      profile === null ? null : toServerProfile(profile, buddies.results, now),
     progress: progress.results.map(toServerProgress),
     metrics: metrics.results.map(toServerMetric),
     introductions: introductions.results.map(toIntroduction),
@@ -470,7 +482,10 @@ export async function createProfile(
 
   const row = await readProfile(db, oid)
   if (row === null) throw new ProfileNotFoundError()
-  return { created, profile: toServerProfile(row, await readBuddies(db, oid)) }
+  return {
+    created,
+    profile: toServerProfile(row, await readBuddies(db, oid), now),
+  }
 }
 
 export async function patchProfile(
@@ -599,7 +614,6 @@ function progressStatement(
 const UPDATE_PROFILE_COMMIT = `UPDATE profiles SET
   xp = ?, last_practice_at = ?, last_wake_at = ?, frozen_days = ?,
   care_tokens = ?, sessions_since_last_token = ?, completed_sessions = ?,
-  streak_count = ?, best_streak = ?, last_streak_date = ?,
   last_monthly_review_at = ?
 WHERE user_id = ?`
 
@@ -618,9 +632,6 @@ function profileCommitStatement(
       profile.careTokens,
       profile.sessionsSinceLastToken,
       profile.completedSessions,
-      profile.streakCount,
-      profile.bestStreak,
-      profile.lastStreakDate ?? null,
       profile.lastMonthlyReviewAt ?? null,
       oid,
     )
@@ -655,6 +666,24 @@ export async function commitSession(
     throw new UnknownPackWordError()
   }
 
+  const streakNext =
+    payload.session.kind === "daily" || payload.session.kind === "free"
+      ? await streakUpdateForActivity(
+          db,
+          oid,
+          profile.current_topic_id,
+          {
+            count: profile.daily_streak_count,
+            best: profile.daily_best_streak,
+            lastDate: profile.daily_last_complete_date,
+          },
+          payload.session.finishedAt,
+          {
+            daily: payload.session.kind === "daily",
+            free: payload.session.kind === "free",
+          },
+        )
+      : null
   const statements: D1PreparedStatement[] = [
     db.prepare(UPSERT_USER).bind(oid, now, now),
     db
@@ -675,6 +704,10 @@ export async function commitSession(
       ),
     profileCommitStatement(db, oid, payload.profile),
   ]
+
+  if (streakNext !== null) {
+    statements.push(streakUpdateStatement(db, oid, streakNext))
+  }
 
   for (const row of payload.progress) {
     statements.push(progressStatement(db, oid, row))
@@ -701,7 +734,7 @@ export async function commitSession(
   }
 
   await db.batch(statements)
-  return readMe(db, oid)
+  return readMe(db, oid, now)
 }
 
 /* Feature 53 — the timed challenge. */
@@ -764,7 +797,7 @@ export async function commitChallenge(
   if (existing !== null) {
     if (existing.user_id !== oid) throw new NotFoundError()
 
-    return { me: await readMe(db, oid), challenge: toChallengeItem(existing) }
+    return { me: await readMe(db, oid, now), challenge: toChallengeItem(existing) }
   }
 
   const hasAnswers =
@@ -787,6 +820,20 @@ export async function commitChallenge(
   }
 
   const sessionXp = hasAnswers ? payload.session.xpEarned : 0
+  const streakNext = hasAnswers
+    ? await streakUpdateForActivity(
+        db,
+        oid,
+        profile.current_topic_id,
+        {
+          count: profile.daily_streak_count,
+          best: profile.daily_best_streak,
+          lastDate: profile.daily_last_complete_date,
+        },
+        payload.session.finishedAt,
+        { challenge: true },
+      )
+    : null
   const statements: D1PreparedStatement[] = [
     db.prepare(UPSERT_USER).bind(oid, now, now),
     db
@@ -824,6 +871,9 @@ export async function commitChallenge(
 
   if (hasAnswers) {
     statements.push(profileCommitStatement(db, oid, payload.profile))
+    if (streakNext !== null) {
+      statements.push(streakUpdateStatement(db, oid, streakNext))
+    }
 
     for (const row of payload.progress) {
       statements.push(progressStatement(db, oid, row))
@@ -857,14 +907,14 @@ export async function commitChallenge(
     if (raced !== null) {
       if (raced.user_id !== oid) throw new NotFoundError()
 
-      return { me: await readMe(db, oid), challenge: toChallengeItem(raced) }
+      return { me: await readMe(db, oid, now), challenge: toChallengeItem(raced) }
     }
 
     throw error
   }
 
   return {
-    me: await readMe(db, oid),
+    me: await readMe(db, oid, now),
     challenge: {
       id: payload.session.id,
       finishedAt: payload.session.finishedAt,
@@ -993,11 +1043,11 @@ export async function applyCare(
     .bind(oid, eventId)
     .first<{ present: number }>()
 
-  if (seen !== null) return toServerProfile(row, buddies)
+  if (seen !== null) return toServerProfile(row, buddies, now)
 
   // The pure rules take the shared `Profile`; the Worker's row has no id
   // column because the user id is the key. Supply the oid for the type only.
-  const profile = { ...toServerProfile(row, buddies), id: oid }
+  const profile = { ...toServerProfile(row, buddies, now), id: oid }
   const outcome =
     action === "freeze"
       ? spendOnFreeze(profile, now)
@@ -1027,9 +1077,6 @@ export async function applyCare(
         outcome.profile.sessionsSinceLastToken,
         outcome.profile.lastWakeAt,
         outcome.profile.frozenDays,
-        outcome.profile.streakCount,
-        outcome.profile.bestStreak,
-        outcome.profile.lastStreakDate,
         oid,
       ),
   )
@@ -1046,7 +1093,7 @@ export async function applyCare(
 
   const updated = await readProfile(db, oid)
   if (updated === null) throw new ProfileNotFoundError()
-  return toServerProfile(updated, await readBuddies(db, oid))
+  return toServerProfile(updated, await readBuddies(db, oid), now)
 }
 
 const SUBTRACT_WALLET = `UPDATE profiles SET xp = xp - ?
@@ -1231,12 +1278,6 @@ const UPDATE_IMPORT_PROFILE = `UPDATE profiles SET
   care_tokens = MAX(care_tokens, ?),
   sessions_since_last_token = MAX(sessions_since_last_token, ?),
   completed_sessions = MAX(completed_sessions, ?),
-  streak_count = MAX(streak_count, ?),
-  best_streak = MAX(best_streak, ?),
-  last_streak_date = CASE
-    WHEN ? IS NULL THEN last_streak_date
-    WHEN last_streak_date IS NULL THEN ?
-    ELSE MAX(last_streak_date, ?) END,
   last_monthly_review_at = CASE
     WHEN ? IS NULL THEN last_monthly_review_at
     WHEN last_monthly_review_at IS NULL THEN ?
@@ -1332,11 +1373,6 @@ export async function importLegacyData(
         profile.careTokens,
         profile.sessionsSinceLastToken,
         profile.completedSessions,
-        profile.streakCount,
-        profile.bestStreak,
-        profile.lastStreakDate,
-        profile.lastStreakDate,
-        profile.lastStreakDate,
         profile.lastMonthlyReviewAt,
         profile.lastMonthlyReviewAt,
         profile.lastMonthlyReviewAt,

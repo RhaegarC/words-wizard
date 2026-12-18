@@ -44,9 +44,9 @@ frozenDays
 careTokens
 sessionsSinceLastToken   // 0–5
 completedSessions
-streakCount
-bestStreak
-lastStreakDate           // local date key, e.g. '2026-10-21'
+dailyStreakCount         // consecutive complete daily-task days
+dailyBestStreak          // longest run ever, never decreases
+dailyLastCompleteDate    // UTC+8 day key, e.g. '2026-12-18' | null
 lastMonthlyReviewAt      // timestamp | null
 currentTopicId
 locale                   // 'en' | 'zh'
@@ -107,8 +107,9 @@ Wrong answers cost nothing. Re-mastering a demoted word does not award the +10 a
   whichever is latest, minus any frozen days.
 - **Activity means completing a session.** Opening the app, browsing, or changing
   profile changes do not reset `lastPracticeAt` or earn XP.
-- Completing a session resets `lastPracticeAt`, restores vitality, clears `frozenDays`,
-  and updates the streak.
+- Completing a session resets `lastPracticeAt`, restores vitality, and clears `frozenDays`.
+  The daily-task streak is separate: the Worker advances it when the day's third task is saved
+  (§7.1, feature 60).
 - Day 4–5: the character shows a **sleepy** warning in-app.
 - Day 7+: the character is **asleep / hibernating** (never dead).
 - It can be revived by completing one short practice session (free) or by spending
@@ -127,11 +128,9 @@ One token type, one currency, two spend options.
 >
 > **Spending (two uses, same currency):**
 > 1. **Freeze** — spend 1 while `state === 'awake' || 'sleepy'`. Covers **one day of
->    both** dormancy and streak:
->    - `frozenDays += 1`, extending the dormancy clock by one day.
->    - If the covered day is a missed day within the 7-day grace window,
->      `streakCount += 1` and `lastStreakDate` is set to the covered day.
->    - Not usable while sleeping; that is quick-wake's job.
+>    dormancy only**: `frozenDays += 1`, extending the dormancy clock by one day. It never
+>    covers, extends or resets the daily-task streak (feature 60). Not usable while sleeping;
+>    that is quick-wake's job.
 > 2. **Quick wake** — spend 1 while sleeping. Sets `lastWakeAt = now` and clears
 >    `frozenDays`. It does **not** change `lastPracticeAt`, XP, streak, session count,
 >    monthly-review clock, or `completedSessions`.
@@ -144,11 +143,22 @@ One token type, one currency, two spend options.
 
 ## Streaks and customization (from §7.1)
 
-- **Streaks:** a gentle counter.
-  - A missed day pauses the streak.
-  - Return within **7 days** and it continues.
-  - After 7 days, the current streak ends and a new one starts; `bestStreak` is kept.
-  - A Care Token can cover one missed day (§7.5).
+- **Daily-task streak (feature 60):** a streak day is a fixed **UTC+8** calendar day on which
+  all three daily tasks of feature 59 are complete (new words or Random Practice, dictation and
+  timed challenge). **Strict:** there is no 7-day grace and a Care Token freeze does not cover a
+  missed streak day.
+  - **Current streak:** consecutive complete UTC+8 days ending today, or ending yesterday while
+    today is still in progress; if the most recent complete day is older, the effective current
+    streak is 0. The stored count catches up at the next complete day.
+  - **Best streak:** the longest consecutive run since the release of feature 60; it never
+    decreases.
+  - The Worker advances the streak atomically when the day's third task is saved (daily session
+    commit, dictation save or challenge commit), using `advanceDailyStreak` for that activity's
+    own day only; past days are never scanned. Migration `0008_daily_task_streak` drops the old
+    streak columns/data and starts every profile at 0 / 0 / null. Session commits no longer carry
+    streak fields; `/v1/me` returns `streakCount` (effective current) and `bestStreak`.
+  - Six streak medals unlock at 7 / 14 / 30 / 90 / 180 / 365 best-streak days, replacing the old
+    3 / 7 / 30 medals (see [50 Profile](50-PRD-Profile.md)).
 - **Character customization:** the first buddy is created with an avatar and name;
   changing buddy is only possible after reaching Legendary (feature 57), and Profile no
   longer offers buddy avatar or name editing. The stage name and progress bar are the

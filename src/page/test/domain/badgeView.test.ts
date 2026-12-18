@@ -63,7 +63,7 @@ describe("badgeCatalogueFor", () => {
     const trophies = catalogue.filter((entry) => entry.tier === "trophy")
 
     expect(trophies.map((entry) => entry.topicId)).toEqual(["t1", "t2"])
-    expect(catalogue).toHaveLength(15 + TOPICS.length)
+    expect(catalogue).toHaveLength(18 + TOPICS.length)
   })
 
   it("keeps a completed topic's trophy after the topic leaves the course", () => {
@@ -115,11 +115,34 @@ describe("badgeCopy", () => {
   })
 })
 
+describe("streak badge copy", () => {
+  it("carries the six streak names and descriptions in both locales", () => {
+    const expected = [
+      ["week1", "One-Week Streak", "连续一周", "7"],
+      ["week2", "Two-Week Streak", "连续两周", "14"],
+      ["month1", "One-Month Streak", "连续一个月", "30"],
+      ["month3", "Three-Month Streak", "连续三个月", "90"],
+      ["month6", "Six-Month Streak", "连续六个月", "180"],
+      ["year1", "One-Year Streak", "连续一年", "365"],
+    ] as const
+
+    for (const [tier, enName, zhName, days] of expected) {
+      expect(en[`badges.streak.${tier}.name`]).toBe(enName)
+      expect(zh[`badges.streak.${tier}.name`]).toBe(zhName)
+      expect(en[`badges.streak.${tier}.description`]).toContain(days)
+      expect(en[`badges.streak.${tier}.description`]).toMatch(/daily tasks/i)
+      expect(zh[`badges.streak.${tier}.description`]).toContain(days)
+      expect(en[`badges.streak.bronze.name`]).toBeUndefined()
+      expect(zh[`badges.streak.gold.description`]).toBeUndefined()
+    }
+  })
+})
+
 describe("badgeCopyForId", () => {
   const t = createTranslator("en", en, en)
 
   it("resolves a medal, a live trophy and an archived trophy", () => {
-    expect(badgeCopyForId("streak.gold", "en", t).name).toBe("Thirty-Day Streak")
+    expect(badgeCopyForId("streak.year1", "en", t).name).toBe("One-Year Streak")
     expect(badgeCopyForId("topic.t2", "en", t).name).toBe("Ocean trophy")
     expect(badgeCopyForId("topic.gone", "en", t).name).toBe("Completed topic")
   })

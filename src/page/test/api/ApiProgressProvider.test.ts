@@ -55,7 +55,6 @@ function serverProfile(overrides: Partial<ServerProfile> = {}): ServerProfile {
     completedSessions: 3,
     streakCount: 4,
     bestStreak: 5,
-    lastStreakDate: "2026-10-30",
     lastMonthlyReviewAt: null,
     locale: "en",
     role: "user",
@@ -110,9 +109,6 @@ function commitPayload(): SessionCommitPayload {
       frozenDays: 0,
       careTokens: 1,
       sessionsSinceLastToken: 3,
-      streakCount: 4,
-      bestStreak: 5,
-      lastStreakDate: "2026-10-30",
     },
     progress: [
       {
@@ -321,7 +317,6 @@ describe("ApiProgressProvider", () => {
       completedSessions: 0,
       streakCount: 0,
       bestStreak: 0,
-      lastStreakDate: null,
       lastMonthlyReviewAt: null,
       locale: "en",
       buddyFedXp: 0,
@@ -392,9 +387,6 @@ describe("ApiProgressProvider", () => {
         careTokens: 1,
         sessionsSinceLastToken: 3,
         completedSessions: 4,
-        streakCount: 4,
-        bestStreak: 5,
-        lastStreakDate: "2026-10-30",
       },
       progress: [
         {

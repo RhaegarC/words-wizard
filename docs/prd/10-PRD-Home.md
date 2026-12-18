@@ -22,8 +22,10 @@ entry point to practice, the buddy, My Words, the topic picker and Profile.
   offers retry without blocking the rest of Home. See [24 Random Practice](24-PRD-RandomPractice.md)
   for task 1's alternative path.
 - **The buddy:** the character's derived state (awake, sleepy or asleep), stage/progress from the
-  current buddy's fed XP, and the streak ([40 My Buddy](40-PRD-MyBuddy.md)). The Sleepy / Sleeping
-  overlay appears over Home when the character is not awake (Appendix A.4).
+  current buddy's fed XP, and the **daily-task streak** ([40 My Buddy](40-PRD-MyBuddy.md)). The
+  streak stat is the server's effective current streak: consecutive UTC+8 days with all three daily
+  tasks complete, ending today or yesterday, otherwise 0; `bestStreak` is the longest run. The
+  Sleepy / Sleeping overlay appears over Home when the character is not awake (Appendix A.4).
 - **Monthly Review card:** shown when a review is due
   ([26 Monthly Review](26-PRD-MonthlyReview.md)).
 - **My Words:** the entry to Collection and Word Book

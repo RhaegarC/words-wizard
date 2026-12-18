@@ -468,6 +468,10 @@ export default function App() {
         <DictationProvider
           key={profile.currentTopicId ?? "no-topic"}
           profile={profile}
+          onProfileUpdated={(next) =>
+            setBoot({ status: "present", profile: next })
+          }
+          onProfileLost={() => setBoot({ status: "absent" })}
         >
           {shell}
         </DictationProvider>

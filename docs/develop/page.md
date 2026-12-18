@@ -309,6 +309,17 @@ client only renders `x/3`, each row's done mark, and shortcuts: task 1 opens `#/
 challenge opens `#/session/challenge`. All three done shows a completed label with no extra reward
 claim. The card's copy lives under the `dailyTasks.*` locale keys in both languages.
 
+## Daily-task streak and badges (feature 60)
+
+Home's top streak stat and My Buddy's streak card display the server's effective daily-task streak
+from `/v1/me` (`streakCount`/`bestStreak`): consecutive UTC+8 days whose three daily tasks are
+complete, ending today or yesterday (0 if older). The client no longer computes a streak in
+`buildSessionCommit` and does not send streak fields; the Worker owns advancement. After a session,
+challenge or dictation save the page re-reads `/v1/me` (the dictation save refreshes the snapshot
+and calls `onProfileUpdated`) so returning to Home shows the new effective streak. A Care Token
+freeze changes buddy dormancy only. The Badges page renders the six ordered streak tiers
+(7/14/30/90/180/365 best-streak days, 18 medals plus topic trophies) from the same `bestStreak`.
+
 ## Word visuals
 
 The child app renders every word visual through `WordArtwork`: the authored image when one exists,

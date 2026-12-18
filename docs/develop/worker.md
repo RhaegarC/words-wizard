@@ -146,9 +146,11 @@ The merge is done in SQL in `src/worker/db/queries.ts`, never read-then-write:
 - `progress` — one `INSERT ... ON CONFLICT(user_id, word_id) DO UPDATE`; the `CASE` keeps the row
   with the higher status rank (`new < learning < mastered`), then higher `strength`, then earlier
   `next_review_at`; a full tie keeps the stored row. `mastery_xp_awarded` is the OR of both.
-- `profiles` — one `UPDATE` using `MAX` for counters and non-null timestamps, a `CASE` that keeps
-  the stored value when the incoming one is `NULL` (otherwise `MAX`) for the nullable timestamps,
-  and a lexicographic `MAX` for `last_streak_date`. Identity columns are absent from the statement.
+- `profiles` — one `UPDATE` using `MAX` for counters and non-null timestamps and a `CASE` that
+  keeps the stored value when the incoming one is `NULL` (otherwise `MAX`) for the nullable
+  timestamps. Feature 60 removed the old streak fields from the payload merge; the daily-task
+  streak columns are never written by a legacy import. Identity columns are absent from the
+  statement.
 - `metrics` — one `INSERT ... ON CONFLICT(user_id, name) DO UPDATE` with `MAX` for the value and a
   conditional `updated_at`.
 
@@ -287,6 +289,40 @@ Feature 59 adds one owner-scoped read under the existing `/v1/me/*` authenticati
   `pack_introductions` row for the caller. A missing profile answers `404 profile_not_found`.
 - **Storage:** derived on every read from existing tables; no new table, migration or save-payload
   change. `src/worker/db/dailyTasks.ts` owns the queries; `src/worker/me.ts` owns the route.
+
+### Daily-task streak
+
+Feature 60 replaces the practice-based streak with a strict daily-task streak on the fixed UTC+8
+day.
+
+- **Schema — migration `0008_daily_task_streak`:** rebuilds `profiles` without `streak_count`,
+  `best_streak` and `last_streak_date`, preserving every other column and row, and adds
+  `daily_streak_count` (`DEFAULT 0 NOT NULL`), `daily_best_streak` (`DEFAULT 0 NOT NULL`) and
+  `daily_last_complete_date` (nullable). No old data is backfilled: every profile starts at
+  0/0/null.
+- **Pure helper:** `src/shared/dailyStreak.ts` — `advanceDailyStreak` handles same-day idempotency,
+  earlier/future-day no-ops, consecutive +1, gap reset to 1, and monotonic `best`;
+  `effectiveDailyStreak` returns the current count while the last complete day is today or
+  yesterday UTC+8, otherwise 0, and always the stored best.
+- **Atomic advancement:** when a daily or Random Practice (`kind = 'free'`) session commit, a
+  dictation save, or a challenge commit with at least one answer is written, the Worker reads the
+  existing facts for that activity's UTC+8 day plus the incoming activity, applies the feature 59
+  completion rule (`readDayFacts`/`buildDailyTasks`), and appends a streak `UPDATE profiles` to the
+  same `db.batch` as the activity write. A failed batch advances nothing. Only the activity's own
+  day is checked, so pre-release history is never scanned. The dictation insert guards its streak
+  update with `changes() = 1` so a concurrent duplicate insert cannot advance it.
+- **Read:** `GET /v1/me` keeps returning `streakCount` (effective current) and `bestStreak`; the
+  old `lastStreakDate` field is gone. `readDailyTasks` and `/v1/me/daily-tasks` are unchanged in
+  shape.
+- **Session payload:** `streakCount`, `bestStreak` and `lastStreakDate` are removed from the
+  server profile commit; the server validator refuses them (`profile-value-invalid`) if a stale
+  client sends them. The client `ProfileCommit` no longer constructs them. The server is the only
+  writer of the streak columns.
+- **Care Tokens:** `spendOnFreeze` changes `frozenDays` and the token counters only; it no longer
+  touches the streak. Quick wake is unchanged.
+- **Badges:** `MEDAL_DEFINITIONS` has 18 medals; the streak category uses six ordered tiers
+  (`week1`/`week2`/`month1`/`month3`/`month6`/`year1`) at 7/14/30/90/180/365 best-streak days, and
+  the old three streak medals/copy are removed.
 
 ### Admin routes
 

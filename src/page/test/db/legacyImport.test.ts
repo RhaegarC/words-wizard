@@ -29,7 +29,6 @@ function profile(overrides: Partial<Profile> = {}): Profile {
     completedSessions: 0,
     streakCount: 0,
     bestStreak: 0,
-    lastStreakDate: null,
     lastMonthlyReviewAt: null,
     locale: "en",
     role: "user",

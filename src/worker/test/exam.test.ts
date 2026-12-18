@@ -158,9 +158,6 @@ async function introduce(
         careTokens: 0,
         sessionsSinceLastToken: 0,
         completedSessions: 1,
-        streakCount: 1,
-        bestStreak: 1,
-        lastStreakDate: "2026-10-30",
         lastMonthlyReviewAt: null,
       },
       progress: words.map((wordId) => ({
