@@ -1,9 +1,9 @@
 # Feature 60 — Daily-task streak redesign
 
-> Priority: Medium · Mission 9 · **Status: In review — [PR #191](https://github.com/RhaegarC/words-wizard/pull/191)**
+> Priority: Medium · Mission 9 · **Status: Done — merged in [PR #191](https://github.com/RhaegarC/words-wizard/pull/191)**
 > Depends on: 37 (badges), 59 (daily tasks), 07–09 (session accounting and the profile).
 > Blocks: none.
-> Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
+> Source of truth: [Mission 9 sprint](../../00-mission-9-sprint.md).
 
 ## Summary
 
@@ -147,9 +147,9 @@ earn a badge at one week, two weeks, one month, three months, six months and one
 
 ## Documentation impact
 
-- PRD [40-PRD-MyBuddy.md](../prd/40-PRD-MyBuddy.md) (streak rules, Care Token freeze, badges,
-  config/grace), [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md) (decisions/metrics if listed),
-  [10-PRD-Home.md](../prd/10-PRD-Home.md) (streak stat).
+- PRD [40-PRD-MyBuddy.md](../../../prd/40-PRD-MyBuddy.md) (streak rules, Care Token freeze, badges,
+  config/grace), [80-PRD-Appendix.md](../../../prd/80-PRD-Appendix.md) (decisions/metrics if listed),
+  [10-PRD-Home.md](../../../prd/10-PRD-Home.md) (streak stat).
 - `docs/develop/page.md` (Home streak, badges), `docs/develop/worker.md` (migration, commit
   changes, `/v1/me`), `docs/develop/profile.md` (profile schema), both locale files.
 - `src/shared/config.ts` streak config, `src/shared/badges.ts`, `progression.ts`,

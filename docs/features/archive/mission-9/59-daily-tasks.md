@@ -1,9 +1,9 @@
 # Feature 59 — Daily tasks
 
-> Priority: Medium · Mission 9 · **Status: In review — [PR #190](https://github.com/RhaegarC/words-wizard/pull/190)**
+> Priority: Medium · Mission 9 · **Status: Done — merged in [PR #190](https://github.com/RhaegarC/words-wizard/pull/190)**
 > Depends on: 42 (dictation), 53 (timed challenge), 21–23 (the user API and D1 reads).
 > Blocks: 60 (the daily-task streak reads this completion rule).
-> Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
+> Source of truth: [Mission 9 sprint](../../00-mission-9-sprint.md).
 
 ## Summary
 
@@ -124,10 +124,10 @@ For a user and a UTC+8 day range `[start, end)`:
 
 ## Documentation impact
 
-- PRD [10-PRD-Home.md](../prd/10-PRD-Home.md) (Home card), [20-PRD-Practice.md](../prd/20-PRD-Practice.md)
-  / [21-PRD-DailySession.md](../prd/21-PRD-DailySession.md), [22-PRD-Dictation.md](../prd/22-PRD-Dictation.md),
-  [23-PRD-TimedChallenge.md](../prd/23-PRD-TimedChallenge.md) and
-  [24-PRD-RandomPractice.md](../prd/24-PRD-RandomPractice.md) (the task definitions), plus the Appendix
+- PRD [10-PRD-Home.md](../../../prd/10-PRD-Home.md) (Home card), [20-PRD-Practice.md](../../../prd/20-PRD-Practice.md)
+  / [21-PRD-DailySession.md](../../../prd/21-PRD-DailySession.md), [22-PRD-Dictation.md](../../../prd/22-PRD-Dictation.md),
+  [23-PRD-TimedChallenge.md](../../../prd/23-PRD-TimedChallenge.md) and
+  [24-PRD-RandomPractice.md](../../../prd/24-PRD-RandomPractice.md) (the task definitions), plus the Appendix
   screen inventory.
 - `docs/develop/page.md` (Home card) and `docs/develop/worker.md` (the derived endpoint, UTC+8
   rule, no new table); both locale files. No schema change.
