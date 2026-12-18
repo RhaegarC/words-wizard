@@ -1,6 +1,6 @@
 # Feature 59 — Daily tasks
 
-> Priority: Medium · Mission 9 · **Status: In review**
+> Priority: Medium · Mission 9 · **Status: In review — [PR #190](https://github.com/RhaegarC/words-wizard/pull/190)**
 > Depends on: 42 (dictation), 53 (timed challenge), 21–23 (the user API and D1 reads).
 > Blocks: 60 (the daily-task streak reads this completion rule).
 > Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
