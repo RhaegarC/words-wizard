@@ -1,9 +1,9 @@
 # Feature 58 — UI enhancement: profile chip and My buddy
 
-> Priority: Medium · Mission 9 · **Status: In review — [PR #186](https://github.com/RhaegarC/words-wizard/pull/186)**
+> Priority: Medium · Mission 9 · **Status: Done — merged in [PR #186](https://github.com/RhaegarC/words-wizard/pull/186)**
 > Depends on: 11 (Home and the shell), 38 (the profile link), 56 (Home's hidden shell chip).
 > Blocks: none.
-> Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
+> Source of truth: [Mission 9 sprint](../../00-mission-9-sprint.md).
 
 ## Summary
 
@@ -142,11 +142,11 @@ and use it on **all typed-spelling screens**:
 
 ## Documentation impact
 
-- [docs/develop/page.md](../develop/page.md): the shell chip rule now lists Home, Practice hub,
+- [docs/develop/page.md](../../../develop/page.md): the shell chip rule now lists Home, Practice hub,
   My Words, My Buddy and Profile; the My buddy label; the shared spelling keyboard on the challenge
   run and exam part.
-- PRD [25-PRD-TopicExam.md](../prd/25-PRD-TopicExam.md) notes the typed attempt uses the shared
-  in-app keyboard, and [10-PRD-Home.md](../prd/10-PRD-Home.md) wording if its profile link paragraph
+- PRD [25-PRD-TopicExam.md](../../../prd/25-PRD-TopicExam.md) notes the typed attempt uses the shared
+  in-app keyboard, and [10-PRD-Home.md](../../../prd/10-PRD-Home.md) wording if its profile link paragraph
   names the chip; the feature is presentation/copy/keyboard only.
 - Both locale files; no API, schema or content change.
 
