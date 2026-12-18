@@ -91,7 +91,7 @@ Mission 8 ends at feature 56, so Mission 9 claims **57 onwards**.
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
 | 57 | [Buddy collection and feeding](57-buddy-collection.md) — wallet XP, feeding progress, Legendary collection, new-buddy selection | In review — [PR #185](https://github.com/RhaegarC/words-wizard/pull/185) | 07–09, 11, 38 |
-| 58 | [UI enhancement](58-ui-enhancement.md) — hide the profile chip on four main pages, rename “your buddy” to “my buddy”, and use the shared in-app keyboard for all typed spelling | In review | 11, 38, 56 |
+| 58 | [UI enhancement](58-ui-enhancement.md) — hide the profile chip on four main pages, rename “your buddy” to “my buddy”, and use the shared in-app keyboard for all typed spelling | In review — [PR #186](https://github.com/RhaegarC/words-wizard/pull/186) | 11, 38, 56 |
 | 59 | [Daily tasks](59-daily-tasks.md) — new words, dictation and timed challenge per UTC+8 day on a Home card | Specced | 42, 53 |
 | 60 | [Daily-task streak redesign](60-streak-redesign.md) — strict daily-task streak and six new streak badges | Specced | 37, 59 |
 | 61 | [Words import](61-words-import.md) — DeepSeek-drafted word import in the admin portal, with packs of 5 during topic creation | Specced | 28–31 |
