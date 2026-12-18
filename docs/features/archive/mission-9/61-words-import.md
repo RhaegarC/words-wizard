@@ -1,6 +1,6 @@
 # Feature 61 — Words import
 
-> Priority: High · Mission 9 · **Status: In review — [PR #193](https://github.com/RhaegarC/words-wizard/pull/193)**
+> Priority: High · Mission 9 · **Status: Done — merged in [PR #193](https://github.com/RhaegarC/words-wizard/pull/193)**
 > Depends on: 28–31 (admin portal, word library, word writes and images), 25 (word schema and
 > validation).
 > Blocks: none.
@@ -238,10 +238,10 @@ signed-in `user`). Existing topic/pack/word/membership read/write routes are dra
 
 ## Documentation impact
 
-- PRD [60-PRD-Content.md](../prd/60-PRD-Content.md) (draft import path, `topics.status`, nullable
-  draft word fields, live isolation, Active validation), PRD [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md)
+- PRD [60-PRD-Content.md](../../../prd/60-PRD-Content.md) (draft import path, `topics.status`, nullable
+  draft word fields, live isolation, Active validation), PRD [80-PRD-Appendix.md](../../../prd/80-PRD-Appendix.md)
   decision log if needed.
-- [docs/Portal.md](../Portal.md) (New topic import/preview, Draft chip/actions, draft editing,
+- [docs/Portal.md](../../../Portal.md) (New topic import/preview, Draft chip/actions, draft editing,
   Active/Discard/script download, remove drafts/bulk import from out-of-scope, copy guidelines).
 - `docs/develop/portal.md` (routes/API/snapshot), `docs/develop/worker.md` (migration 0009,
   admin draft routes, script generation, Active/Discard, content isolation; no LLM settings),
