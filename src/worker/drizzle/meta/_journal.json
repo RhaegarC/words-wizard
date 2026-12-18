@@ -50,6 +50,13 @@
       "when": 1796600000000,
       "tag": "0006_timed_challenge",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796700000000,
+      "tag": "0007_buddy_collection",
+      "breakpoints": true
     }
   ]
 }

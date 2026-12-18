@@ -36,6 +36,8 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
     lastStreakDate: "2026-10-20",
     lastMonthlyReviewAt: null,
     locale: "en",
+    buddyFedXp: 45,
+    buddies: [],
     ...overrides,
   }
 }
@@ -250,11 +252,15 @@ describe("buildHomeView", () => {
   })
 
   it("derives character and stage exactly as the character screen does", () => {
-    const profile = makeProfile({ xp: 320, lastPracticeAt: NOW - 6 * DAY })
+    const profile = makeProfile({
+      xp: 0,
+      buddyFedXp: 320,
+      lastPracticeAt: NOW - 6 * DAY,
+    })
     const view = build(profile, [])
 
     expect(view.character).toEqual(deriveCharacterState(profile, NOW))
-    expect(view.stage).toEqual(stageProgress(profile.xp))
+    expect(view.stage).toEqual(stageProgress(profile.buddyFedXp))
   })
 
   it("resolves the avatar set the profile names", () => {

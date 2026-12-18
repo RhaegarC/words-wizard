@@ -49,7 +49,10 @@ export interface SpendFailed {
 export type SpendOutcome = SpendSucceeded | SpendFailed
 
 export function deriveCharacterState(
-  profile: Pick<Profile, "createdAt" | "lastPracticeAt" | "lastWakeAt" | "frozenDays" | "xp">,
+  profile: Pick<
+    Profile,
+    "createdAt" | "lastPracticeAt" | "lastWakeAt" | "frozenDays" | "buddyFedXp"
+  >,
   now: number,
 ): CharacterState {
   const effectiveDaysIdle = deriveEffectiveDaysIdle(profile, now)
@@ -58,7 +61,7 @@ export function deriveCharacterState(
     effectiveDaysIdle,
     vitality: deriveVitality(effectiveDaysIdle),
     state: deriveCondition(effectiveDaysIdle),
-    stage: deriveStage(profile.xp),
+    stage: deriveStage(profile.buddyFedXp),
   }
 }
 

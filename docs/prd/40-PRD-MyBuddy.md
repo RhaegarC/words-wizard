@@ -24,7 +24,7 @@ const vitality = clamp(100 - 15 * effectiveDaysIdle, 0, 100);
 const state =
   effectiveDaysIdle >= 7 ? 'sleeping' :
   effectiveDaysIdle >= 4 ? 'sleepy'   : 'awake';
-const stage = stageForXp(xp); // thresholds in config (§12)
+const stage = stageForXp(currentBuddy.fedXp); // thresholds in config (§12)
 ```
 
 Using elapsed 24-hour periods instead would make a child who practices at 23:00 and
@@ -35,8 +35,8 @@ use local calendar days.
 
 ```
 characterName
-avatar
-xp
+avatar                   // the current buddy's avatar id
+xp                       // the child's unspent wallet
 createdAt
 lastPracticeAt
 lastWakeAt
@@ -52,17 +52,41 @@ currentTopicId
 locale                   // 'en' | 'zh'
 ```
 
+`buddies` holds one row per buddy the child has started: `(user_id, avatar_id)` key,
+optional custom `name` (null = the avatar's built-in name), `fed_xp`, `created_at` and
+`legendary_at`.
+
 No stored `characterStage` or `vitality`.
 
-**Growth model: XP drives stage; stage is the visible growth.**
+**Growth model: XP feeds the buddy; stage is the visible growth.**
 
-- XP is a cumulative counter, earned from learning quality. It is not surfaced as a raw
-  number; it appears only as stage progress.
-- Stage thresholds: `Egg (0) → Hatchling (50) → Juvenile (300) → Adult (900) →
-  Legendary (2000)`.
+- Practice XP is earned into the child's **wallet** (`xp`). It is not applied to the
+  buddy automatically.
+- Each buddy has its own **fed XP**. Stage and progress derive from the current
+  buddy's fed XP with the unchanged thresholds: `Egg (0) → Hatchling (50) → Juvenile
+  (300) → Adult (900) → Legendary (2000)`.
+- On My Buddy, the child sees a progress bar `fed XP / current stage target` (Egg x/50,
+  Hatchling x/300, Juvenile x/900, Adult x/2000, Legendary 2000/2000), the wallet and a
+  **Feed** button. One click moves `min(target − fed XP, wallet)` from the wallet to the
+  buddy and never crosses the current stage boundary; it is disabled at 0 wallet or
+  Legendary.
+- Reaching 2,000 fed XP marks the buddy **Legendary** and records `legendary_at`.
 - No separate level system. Between stages, the child sees a filling progress bar.
 - The chosen avatar is the character's identity; stage is a growth layer on top of it.
   Each stage currently shows the same bundled portrait because no stage art exists.
+
+**Collection and selection (feature 57):**
+
+- Every Legendary buddy joins a view-only **collection** (portrait and name, out of the
+  eight bundled avatars).
+- Once the current buddy is Legendary and an uncollected avatar remains, **Select new
+  buddy** offers only avatars with no buddy row for the child. Choosing one starts a
+  fresh awake Egg buddy (`fed_xp = 0`, a new dormancy clock, the avatar's built-in name)
+  and makes it current; the previous Legendary buddy stays in the collection.
+- Collected avatars cannot be re-selected. When all eight are collected the collection
+  is complete; the last buddy stays current.
+- Initial Character Creation still chooses an avatar and gives the first buddy a name;
+  Profile no longer edits the buddy avatar or name.
 
 **XP sources (quality over frequency):**
 
@@ -125,5 +149,7 @@ One token type, one currency, two spend options.
   - Return within **7 days** and it continues.
   - After 7 days, the current streak ends and a new one starts; `bestStreak` is kept.
   - A Care Token can cover one missed day (§7.5).
-- **Character customization:** avatar re-selection in Profile. The stage name and
-  progress bar are the growth layer; the buddy portrait does not change per stage.
+- **Character customization:** the first buddy is created with an avatar and name;
+  changing buddy is only possible after reaching Legendary (feature 57), and Profile no
+  longer offers buddy avatar or name editing. The stage name and progress bar are the
+  growth layer; the buddy portrait does not change per stage.

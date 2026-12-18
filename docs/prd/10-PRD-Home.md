@@ -10,9 +10,9 @@ entry point to practice, the buddy, My Words, the topic picker and Profile.
 
 - **Today's practice:** the one-tap daily Practice button opens the daily session
   ([21 Daily Session](21-PRD-DailySession.md)).
-- **The buddy:** the character's derived state (awake, sleepy or asleep) and the streak
-  ([40 My Buddy](40-PRD-MyBuddy.md)). The Sleepy / Sleeping overlay appears over Home when the
-  character is not awake (Appendix A.4).
+- **The buddy:** the character's derived state (awake, sleepy or asleep), stage/progress from the
+  current buddy's fed XP, and the streak ([40 My Buddy](40-PRD-MyBuddy.md)). The Sleepy / Sleeping
+  overlay appears over Home when the character is not awake (Appendix A.4).
 - **Monthly Review card:** shown when a review is due
   ([26 Monthly Review](26-PRD-MonthlyReview.md)).
 - **My Words:** the entry to Collection and Word Book

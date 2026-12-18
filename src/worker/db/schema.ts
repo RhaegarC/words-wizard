@@ -188,6 +188,28 @@ export const profiles = sqliteTable(
   ],
 )
 
+/**
+ * Feature 57: every buddy the child has started. The current buddy is
+ * `profiles.avatar`; a null name means the avatar's built-in name.
+ */
+export const buddies = sqliteTable(
+  "buddies",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.oid, { onDelete: "cascade" }),
+    avatarId: text("avatar_id").notNull(),
+    name: text("name"),
+    fedXp: integer("fed_xp").notNull().default(0),
+    createdAt: integer("created_at").notNull(),
+    legendaryAt: integer("legendary_at"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.avatarId] }),
+    check("buddies_fed_xp", sql`${table.fedXp} >= 0`),
+  ],
+)
+
 export const progress = sqliteTable(
   "progress",
   {

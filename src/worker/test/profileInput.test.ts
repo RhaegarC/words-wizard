@@ -7,6 +7,7 @@ import {
   parseCreateProfile,
   parseJsonBody,
   parseMetricEvent,
+  parseBuddySelect,
   parseProfilePatch,
 } from "../profileInput"
 
@@ -152,14 +153,6 @@ describe("parseCreateProfile", () => {
 
 describe("parseProfilePatch", () => {
   it("accepts each editable field on its own", () => {
-    expect(parseProfilePatch({ characterName: "Milo" })).toEqual({
-      ok: true,
-      value: { characterName: "Milo" },
-    })
-    expect(parseProfilePatch({ avatar: "cody" })).toEqual({
-      ok: true,
-      value: { avatar: "cody" },
-    })
     expect(parseProfilePatch({ currentTopicId: "t1" })).toEqual({
       ok: true,
       value: { currentTopicId: "t1" },
@@ -167,6 +160,17 @@ describe("parseProfilePatch", () => {
     expect(parseProfilePatch({ locale: "zh" })).toEqual({
       ok: true,
       value: { locale: "zh" },
+    })
+  })
+
+  it("rejects buddy identity changes now that the collection is protected", () => {
+    expect(parseProfilePatch({ characterName: "Milo" })).toMatchObject({
+      ok: false,
+      issues: ["unknown-field"],
+    })
+    expect(parseProfilePatch({ avatar: "cody" })).toMatchObject({
+      ok: false,
+      issues: ["unknown-field"],
     })
   })
 
@@ -204,8 +208,38 @@ describe("parseProfilePatch", () => {
 
   it("rejects a second field when the first is invalid", () => {
     expect(
-      parseProfilePatch({ characterName: "", locale: "fr" }),
-    ).toMatchObject({ ok: false, issues: ["name-invalid", "locale-invalid"] })
+      parseProfilePatch({ currentTopicId: "  ", locale: "fr" }),
+    ).toMatchObject({ ok: false, issues: ["topic-invalid", "locale-invalid"] })
+  })
+})
+
+describe("parseBuddySelect", () => {
+  it("accepts exactly one non-empty avatarId", () => {
+    expect(parseBuddySelect({ avatarId: "  cody  " })).toEqual({
+      ok: true,
+      value: { avatarId: "cody" },
+    })
+  })
+
+  it("rejects a bad payload or a missing avatar", () => {
+    for (const body of [null, "cody", 42, []]) {
+      expect(parseBuddySelect(body)).toMatchObject({
+        ok: false,
+        issues: ["invalid-payload"],
+      })
+    }
+    for (const avatarId of [undefined, "", "   ", 42]) {
+      expect(parseBuddySelect({ avatarId })).toMatchObject({
+        ok: false,
+        issues: ["avatar-invalid"],
+      })
+    }
+  })
+
+  it("rejects unknown fields", () => {
+    expect(
+      parseBuddySelect({ avatarId: "cody", userId: "other" }),
+    ).toMatchObject({ ok: false, issues: ["unknown-field"] })
   })
 })
 

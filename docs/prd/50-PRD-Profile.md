@@ -25,8 +25,9 @@
 
 ## Profile screen (from §8.3)
 
-The Profile screen edits `Profile.locale`, `Profile.characterName`, and
-`Profile.avatar`, and can upload or remove the photo behind
-`Profile.userAvatarKey` (JPEG/PNG/WebP, 2 MiB, stored in R2). `role` and `email` are
-server-owned and are not displayed. Install-prompt dismissal is per-session UI state
+The Profile screen edits `Profile.locale` and the topic, and can upload or remove the photo behind
+`Profile.userAvatarKey` (JPEG/PNG/WebP, 2 MiB, stored in R2). Since feature 57 it no longer edits
+`Profile.characterName` or `Profile.avatar`: the buddy collection is protected, so a buddy can only
+be changed through reaching Legendary and selecting an uncollected avatar on My Buddy. `role` and
+`email` are server-owned and are not displayed. Install-prompt dismissal is per-session UI state
 and is not persisted.

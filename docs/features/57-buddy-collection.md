@@ -1,6 +1,6 @@
 # Feature 57 — Buddy collection and feeding
 
-> Priority: Medium · Mission 9 · **Status: Specced**
+> Priority: Medium · Mission 9 · **Status: In review**
 > Depends on: 07–09 (session accounting and XP), 11 (the buddy and Home stage), 38 (Profile and the
 > profile link).
 > Blocks: none.
@@ -71,9 +71,9 @@ CREATE TABLE buddies (
 - **One click:** `amount = min(target − fed_xp, wallet)`, where `target` is the next stage
   threshold in `config.stages` (50, 300, 900, 2000). Move that amount 1:1 from the wallet to
   `fed_xp`.
-  - The click never crosses a stage boundary: at 200/900 with 1,000 wallet XP it feeds 700 to reach
-    900; the remaining 300 stays in the wallet and the next click can feed toward 2,000. With only
-    150 wallet XP at 200/900 it feeds 150 (buddy reaches 350, wallet 0).
+  - The click never crosses a stage boundary: at 500/900 (Juvenile) with 1,000 wallet XP it feeds
+    400 to reach 900; the remaining 600 stays in the wallet and the next click can feed toward
+    2,000. With only 150 wallet XP at 500/900 it feeds 150 (buddy reaches 650, wallet 0).
   - If the wallet is 0 or the buddy is Legendary, the button is disabled and no change is made.
   - Reaching 2,000 sets `legendary_at` if it was null; the stage-up is recorded in the `stage.up`
     metric.
@@ -130,21 +130,21 @@ CREATE TABLE buddies (
 
 ## Acceptance criteria
 
-- [ ] Practice XP increases the wallet only; the current buddy's stage/progress comes from its
+- [x] Practice XP increases the wallet only; the current buddy's stage/progress comes from its
       fed XP with thresholds 0/50/300/900/2000.
-- [ ] Feed moves `min(target − fed XP, wallet)` from wallet to buddy, never overshoots the current
+- [x] Feed moves `min(target − fed XP, wallet)` from wallet to buddy, never overshoots the current
       stage target, and is disabled/no-op at 0 wallet or Legendary.
-- [ ] Reaching 2,000 fed XP marks the buddy Legendary and records it in the collection; the
+- [x] Reaching 2,000 fed XP marks the buddy Legendary and records it in the collection; the
       `stage.up` metric is recorded when feeding crosses a threshold.
-- [ ] Once the current buddy is Legendary, only uncollected avatars are offered; choosing one
+- [x] Once the current buddy is Legendary, only uncollected avatars are offered; choosing one
       creates a fresh awake Egg buddy with the built-in name and a new dormancy clock; collected
       buddies cannot be re-selected; when all 8 are collected the collection is complete.
-- [ ] Migration 0007 creates `buddies`, backfills every existing profile from its avatar,
+- [x] Migration 0007 creates `buddies`, backfills every existing profile from its avatar,
       characterName and XP (Legendary if ≥ 2,000) and resets the wallet to 0.
-- [ ] Profile no longer offers buddy avatar/name editing; initial Character Creation still lets
+- [x] Profile no longer offers buddy avatar/name editing; initial Character Creation still lets
       the first buddy be named; the profile patch rejects buddy changes.
-- [ ] Deleting a user cascades their buddies; no new avatar art is added.
-- [ ] Both locales cover the new feeding/collection copy.
+- [x] Deleting a user cascades their buddies; no new avatar art is added.
+- [x] Both locales cover the new feeding/collection copy.
 
 ## Test plan
 
@@ -192,3 +192,34 @@ Selling/buying buddies; re-selecting a collected Legendary buddy as current; ren
 selection; new avatar art or stages; changing stage thresholds or XP awards; feeding from anything
 other than XP (no Care Tokens); changing the buddy photo (`userAvatarKey`) behaviour; changing
 Care Token/dormancy rules beyond the fresh selection clock.
+
+## Verification
+
+**Unit.** `shared/test/buddy.test.ts` — stage targets (50/300/900/2000), growth bar, capped feed
+amount (0 at Legendary/empty wallet), collection filter, uncollected ids, selection eligibility and
+all-collected completion. `shared/test/progression.test.ts` — session XP adds to the wallet, does
+not move the stage, and records no `stage.up`; `character.test.ts`/`home.test.ts` derive stage from
+`buddyFedXp`.
+
+**Model.** `worker/test/schema.test.ts` — the `buddies` table, `(user_id, avatar_id)` key,
+`buddies_fed_xp` check, cascade FK and the 0007 migration SQL/backfill/reset shape.
+
+**Database.** `worker/test/database.test.ts` — duplicate buddy and negative fed XP are refused,
+user delete cascades buddies, and a scratch database migrated to 0006 backfills existing profiles
+(including `legendary_at` at ≥ 2,000) and resets the wallet to 0 through 0007.
+
+**Host.** `worker/test/buddy.test.ts` — first profile read returns wallet/buddy/collection; feed
+caps at the stage target, leaves the wallet remainder, marks Legendary at 2,000, records one
+`stage.up` per threshold, no-ops at 0 wallet/Legendary; select rejects before Legendary, unknown or
+duplicate avatars and bad bodies, creates a fresh Egg buddy with built-in name and reset dormancy
+clock after Legendary; anonymous feed is 401. `worker/test/userData.test.ts` covers creation,
+`/v1/me` shape and the Profile patch rejecting buddy fields;
+`worker/test/profileInput.test.ts` covers `parseBuddySelect` and the narrowed patch fields.
+
+**Page.** `pnpm typecheck` passes all four projects; `page/test/api/ApiProgressProvider.test.ts`
+covers the `feedBuddy`/`selectBuddy` requests and snapshot replacement; the manual check on My
+Buddy covers feeding across a stage boundary, reaching Legendary, selecting a new buddy and the
+collection/uncollected picker.
+
+**Suite.** `pnpm test`: 99 files passed, 1 skipped; **1,342 tests passed**, 5 skipped.
+`pnpm typecheck`, `pnpm build` and `pnpm build:portal` pass.

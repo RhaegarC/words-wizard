@@ -157,6 +157,31 @@ share one atomic `db.batch` (≤33 statements); progress is written in chunks of
 because D1 caps bound parameters at 100. Progress is therefore not one atomic batch: a failed run
 leaves a valid prefix and the retry converges.
 
+### Buddy collection and feeding
+
+Feature 57 adds `buddies` (migration `0007_buddy_collection`): one row per started avatar, keyed
+`(user_id, avatar_id)`, with nullable custom `name` (null = built-in avatar name), `fed_xp`
+(`>= 0`), `created_at` and `legendary_at`. The migration backfills a row for every existing
+profile from `avatar`, `character_name` and `xp` (Legendary when `xp >= 2000`) and resets
+`profiles.xp` to 0. `profiles.xp` is now the unspent XP wallet; practice/session commits only add
+to it. `GET /v1/me` and every profile read return `buddyFedXp` (the current buddy's fed XP, the
+input to stage/progress) and `buddies` (all rows); `profiles.avatar` is the current buddy.
+
+- `POST /v1/me/buddy/feed` — authenticated owner, no body. Reads the wallet and current buddy,
+  moves `min(next threshold − fed_xp, wallet)` 1:1 to the buddy in one atomic D1 batch (guarded so
+  concurrent clicks cannot double-spend), sets `legendary_at` at 2,000, records `stage.up` once
+  per threshold crossed, and returns the updated `/v1/me` shape. A 0 wallet or Legendary buddy is a
+  no-op returning the current state.
+- `POST /v1/me/buddy/select` — body `{ avatarId }` only. Requires the current buddy to be
+  Legendary, an existing avatar id from `avatars`, and no existing buddy row for that avatar
+  (422 otherwise). Inserts the new row (`fed_xp = 0`, `name = NULL`, `created_at = now`), switches
+  `profiles.avatar` and `character_name` to the built-in avatar name, clears `frozen_days` and sets
+  `last_wake_at = now` so the new buddy starts awake with a fresh dormancy clock, and returns the
+  updated `/v1/me` shape.
+- `PATCH /v1/me/profile` accepts only `currentTopicId` and `locale`; `characterName`/`avatar` are
+  unknown fields. Initial profile creation still sets the first buddy and also inserts its
+  `buddies` row; deleting the user cascades the buddy rows.
+
 ### Dictation
 
 `POST /v1/me/dictations` stores one completed paper-dictation run and its required photo.

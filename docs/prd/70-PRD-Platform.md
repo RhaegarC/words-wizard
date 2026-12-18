@@ -43,10 +43,12 @@ the API returns and commits finished sessions back to it. See the
 | Group | Tables |
 |---|---|
 | Content | `topics`, `packs`, `words`, `pack_words`, `avatars`, `avatar_stages`, `content_meta` |
-| User | `users`, `profiles`, `progress`, `pack_introductions`, `sessions`, `session_metrics`, `metrics`, `metric_events`, `topic_exam_progress`, `exam_attempts`, `dictation_sessions`, `challenge_sessions` |
+| User | `users`, `profiles`, `buddies`, `progress`, `pack_introductions`, `sessions`, `session_metrics`, `metrics`, `metric_events`, `topic_exam_progress`, `exam_attempts`, `dictation_sessions`, `challenge_sessions` |
 
 `users.oid` is the Entra object id and the only user key. Every user-owned table
-declares `ON DELETE cascade` to `users(oid)`. `profiles` has one row per user;
+declares `ON DELETE cascade` to `users(oid)`. `profiles` has one row per user (its `xp` is the
+unspent wallet and `avatar` is the current buddy); `buddies` has one row per `(user_id, avatar_id)`
+with the buddy's nullable custom name, `fed_xp`, `created_at` and `legendary_at`;
 `progress` has one row per `(user_id, word_id)`; `pack_introductions` has one row per
 `(user_id, pack_id, word_id)` and drives pack unlock.
 

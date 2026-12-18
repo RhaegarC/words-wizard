@@ -1,4 +1,10 @@
+import {
+  BUDDY_LEGENDARY_XP,
+  buddyFeedAmount,
+  isBuddyLegendary,
+} from "../../shared/buddy"
 import { spendOnFreeze, spendOnQuickWake } from "../../shared/character"
+import { deriveStage } from "../../shared/progression"
 import type {
   CareAction,
   MeResponse,
@@ -23,7 +29,7 @@ import type {
   ServerProfileCommit,
   ServerProgressCommit,
 } from "../../shared/sessionPayload"
-import type { ProgressStatus, Role } from "../../shared/types"
+import type { BuddyRecord, ProgressStatus, Role } from "../../shared/types"
 
 import type {
   LegacyImportPayload,
@@ -37,6 +43,7 @@ import {
   ProfileNotFoundError,
   UnknownPackWordError,
   UnknownWordError,
+  ValidationFailedError,
 } from "../errors"
 
 import type { D1Database, D1PreparedStatement } from "./d1"
@@ -85,6 +92,15 @@ export interface ProfileRow {
   user_avatar_key: string | null
 }
 
+export interface BuddyRow {
+  user_id: string
+  avatar_id: string
+  name: string | null
+  fed_xp: number
+  created_at: number
+  legendary_at: number | null
+}
+
 export interface ProgressRow {
   user_id: string
   word_id: string
@@ -112,8 +128,23 @@ export interface IntroductionRow {
   introduced_at: number
 }
 
+function toBuddyRecord(row: BuddyRow): BuddyRecord {
+  return {
+    avatarId: row.avatar_id,
+    name: row.name,
+    fedXp: row.fed_xp,
+    createdAt: row.created_at,
+    legendaryAt: row.legendary_at,
+  }
+}
+
 /** `name` mirrors `characterName`; the server has no separate display name. */
-export function toServerProfile(row: ProfileRow): ServerProfile {
+export function toServerProfile(
+  row: ProfileRow,
+  buddies: readonly BuddyRow[] = [],
+): ServerProfile {
+  const current = buddies.find((buddy) => buddy.avatar_id === row.avatar)
+
   return {
     name: row.character_name,
     characterName: row.character_name,
@@ -134,6 +165,8 @@ export function toServerProfile(row: ProfileRow): ServerProfile {
     locale: row.locale === "zh" ? "zh" : "en",
     role: toRole(row.role),
     userAvatarKey: row.user_avatar_key,
+    buddyFedXp: current?.fed_xp ?? 0,
+    buddies: buddies.map(toBuddyRecord),
   }
 }
 
@@ -192,6 +225,10 @@ const INSERT_PROFILE = `INSERT OR IGNORE INTO profiles (
   sessions_since_last_token, completed_sessions, streak_count, best_streak,
   last_streak_date, last_monthly_review_at, locale, role
 ) VALUES (?, ?, ?, ?, 0, ?, ?, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, ?, ?)`
+
+const INSERT_FIRST_BUDDY = `INSERT OR IGNORE INTO buddies (
+  user_id, avatar_id, name, fed_xp, created_at, legendary_at
+) VALUES (?, ?, ?, 0, ?, NULL)`
 
 const SET_AVATAR_KEY = `UPDATE profiles SET user_avatar_key = ? WHERE user_id = ?`
 
@@ -272,6 +309,32 @@ export async function readProfile(
     .first<ProfileRow>()
 }
 
+export async function readBuddies(
+  db: D1Database,
+  oid: string,
+): Promise<BuddyRow[]> {
+  const result = await db
+    .prepare(
+      `SELECT user_id, avatar_id, name, fed_xp, created_at, legendary_at
+         FROM buddies WHERE user_id = ?
+        ORDER BY created_at, avatar_id`,
+    )
+    .bind(oid)
+    .all<BuddyRow>()
+
+  return result.results
+}
+
+async function readAvatarRow(
+  db: D1Database,
+  avatarId: string,
+): Promise<{ id: string; name: string; nameZh: string } | null> {
+  return db
+    .prepare("SELECT id, name, name_zh FROM avatars WHERE id = ?")
+    .bind(avatarId)
+    .first<{ id: string; name: string; nameZh: string }>()
+}
+
 export async function readUser(
   db: D1Database,
   oid: string,
@@ -285,37 +348,47 @@ export async function readUser(
 }
 
 export async function readMe(db: D1Database, oid: string) {
-  const [user, profile, progress, metrics, introductions] = await Promise.all([
-    readUser(db, oid),
-    readProfile(db, oid),
-    db
-      .prepare(
-        `SELECT user_id, word_id, status, strength, next_review_at,
-                correct_count, wrong_count, first_seen_at, last_seen_at,
-                mastery_xp_awarded
-           FROM progress WHERE user_id = ? ORDER BY word_id`,
-      )
-      .bind(oid)
-      .all<ProgressRow>(),
-    db
-      .prepare(
-        `SELECT user_id, name, value, updated_at FROM metrics
-          WHERE user_id = ? ORDER BY name`,
-      )
-      .bind(oid)
-      .all<MetricRow>(),
-    db
-      .prepare(
-        `SELECT user_id, pack_id, word_id, introduced_at FROM pack_introductions
-          WHERE user_id = ? ORDER BY pack_id, word_id`,
-      )
-      .bind(oid)
-      .all<IntroductionRow>(),
-  ])
+  const [user, profile, buddies, progress, metrics, introductions] =
+    await Promise.all([
+      readUser(db, oid),
+      readProfile(db, oid),
+      db
+        .prepare(
+          `SELECT user_id, avatar_id, name, fed_xp, created_at, legendary_at
+             FROM buddies WHERE user_id = ?
+            ORDER BY created_at, avatar_id`,
+        )
+        .bind(oid)
+        .all<BuddyRow>(),
+      db
+        .prepare(
+          `SELECT user_id, word_id, status, strength, next_review_at,
+                  correct_count, wrong_count, first_seen_at, last_seen_at,
+                  mastery_xp_awarded
+             FROM progress WHERE user_id = ? ORDER BY word_id`,
+        )
+        .bind(oid)
+        .all<ProgressRow>(),
+      db
+        .prepare(
+          `SELECT user_id, name, value, updated_at FROM metrics
+            WHERE user_id = ? ORDER BY name`,
+        )
+        .bind(oid)
+        .all<MetricRow>(),
+      db
+        .prepare(
+          `SELECT user_id, pack_id, word_id, introduced_at FROM pack_introductions
+            WHERE user_id = ? ORDER BY pack_id, word_id`,
+        )
+        .bind(oid)
+        .all<IntroductionRow>(),
+    ])
 
   return {
     email: user?.email ?? null,
-    profile: profile === null ? null : toServerProfile(profile),
+    profile:
+      profile === null ? null : toServerProfile(profile, buddies.results),
     progress: progress.results.map(toServerProgress),
     metrics: metrics.results.map(toServerMetric),
     introductions: introductions.results.map(toIntroduction),
@@ -385,24 +458,25 @@ export async function createProfile(
   const created = (result.meta?.changes ?? 0) === 1
 
   if (created) {
-    await db.batch(
-      METRIC_NAME_VALUES.map((name) =>
+    await db.batch([
+      db
+        .prepare(INSERT_FIRST_BUDDY)
+        .bind(oid, input.avatar, input.characterName, now),
+      ...METRIC_NAME_VALUES.map((name) =>
         db.prepare(ENSURE_METRIC).bind(oid, name, now),
       ),
-    )
+    ])
   }
 
   const row = await readProfile(db, oid)
   if (row === null) throw new ProfileNotFoundError()
-  return { created, profile: toServerProfile(row) }
+  return { created, profile: toServerProfile(row, await readBuddies(db, oid)) }
 }
 
 export async function patchProfile(
   db: D1Database,
   oid: string,
   patch: {
-    characterName?: string
-    avatar?: string
     currentTopicId?: string | null
     locale?: string
   },
@@ -410,14 +484,6 @@ export async function patchProfile(
   const assignments: string[] = []
   const values: unknown[] = []
 
-  if (patch.characterName !== undefined) {
-    assignments.push("character_name = ?")
-    values.push(patch.characterName)
-  }
-  if (patch.avatar !== undefined) {
-    assignments.push("avatar = ?")
-    values.push(patch.avatar)
-  }
   if (patch.currentTopicId !== undefined) {
     assignments.push("current_topic_id = ?")
     values.push(patch.currentTopicId)
@@ -427,7 +493,12 @@ export async function patchProfile(
     values.push(patch.locale)
   }
 
-  if (assignments.length === 0) return readProfile(db, oid).then(nullable)
+  if (assignments.length === 0) {
+    const row = await readProfile(db, oid)
+    return row === null
+      ? null
+      : toServerProfile(row, await readBuddies(db, oid))
+  }
 
   const result = await db
     .prepare(`UPDATE profiles SET ${assignments.join(", ")} WHERE user_id = ?`)
@@ -436,11 +507,9 @@ export async function patchProfile(
 
   if ((result.meta?.changes ?? 0) === 0) return null
   const row = await readProfile(db, oid)
-  return row === null ? null : toServerProfile(row)
-}
-
-function nullable(row: ProfileRow | null): ServerProfile | null {
-  return row === null ? null : toServerProfile(row)
+  return row === null
+    ? null
+    : toServerProfile(row, await readBuddies(db, oid))
 }
 
 /** False when the identity has no profile row to point at the object. */
@@ -912,6 +981,7 @@ export async function applyCare(
 ): Promise<ServerProfile> {
   const row = await readProfile(db, oid)
   if (row === null) throw new ProfileNotFoundError()
+  const buddies = await readBuddies(db, oid)
 
   // A replay returns the state the first call left. Checking the marker first
   // matters for care: after a successful spend the token is gone, and the
@@ -923,11 +993,11 @@ export async function applyCare(
     .bind(oid, eventId)
     .first<{ present: number }>()
 
-  if (seen !== null) return toServerProfile(row)
+  if (seen !== null) return toServerProfile(row, buddies)
 
   // The pure rules take the shared `Profile`; the Worker's row has no id
   // column because the user id is the key. Supply the oid for the type only.
-  const profile = { ...toServerProfile(row), id: oid }
+  const profile = { ...toServerProfile(row, buddies), id: oid }
   const outcome =
     action === "freeze"
       ? spendOnFreeze(profile, now)
@@ -976,7 +1046,133 @@ export async function applyCare(
 
   const updated = await readProfile(db, oid)
   if (updated === null) throw new ProfileNotFoundError()
-  return toServerProfile(updated)
+  return toServerProfile(updated, await readBuddies(db, oid))
+}
+
+const SUBTRACT_WALLET = `UPDATE profiles SET xp = xp - ?
+WHERE user_id = ? AND xp = ?`
+
+const ADD_BUDDY_FED = `UPDATE buddies SET fed_xp = fed_xp + ?,
+  legendary_at = CASE WHEN ? >= ? THEN COALESCE(legendary_at, ?) ELSE legendary_at END
+WHERE user_id = ? AND avatar_id = ? AND fed_xp = ? AND changes() = 1`
+
+const INSERT_BUDDY_STAGE_EVENT = `INSERT OR IGNORE INTO metric_events
+  (user_id, event_id, name, delta, created_at)
+SELECT ?, ?, ?, 1, ? WHERE changes() = 1`
+
+const ADD_STAGE_METRIC = `UPDATE metrics SET value = value + 1, updated_at = ?
+WHERE user_id = ? AND name = ?
+  AND EXISTS (
+    SELECT 1 FROM metric_events WHERE user_id = ? AND event_id = ?
+  )`
+
+/**
+ * Feature 57: one Feed click transfers the capped amount from the wallet to
+ * the current buddy and marks Legendary at 2,000. The guards keep two racing
+ * clicks from double-spending, and a no-op returns the current state.
+ */
+export async function feedBuddy(
+  db: D1Database,
+  oid: string,
+  now: number,
+): Promise<MeResponse> {
+  const profile = await readProfile(db, oid)
+  if (profile === null) throw new ProfileNotFoundError()
+
+  const buddies = await readBuddies(db, oid)
+  const current = buddies.find((buddy) => buddy.avatar_id === profile.avatar)
+  if (current === undefined) return readMe(db, oid)
+
+  const amount = buddyFeedAmount(current.fed_xp, profile.xp)
+  if (amount <= 0) return readMe(db, oid)
+
+  const nextFed = current.fed_xp + amount
+  const stageBefore = deriveStage(current.fed_xp)
+  const stageAfter = deriveStage(nextFed)
+  const statements = [
+    db.prepare(SUBTRACT_WALLET).bind(amount, oid, profile.xp),
+    db
+      .prepare(ADD_BUDDY_FED)
+      .bind(
+        amount,
+        nextFed,
+        BUDDY_LEGENDARY_XP,
+        now,
+        oid,
+        current.avatar_id,
+        current.fed_xp,
+      ),
+  ]
+
+  if (stageAfter !== stageBefore) {
+    const eventId = `buddy-stage:${oid}:${current.avatar_id}:${stageAfter}`
+    statements.push(
+      db.prepare(INSERT_BUDDY_STAGE_EVENT).bind(
+        oid,
+        eventId,
+        METRIC_NAMES.stageUp,
+        now,
+      ),
+      db.prepare(ENSURE_METRIC).bind(oid, METRIC_NAMES.stageUp, now),
+      db.prepare(ADD_STAGE_METRIC).bind(
+        now,
+        oid,
+        METRIC_NAMES.stageUp,
+        oid,
+        eventId,
+      ),
+    )
+  }
+
+  await db.batch(statements)
+  return readMe(db, oid)
+}
+
+const INSERT_BUDDY = `INSERT OR IGNORE INTO buddies
+  (user_id, avatar_id, name, fed_xp, created_at, legendary_at)
+VALUES (?, ?, NULL, 0, ?, NULL)`
+
+const SWITCH_BUDDY_PROFILE = `UPDATE profiles
+SET avatar = ?, character_name = ?, last_wake_at = ?, frozen_days = 0
+WHERE user_id = ? AND avatar = ? AND changes() = 1`
+
+/**
+ * Feature 57: select an uncollected avatar once the current buddy is
+ * Legendary. The new buddy starts at Egg, awake, with the avatar's built-in
+ * name; collected buddies cannot be selected again.
+ */
+export async function selectBuddy(
+  db: D1Database,
+  oid: string,
+  avatarId: string,
+  now: number,
+): Promise<MeResponse> {
+  const profile = await readProfile(db, oid)
+  if (profile === null) throw new ProfileNotFoundError()
+
+  const buddies = await readBuddies(db, oid)
+  const current = buddies.find((buddy) => buddy.avatar_id === profile.avatar)
+
+  if (current === undefined || !isBuddyLegendary(current.fed_xp)) {
+    throw new ValidationFailedError(
+      "The current buddy must be Legendary before selecting another.",
+    )
+  }
+  if (buddies.some((buddy) => buddy.avatar_id === avatarId)) {
+    throw new ValidationFailedError("That buddy is already in the collection.")
+  }
+
+  const avatar = await readAvatarRow(db, avatarId)
+  if (avatar === null) throw new ValidationFailedError("Unknown avatar.")
+
+  await db.batch([
+    db.prepare(INSERT_BUDDY).bind(oid, avatarId, now),
+    db
+      .prepare(SWITCH_BUDDY_PROFILE)
+      .bind(avatarId, avatar.name, now, oid, profile.avatar),
+  ])
+
+  return readMe(db, oid)
 }
 
 /**
