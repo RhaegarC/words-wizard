@@ -47,3 +47,9 @@
   bearer token and render an object URL that is revoked on unmount. The photo response carries
   `Cache-Control: private, no-store`, the stored content type, `Content-Disposition: inline`, and
   `X-Content-Type-Options: nosniff`. A record id owned by another user answers `404`, never `403`.
+
+## Daily task
+
+A saved dictation record marks the Home **Dictation** daily task for its UTC+8 day; abandoned runs
+do not count, and deleting the record removes that day's completion on the next read. See
+[10 Home](10-PRD-Home.md).

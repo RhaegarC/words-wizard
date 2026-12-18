@@ -1,6 +1,6 @@
 # Feature 59 — Daily tasks
 
-> Priority: Medium · Mission 9 · **Status: Specced**
+> Priority: Medium · Mission 9 · **Status: In review — [PR #190](https://github.com/RhaegarC/words-wizard/pull/190)**
 > Depends on: 42 (dictation), 53 (timed challenge), 21–23 (the user API and D1 reads).
 > Blocks: 60 (the daily-task streak reads this completion rule).
 > Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
@@ -89,21 +89,21 @@ For a user and a UTC+8 day range `[start, end)`:
 
 ## Acceptance criteria
 
-- [ ] The three tasks use a **UTC+8** calendar day computed from stored timestamps in the Worker;
+- [x] The three tasks use a **UTC+8** calendar day computed from stored timestamps in the Worker;
       the client timezone/localDate does not affect completion.
-- [ ] New words or Random Practice counts a completed daily session (`kind = 'daily'`) or, when
+- [x] New words or Random Practice counts a completed daily session (`kind = 'daily'`) or, when
       the current topic has no new words left (every live pack word introduced), a completed
       Random Practice run (`kind = 'free'`); a Random Practice run while new words remain and
       Monthly Review do not count.
-- [ ] Dictation counts a saved dictation record; abandoned runs do not, and a deleted record no
+- [x] Dictation counts a saved dictation record; abandoned runs do not, and a deleted record no
       longer counts.
-- [ ] Timed challenge counts a completed challenge with at least one answer; zero-answer timeouts
+- [x] Timed challenge counts a completed challenge with at least one answer; zero-answer timeouts
       do not.
-- [ ] A day is complete only with all three; the Home card shows the three states, x/3, shortcuts
+- [x] A day is complete only with all three; the Home card shows the three states, x/3, shortcuts
       to each activity and a completed state, with no extra reward.
-- [ ] No new table or migration; existing activity payloads/APIs are unchanged apart from the new
+- [x] No new table or migration; existing activity payloads/APIs are unchanged apart from the new
       owner read.
-- [ ] Both locales cover the card copy.
+- [x] Both locales cover the card copy.
 
 ## Test plan
 
@@ -157,3 +157,35 @@ reminders/notifications; making daily tasks editable or resetting them manually;
 three activity flows, their save payloads or the daily-session selection; counting a Random
 Practice run while current-topic new words remain; changing the streak calculation (feature 60) or
 the Home layout beyond adding the card.
+
+## Verification
+
+**Unit.** `src/shared/test/dailyTasks.test.ts` pins `utc8DayKey`/`utc8DayRange` around UTC+8
+midnight (15:59:59 UTC same day, 16:00 UTC next day), month/year rollover, leap and non-leap
+Februaries, half-open range boundaries under `TZ=America/New_York`, and the completion rule: daily
+session counts, `kind = 'free'` counts only when `noNewWords`, each other task counts alone, a day
+is complete only with all three, and `taskOneRoute` picks `session` or `session-free` from
+`noNewWords` and live pack count.
+
+**Provider and page.** `src/page/test/api/ApiProgressProvider.test.ts` checks `getDailyTasks()`
+reads `GET /v1/me/daily-tasks`; `src/page/test/domain/dailyTasksCopy.test.ts` checks both locales
+carry the title, task labels, `x/3` progress, done/to-do, shortcuts, completed label and error copy
+with no reward claim; `src/page/test/i18n/keys.test.ts` keeps locale key/placeholder parity;
+`src/worker/test/app.test.ts` includes the route in the 401 list. There is no DOM renderer:
+`pnpm typecheck` guards `DailyTasksCard`, the Home placement and the provider wiring.
+
+**Host.** `src/worker/test/dailyTasks.test.ts` (14 tests) runs against the real Worker, local D1
+and RS256 tokens: 401 anonymous; 404 `profile_not_found` without a profile; empty state; daily
+session counts; dictation save counts and API delete stops counting; challenge with answers counts
+and a zero-answer timeout does not; monthly review never counts; Random Practice counts only after
+every live current-topic pack word is introduced (archived pack/word and other-topic words are
+ignored, adding the missing introduction flips it live); no current topic and another topic's
+introductions do not satisfy task 1; all three complete the day; rows before/at the next UTC+8
+boundary do not count while start and end−1 rows do; rows are owner-scoped; responses carry
+`Cache-Control: no-store`.
+
+**Commands.** `pnpm exec vitest run page/test shared/test` — 73 files, 889 tests passed;
+`pnpm exec vitest run worker/test/dailyTasks.test.ts` — 14 tests passed; `pnpm typecheck` and
+`pnpm build` passed. The full suite is left to GitHub Actions. The manual browser check (complete
+each activity, return to Home, see the card update and all-three state) was not run in this
+environment.

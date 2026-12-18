@@ -18,6 +18,7 @@ import type {
   DictationSaveInput,
 } from "@shared/dictation"
 import type { ChallengePage } from "@shared/challenge"
+import type { DailyTasks } from "@shared/dailyTasks"
 import type {
   ChallengeCommitPayload,
   ChallengeCommitResult,
@@ -183,6 +184,12 @@ export class ApiProgressProvider implements ProgressProvider {
       method: "POST",
       body: submission,
     })
+  }
+
+  async getDailyTasks(): Promise<DailyTasks> {
+    this.requireIdentity()
+
+    return this.client.request<DailyTasks>("/v1/me/daily-tasks")
   }
 
   async getMetrics(profileId: string): Promise<Metric[]> {

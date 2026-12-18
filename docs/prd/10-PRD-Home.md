@@ -10,6 +10,17 @@ entry point to practice, the buddy, My Words, the topic picker and Profile.
 
 - **Today's practice:** the one-tap daily Practice button opens the daily session
   ([21 Daily Session](21-PRD-DailySession.md)).
+- **Daily tasks card:** below the today's-practice area and above the feature cards, a card
+  titled **Daily tasks** shows today's three tasks on the Worker's fixed **UTC+8** day:
+  1. **New words or Random Practice** — a completed daily session, or a completed Random Practice
+     run when the current topic has no new words left (every live pack word introduced);
+  2. **Dictation** — a saved dictation record;
+  3. **Timed challenge** — a completed challenge with at least one answer.
+  Each row shows a done/not-done mark, a shortcut to its activity and the card header shows
+  `x/3`; all three done shows a completed state with no extra reward claim. Completion is derived
+  from existing rows on every read (`GET /v1/me/daily-tasks`), with no new table; a read failure
+  offers retry without blocking the rest of Home. See [24 Random Practice](24-PRD-RandomPractice.md)
+  for task 1's alternative path.
 - **The buddy:** the character's derived state (awake, sleepy or asleep), stage/progress from the
   current buddy's fed XP, and the streak ([40 My Buddy](40-PRD-MyBuddy.md)). The Sleepy / Sleeping
   overlay appears over Home when the character is not awake (Appendix A.4).

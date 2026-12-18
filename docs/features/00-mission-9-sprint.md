@@ -1,7 +1,8 @@
 # Mission 9 — Sprint Goal: "Feed my buddy, finish daily tasks, import words"
 
-> Status: **In progress — features 57, 58 and 62 are done and archived; features 59–61 are
-> specced.** Each feature moves to Done as its implementation PR merges, then is archived under
+> Status: **In progress — features 57, 58 and 62 are done and archived; feature 59 is in review
+> ([PR #190](https://github.com/RhaegarC/words-wizard/pull/190)); features 60–61 are specced.**
+> Each feature moves to Done as its implementation PR merges, then is archived under
 > `archive/mission-9/`.
 > Depends on: Mission 8 (features 54–56) complete; the session engine and progression (07–09),
 > Home and the buddy (11), the profile link (38), dictation (42), the timed challenge (53), badges
@@ -85,7 +86,7 @@ adds two Worker settings for the LLM API. There is no new content, avatar art or
       Profile no longer edits buddy avatar/name.
 - [x] The shell identity chip is hidden on Practice hub, My Words, My Buddy and Profile; every
       visible “your buddy” is “my buddy” in both locales; docs tests cover the copy.
-- [ ] Daily tasks show on Home for the UTC+8 day from existing rows, with the three shortcuts and
+- [x] Daily tasks show on Home for the UTC+8 day from existing rows, with the three shortcuts and
       the completed state (task 1 accepts a daily session or, when the current topic has no new
       words left, a Random Practice run); no new table; no extra reward.
 - [ ] The old streak columns/data and old streak medals are gone; daily-task current/best streak
@@ -112,7 +113,7 @@ Mission 8 ends at feature 56, so Mission 9 claims **57 onwards**.
 |---|---------|--------|------------|
 | 57 | [Buddy collection and feeding](archive/mission-9/57-buddy-collection.md) — wallet XP, feeding progress, Legendary collection, new-buddy selection | Done — [PR #185](https://github.com/RhaegarC/words-wizard/pull/185) merged | 07–09, 11, 38 |
 | 58 | [UI enhancement](archive/mission-9/58-ui-enhancement.md) — hide the profile chip on four main pages, rename “your buddy” to “my buddy”, and use the shared in-app keyboard for all typed spelling | Done — [PR #186](https://github.com/RhaegarC/words-wizard/pull/186) merged | 11, 38, 56 |
-| 59 | [Daily tasks](59-daily-tasks.md) — new words or Random Practice, dictation and timed challenge per UTC+8 day on a Home card | Specced | 42, 53 |
+| 59 | [Daily tasks](59-daily-tasks.md) — new words or Random Practice, dictation and timed challenge per UTC+8 day on a Home card | In review — [PR #190](https://github.com/RhaegarC/words-wizard/pull/190) | 42, 53 |
 | 60 | [Daily-task streak redesign](60-streak-redesign.md) — strict daily-task streak and six new streak badges | Specced | 37, 59 |
 | 61 | [Words import](61-words-import.md) — DeepSeek-drafted word import in the admin portal, with packs of 5 during topic creation | Specced | 28–31 |
 | 62 | [Random Practice](archive/mission-9/62-random-practice.md) — replaces Free Practice: 8 random words from completed packs × all 5 modes in a shuffled 40-puzzle deck (32 without voice), unlocked at two complete packs | Done — [PR #188](https://github.com/RhaegarC/words-wizard/pull/188) merged | 07–09, 34, 45 |

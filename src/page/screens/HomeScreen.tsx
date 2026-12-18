@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 
 import { AvatarStage } from "../components/AvatarStage"
+import { DailyTasksCard } from "../components/DailyTasksCard"
 import { Icon } from "../components/Icon"
 import { InstallPromptSlot } from "../components/InstallPromptSlot"
 import { ProfileLink } from "../components/ProfileLink"
@@ -341,6 +342,8 @@ export function HomeScreen({
           )}
         </article>
       </section>
+
+      <DailyTasksCard profile={profile} />
 
       <section className="feature-grid">
         <button

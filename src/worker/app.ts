@@ -32,6 +32,7 @@ export const ROUTES: Readonly<Record<string, readonly string[]>> = {
   "/health": ["GET"],
   "/v1/content": ["GET"],
   "/v1/me": ["GET"],
+  "/v1/me/daily-tasks": ["GET"],
   "/v1/me/profile": ["POST", "PATCH"],
   "/v1/me/sessions": ["POST"],
   "/v1/me/challenges": ["GET", "POST"],

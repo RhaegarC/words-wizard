@@ -56,3 +56,10 @@ Detail. The target word, IPA, image, and audio are always present.
 - Mode assignment: the spelling builder for each new or repeat entry, then one random
   non-spelling mode per word in a shuffled comprehensive block; deterministic per
   session. The result aggregates both attempts under the word's single row.
+
+## Daily task
+
+A completed daily session (`kind = 'daily'`, including repeat practice) marks the Home **New words
+or Random Practice** daily task for its UTC+8 day. When the current topic has no new words left
+(every live pack word has an introduction row), a completed Random Practice run (`kind = 'free'`)
+also marks that task; while new words remain, Random Practice does not. See [10 Home](10-PRD-Home.md).

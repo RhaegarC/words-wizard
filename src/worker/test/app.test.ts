@@ -56,6 +56,7 @@ describe("database-backed routes", () => {
 describe("user routes", () => {
   const routes: Array<[string, string]> = [
     ["GET", "/v1/me"],
+    ["GET", "/v1/me/daily-tasks"],
     ["POST", "/v1/me/profile"],
     ["PATCH", "/v1/me/profile"],
     ["POST", "/v1/me/sessions"],
