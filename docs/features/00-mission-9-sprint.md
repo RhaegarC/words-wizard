@@ -1,7 +1,7 @@
 # Mission 9 — Sprint Goal: "Feed my buddy, finish daily tasks, import words"
 
 > Status: **In progress — features 57, 58, 59, 60 and 62 are done and archived; feature 61 is
-> specced.** Each feature moves to Done as its implementation PR merges, then is archived under
+> in review.** Each feature moves to Done as its implementation PR merges, then is archived under
 > `archive/mission-9/`.
 > Depends on: Mission 8 (features 54–56) complete; the session engine and progression (07–09),
 > Home and the buddy (11), the profile link (38), dictation (42), the timed challenge (53), badges
@@ -93,7 +93,7 @@ content, avatar art or bucket.
 - [x] The old streak columns/data and old streak medals are gone; daily-task current/best streak
       advances on completed UTC+8 days (fresh at release), ignores Care Token freezes; six new
       streak badges unlock at 7/14/30/90/180/365 best-streak days in both locales.
-- [ ] Words import exists on New topic only (packs of 5 with numbered bilingual titles); every new
+- [x] Words import exists on New topic only (packs of 5 with numbered bilingual titles); every new
       topic is created as a draft hidden from children with empty draft words (level 1), parse
       preview supports Remove/skipped/invalid/overflow, existing/duplicate headwords across
       live/archived/draft are skipped, max 30 new words; draft editing uses existing forms, drafts
@@ -106,7 +106,7 @@ content, avatar art or bucket.
 - [x] The run shows 40 shuffled word × mode puzzles with an English voice (32 without, dropping
       listen & choose), every puzzle counts as an attempt under normal full session accounting,
       and the session is saved as `kind = 'free'` with no schema/API change.
-- [ ] Each feature has tests in its tier and the PRD and developer docs are updated with its
+- [x] Each feature has tests in its tier and the PRD and developer docs are updated with its
       implementation.
 
 ## Features
@@ -119,7 +119,7 @@ Mission 8 ends at feature 56, so Mission 9 claims **57 onwards**.
 | 58 | [UI enhancement](archive/mission-9/58-ui-enhancement.md) — hide the profile chip on four main pages, rename “your buddy” to “my buddy”, and use the shared in-app keyboard for all typed spelling | Done — [PR #186](https://github.com/RhaegarC/words-wizard/pull/186) merged | 11, 38, 56 |
 | 59 | [Daily tasks](archive/mission-9/59-daily-tasks.md) — new words or Random Practice, dictation and timed challenge per UTC+8 day on a Home card | Done — [PR #190](https://github.com/RhaegarC/words-wizard/pull/190) merged | 42, 53 |
 | 60 | [Daily-task streak redesign](archive/mission-9/60-streak-redesign.md) — strict daily-task streak and six new streak badges | Done — [PR #191](https://github.com/RhaegarC/words-wizard/pull/191) merged | 37, 59 |
-| 61 | [Words import](61-words-import.md) — paste words on New topic, create a draft topic with empty words in packs of 5, download/fill an UPDATE script, activate after validation | Specced | 28–31 |
+| 61 | [Words import](61-words-import.md) — paste words on New topic, create a draft topic with empty words in packs of 5, download/fill an UPDATE script, activate after validation | In review | 28–31 |
 | 62 | [Random Practice](archive/mission-9/62-random-practice.md) — replaces Free Practice: 8 random words from completed packs × all 5 modes in a shuffled 40-puzzle deck (32 without voice), unlocked at two complete packs | Done — [PR #188](https://github.com/RhaegarC/words-wizard/pull/188) merged | 07–09, 34, 45 |
 
 Features 57, 58, 59, 60 and 62 live in `archive/mission-9/`; feature 61 remains beside this index.

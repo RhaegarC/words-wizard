@@ -136,6 +136,33 @@ describe("topic request rules", () => {
     })
   })
 
+  it("accepts optional import words and trims each token", () => {
+    expect(
+      parseTopicCreate({ ...TOPIC, words: [" apple ", "banana"] }),
+    ).toEqual({
+      ok: true,
+      value: { ...TOPIC, words: ["apple", "banana"] },
+    })
+
+    const parsed = parseTopicCreate({ ...TOPIC, words: [] })
+    expect(parsed).toEqual({ ok: true, value: { ...TOPIC, words: [] } })
+  })
+
+  it("rejects malformed import words", () => {
+    for (const words of [
+      "apple banana",
+      [1],
+      [""],
+      ["   "],
+      Array.from({ length: 501 }, () => "word"),
+    ]) {
+      const parsed = parseTopicCreate({ ...TOPIC, words })
+
+      expect(parsed.ok, JSON.stringify(words).slice(0, 30)).toBe(false)
+      expect(parsed.ok === false && parsed.issues).toContain("invalid-words")
+    }
+  })
+
   it("rejects an unknown field", () => {
     const parsed = parseTopicCreate({ ...TOPIC, id: "chosen-by-client" })
 

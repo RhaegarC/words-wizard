@@ -419,6 +419,59 @@ VALUES ('db-user-streak-default', 'Hero', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 
   )
 
   it(
+    "defaults topic status to active and stores draft words with nullable fields",
+    () => {
+      execute(topicInsert("db-draft-topic"))
+      expect(
+        query<{ status: string }>(
+          "SELECT status FROM topics WHERE id = 'db-draft-topic'",
+        )[0]?.status,
+      ).toBe("active")
+
+      execute(
+        "UPDATE topics SET status = 'draft' WHERE id = 'db-draft-topic'",
+      )
+      expect(
+        query<{ status: string }>(
+          "SELECT status FROM topics WHERE id = 'db-draft-topic'",
+        )[0]?.status,
+      ).toBe("draft")
+
+      const bad = execute(
+        "UPDATE topics SET status = 'bogus' WHERE id = 'db-draft-topic'",
+      )
+      expect(output(bad)).toMatch(/constraint failed/i)
+      expect(
+        query<{ status: string }>(
+          "SELECT status FROM topics WHERE id = 'db-draft-topic'",
+        )[0]?.status,
+      ).toBe("draft")
+
+      execute(
+        "INSERT INTO words (id, text, created_at, updated_at) VALUES ('db-draft-word', 'draftword', 0, 0);",
+      )
+      expect(
+        query<{
+          level: number
+          phonetic: string | null
+          examples: string | null
+          tags: string | null
+          emoji: string | null
+        }>(
+          "SELECT level, phonetic, examples, tags, emoji FROM words WHERE id = 'db-draft-word'",
+        )[0],
+      ).toEqual({
+        level: 1,
+        phonetic: null,
+        examples: null,
+        tags: null,
+        emoji: null,
+      })
+    },
+    TIMEOUT,
+  )
+
+  it(
     "refuses a duplicate buddy, a negative fed XP and cascades buddies",
     () => {
       execute(userInsert("db-user-buddy"))
@@ -1341,5 +1394,172 @@ VALUES ('st-old', 'Lumi', 'cody', NULL, 120, 1000, 2000, NULL, 2, 3, 1, 7, 9, 12
       }
     },
     180_000,
+  )
+})
+
+describe("migration 0009 topic drafts on a fresh scratch database", () => {
+  const BEFORE_0009 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+    "0007_buddy_collection.sql",
+    "0008_daily_task_streak.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+
+    if (result.status !== 0) {
+      throw new Error(`scratch query failed\n${output(result)}`)
+    }
+
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "keeps existing topics active and words/child rows intact while allowing draft nulls",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-drafts-"))
+
+      try {
+        for (const file of BEFORE_0009) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+
+          if (result.status !== 0) {
+            throw new Error(`${file} failed\n${output(result)}`)
+          }
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('dr-user', 0, 0);
+INSERT INTO topics (id, title, title_zh, icon, description, description_zh, sort_order, created_at, updated_at, archived_at)
+VALUES ('dr-topic', 'T', 'T', 'T', 'd', 'd', 1, 0, 0, NULL);
+INSERT INTO packs (id, topic_id, title, title_zh, sort_order, created_at, updated_at, archived_at)
+VALUES ('dr-pack', 'dr-topic', 'P', 'P', 1, 0, 0, NULL);
+INSERT INTO words (id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, emoji, level, tags, created_at, updated_at)
+VALUES ('dr-word', 'apple', '/a/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see an apple.","zh":"我看到苹果。"}]', '🍎', 2, '["abstract"]', 0, 0);
+INSERT INTO pack_words (pack_id, word_id, position) VALUES ('dr-pack', 'dr-word', 1);
+INSERT INTO progress (user_id, word_id, status, strength, next_review_at, correct_count, wrong_count, first_seen_at, last_seen_at, mastery_xp_awarded)
+VALUES ('dr-user', 'dr-word', 'learning', 0.4, 0, 1, 0, 0, 0, 0);
+INSERT INTO pack_introductions (user_id, pack_id, word_id, introduced_at) VALUES ('dr-user', 'dr-pack', 'dr-word', 0);
+INSERT INTO exam_attempts (user_id, attempt_id, topic_id, part_index, passed, missed_word_id, at)
+VALUES ('dr-user', 'dr-attempt', 'dr-topic', 0, 0, 'dr-word', 0);`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0009_topic_drafts.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        expect(
+          scratchQuery<{ status: string }>(
+            dir,
+            "SELECT status FROM topics WHERE id = 'dr-topic'",
+          )[0]?.status,
+        ).toBe("active")
+        expect(
+          scratchQuery<{
+            phonetic: string
+            level: number
+            emoji: string | null
+            tags: string
+          }>(
+            dir,
+            "SELECT phonetic, level, emoji, tags FROM words WHERE id = 'dr-word'",
+          )[0],
+        ).toEqual({
+          phonetic: "/a/",
+          level: 2,
+          emoji: "🍎",
+          tags: '["abstract"]',
+        })
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM pack_words WHERE word_id = 'dr-word'",
+          )[0]?.count,
+        ).toBe(1)
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM progress WHERE word_id = 'dr-word'",
+          )[0]?.count,
+        ).toBe(1)
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM exam_attempts WHERE missed_word_id = 'dr-word'",
+          )[0]?.count,
+        ).toBe(1)
+
+        const draft = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO topics (id, title, title_zh, icon, description, description_zh, sort_order, created_at, updated_at, status)
+VALUES ('dr-draft', 'D', 'D', 'D', 'd', 'd', 2, 0, 0, 'draft');
+INSERT INTO words (id, text, created_at, updated_at) VALUES ('dr-draft-word', 'draftword', 0, 0);`,
+        ])
+        if (draft.status !== 0) throw new Error(output(draft))
+        expect(
+          scratchQuery<{ status: string }>(
+            dir,
+            "SELECT status FROM topics WHERE id = 'dr-draft'",
+          )[0]?.status,
+        ).toBe("draft")
+        expect(
+          scratchQuery<{ level: number; phonetic: string | null }>(
+            dir,
+            "SELECT level, phonetic FROM words WHERE id = 'dr-draft-word'",
+          )[0],
+        ).toEqual({ level: 1, phonetic: null })
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    240_000,
   )
 })

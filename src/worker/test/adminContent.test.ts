@@ -45,6 +45,7 @@ const ROWS: ContentRows = {
       description_zh: "d",
       sort_order: 1,
       archived_at: null,
+      status: "active",
     },
     {
       id: "topic-archived",
@@ -55,6 +56,7 @@ const ROWS: ContentRows = {
       description_zh: "d",
       sort_order: 2,
       archived_at: 111,
+      status: "active",
     },
   ],
   packs: [
@@ -158,6 +160,60 @@ describe("toAdminSnapshot", () => {
     expect(toAdminSnapshot(ROWS)).toMatchObject({
       contentVersion: "9.9.9",
       dataset: "dev",
+    })
+  })
+
+  it("keeps draft topics with status and maps empty draft word fields", () => {
+    const draftWord = wordRow("word-draft", {
+      phonetic: null,
+      part_of_speech: null,
+      meaning_en: null,
+      meaning_zh: null,
+      definition_en: null,
+      definition_zh: null,
+      examples: null,
+      emoji: null,
+      tags: null,
+    })
+    const snapshot = toAdminSnapshot({
+      ...ROWS,
+      topics: [
+        ...ROWS.topics,
+        {
+          id: "topic-draft",
+          title: "Draft",
+          title_zh: "草稿",
+          icon: "DR",
+          description: "d",
+          description_zh: "d",
+          sort_order: 3,
+          archived_at: null,
+          status: "draft",
+        },
+      ],
+      words: [...ROWS.words, draftWord],
+    })
+
+    expect(snapshot.topics.map((topic) => [topic.id, topic.status])).toEqual([
+      ["topic-live", "active"],
+      ["topic-archived", "active"],
+      ["topic-draft", "draft"],
+    ])
+    expect(snapshot.words.find((word) => word.id === "word-draft")).toEqual({
+      id: "word-draft",
+      text: "word-draft",
+      phonetic: "",
+      partOfSpeech: "",
+      meaningEn: "",
+      meaningZh: "",
+      definitionEn: "",
+      definitionZh: "",
+      examples: [],
+      image: null,
+      level: 1,
+      tags: [],
+      topicIds: [],
+      archivedAt: null,
     })
   })
 

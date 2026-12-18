@@ -1,6 +1,10 @@
 import { useMemo, useState } from "react"
 
-import type { AdminSnapshot, AdminWord } from "../../shared/admin"
+import {
+  draftOnlyWordIds,
+  type AdminSnapshot,
+  type AdminWord,
+} from "../../shared/admin"
 import { PageHeading, PRIMARY_BUTTON, Panel } from "./shared"
 import type { ScreenProps } from "./types"
 
@@ -13,9 +17,13 @@ export function Words({ snapshot, navigate }: ScreenProps) {
   const [query, setQuery] = useState("")
 
   const packCounts = useMemo(() => packCountByWord(snapshot), [snapshot])
+  const visibleWords = useMemo(() => {
+    const hidden = draftOnlyWordIds(snapshot)
+    return snapshot.words.filter((word) => !hidden.has(word.id))
+  }, [snapshot])
   const matches = useMemo(
-    () => snapshot.words.filter((word) => matchesQuery(word, query)),
-    [snapshot.words, query],
+    () => visibleWords.filter((word) => matchesQuery(word, query)),
+    [visibleWords, query],
   )
 
   return (
@@ -45,7 +53,7 @@ export function Words({ snapshot, navigate }: ScreenProps) {
         />
       </div>
 
-      {snapshot.words.length === 0 ? (
+      {visibleWords.length === 0 ? (
         <Panel>
           <p className="text-sm font-bold">The word library is empty.</p>
           <p className="mt-1 text-xs text-[var(--admin-muted)]">
@@ -111,9 +119,9 @@ export function Words({ snapshot, navigate }: ScreenProps) {
         </ol>
       )}
 
-      {snapshot.words.length === matches.length ? null : (
+      {visibleWords.length === matches.length ? null : (
         <p className="mt-3 text-[11px] font-semibold text-[var(--admin-muted)]">
-          Showing {matches.length} of {snapshot.words.length} words.
+          Showing {matches.length} of {visibleWords.length} words.
         </p>
       )}
     </>

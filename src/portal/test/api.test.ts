@@ -85,6 +85,64 @@ describe("creating and editing", () => {
     })
   })
 
+  it("sends pasted import words in the create-topic body", async () => {
+    const { api, calls } = apiWith(() =>
+      jsonResponse({
+        contentVersion: "0.3.0",
+        warnings: [],
+        topic: { ...TOPIC_ROW, status: "draft" },
+        packs: [],
+        words: [],
+        skipped: [],
+      }),
+    )
+
+    await api.createTopic({ ...TOPIC, words: ["apple", "banana"] }, "0.3.0")
+
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      ...TOPIC,
+      words: ["apple", "banana"],
+    })
+  })
+
+  it("activates and discards a draft topic with its version header", async () => {
+    const { api, calls } = apiWith(() =>
+      jsonResponse({ contentVersion: "0.4.0", warnings: [] }),
+    )
+
+    await api.activateTopic("craft-build", "0.3.0")
+    await api.discardTopic("craft-build", "0.4.0")
+
+    expect(calls.map((call) => `${call.init.method} ${call.url}`)).toEqual([
+      "POST https://api.test/v1/admin/topics/craft-build/activate",
+      "POST https://api.test/v1/admin/topics/craft-build/discard",
+    ])
+    expect(headersOf(calls[0]!.init)["If-Match"]).toBe('"0.3.0"')
+    expect(headersOf(calls[1]!.init)["If-Match"]).toBe('"0.4.0"')
+  })
+
+  it("downloads the draft UPDATE script as an authenticated blob", async () => {
+    const { api, calls } = apiWith(
+      () =>
+        new Response("-- word: apple\nUPDATE words SET emoji = '';\n", {
+          status: 200,
+          headers: { "content-type": "application/sql; charset=utf-8" },
+        }),
+    )
+
+    const blob = await api.downloadUpdateScript("draft id")
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/topics/draft%20id/words-update.sql",
+    )
+    expect(calls[0]?.init.method ?? "GET").toBe("GET")
+    expect(headersOf(calls[0]!.init)).toEqual({
+      Authorization: "Bearer token-abc",
+    })
+    expect(blob.type).toContain("application/sql")
+    expect(await blob.text()).toContain("UPDATE words")
+  })
+
   it("patches a pack at its parameterised path", async () => {
     const { api, calls } = apiWith(() =>
       jsonResponse({ contentVersion: "0.3.2", warnings: [] }),

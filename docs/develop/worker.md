@@ -392,7 +392,7 @@ The role comes from the **verified token's** `roles` claim (`admin` > `teacher` 
 | `PUT /v1/admin/topics/order` | teacher, admin | renumber `sort_order` 1..N |
 | `POST /v1/admin/packs` | teacher, admin | create a pack under a topic (`201`) |
 | `PATCH /v1/admin/packs/:id` | teacher, admin | edit the bilingual title; the topic is immutable |
-| `POST /v1/admin/packs/:id/archive` · `/restore` | teacher, admin | flip `archived_at` |
+| `POST /v1/admin/packs/:id/archive` · `/restore` | teacher, admin | flip `archived_at` (pack under an active topic only; draft packs return `409`) |
 | `PUT /v1/admin/packs/order` | teacher, admin | renumber within a topic |
 | `POST /v1/admin/words` | teacher, admin | create a word; the id is derived (`201`); an optional `packId` adds it to that pack in the same batch |
 | `PATCH /v1/admin/words/:id` | teacher, admin | edit the word record; the id and `image` are not accepted |

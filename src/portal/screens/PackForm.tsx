@@ -101,14 +101,19 @@ export function PackForm({
             )
 
       await refresh()
+      const draft = topic!.status === "draft"
       notify(
-        result.warnings.length === 0
+        draft
           ? existing === undefined
-            ? "Pack created."
-            : "Pack saved."
-          : `Saved with ${result.warnings.length} editorial ${
-              result.warnings.length === 1 ? "warning" : "warnings"
-            }.`,
+            ? "Draft pack created. It stays hidden from children until the topic is Active."
+            : "Draft pack saved. It stays hidden from children until the topic is Active."
+          : result.warnings.length === 0
+            ? existing === undefined
+              ? "Pack created."
+              : "Pack saved."
+            : `Saved with ${result.warnings.length} editorial ${
+                result.warnings.length === 1 ? "warning" : "warnings"
+              }.`,
       )
       navigate(back)
     } catch (caught) {
@@ -145,7 +150,11 @@ export function PackForm({
     <>
       <PageHeading
         title={existing === undefined ? "New pack" : "Edit pack"}
-        description={`In ${topic.title} · ${topic.titleZh}`}
+        description={
+          topic.status === "draft"
+            ? `In draft ${topic.title} · ${topic.titleZh} · hidden from children until Active`
+            : `In ${topic.title} · ${topic.titleZh} · changes are live as soon as you save`
+        }
       />
 
       <IssueList issues={issues} />
@@ -209,7 +218,7 @@ export function PackForm({
         </div>
       </form>
 
-      {existing === undefined ? null : (
+      {existing === undefined || topic.status === "draft" ? null : (
         <div className="mt-8 rounded-[15px] border border-[var(--admin-coral)]/25 bg-white p-5">
           <h2 className="text-sm font-extrabold text-[var(--admin-coral)]">
             Danger zone

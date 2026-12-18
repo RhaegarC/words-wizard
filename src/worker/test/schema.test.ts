@@ -87,6 +87,32 @@ describe("content model", () => {
     expect(words.level.getSQLType()).toBe("integer")
   })
 
+  it("allows nullable draft word fields and defaults level to 1", () => {
+    expect(words.phonetic.notNull).toBe(false)
+    expect(words.partOfSpeech.notNull).toBe(false)
+    expect(words.meaningEn.notNull).toBe(false)
+    expect(words.meaningZh.notNull).toBe(false)
+    expect(words.definitionEn.notNull).toBe(false)
+    expect(words.definitionZh.notNull).toBe(false)
+    expect(words.examples.notNull).toBe(false)
+    expect(words.emoji.notNull).toBe(false)
+    expect(words.tags.notNull).toBe(false)
+    expect(words.level.notNull).toBe(true)
+    expect(words.level.default).toBe(1)
+    expect(words.text.notNull).toBe(true)
+  })
+
+  it("gives topics a draft/active status defaulting to active", () => {
+    expect(columnNames(topics)).toContain("status")
+    expect(topics.status.notNull).toBe(true)
+    expect(topics.status.default).toBe("active")
+    expect(
+      getTableConfig(topics)
+        .checks.map((check) => check.name)
+        .sort(),
+    ).toEqual(["topics_status"])
+  })
+
   it("does not model removed tables or unlock columns", () => {
     const tables = [
       contentMeta,
@@ -557,6 +583,33 @@ describe("committed migrations", () => {
     expect(migration).toMatch(/profiles_locale/)
     expect(migration).toMatch(/profiles_role/)
     expect(migration).toMatch(/ON DELETE cascade/i)
+  })
+
+  it("writes the topic-draft migration with nullable word fields and status CHECK", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0009_topic_drafts.sql"),
+      "utf8",
+    )
+
+    expect(migration).toContain(
+      "ALTER TABLE `topics` ADD COLUMN `status` text DEFAULT 'active' NOT NULL CHECK (`status` IN ('draft', 'active'))",
+    )
+    expect(migration).toMatch(/CREATE TABLE `__new_words`/)
+    expect(migration).toMatch(/`phonetic` text,/)
+    expect(migration).toMatch(/`level` integer DEFAULT 1 NOT NULL/)
+    expect(migration).toContain(
+      'CONSTRAINT "words_examples_json" CHECK(json_valid("__new_words"."examples"))',
+    )
+    expect(migration).toContain(
+      'CONSTRAINT "words_tags_json" CHECK(json_valid("__new_words"."tags"))',
+    )
+    expect(migration).toMatch(/CREATE UNIQUE INDEX `words_text_nocase`/)
+    expect(migration).toMatch(/DROP TABLE `words`/)
+    expect(migration).toMatch(/ALTER TABLE `__new_words` RENAME TO `words`/)
+    expect(migration).toMatch(/CREATE TABLE `pack_words`/)
+    expect(migration).toMatch(/CREATE TABLE `progress`/)
+    expect(migration).toMatch(/CREATE TABLE `pack_introductions`/)
+    expect(migration).toMatch(/CREATE TABLE `exam_attempts`/)
   })
 
   it("has a migration file for every journal entry", () => {

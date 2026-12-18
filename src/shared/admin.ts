@@ -18,6 +18,8 @@ export interface AdminTopic {
   description: string
   descriptionZh: string
   sortOrder: number
+  /** Feature 61: `draft` topics are hidden from children until Active. */
+  status: "draft" | "active"
   /** Server milliseconds, or null while the topic is live. */
   archivedAt: number | null
 }
@@ -58,4 +60,25 @@ export interface AdminSnapshot {
 /** `GET /v1/admin/access`: the caller's verified token role. */
 export interface AdminAccess {
   role: Role
+}
+
+/** Feature 61: words that belong only to draft topics are hidden from Words. */
+export function draftOnlyWordIds(snapshot: AdminSnapshot): Set<string> {
+  const draftTopicIds = new Set(
+    snapshot.topics
+      .filter((topic) => topic.status === "draft")
+      .map((topic) => topic.id),
+  )
+  const hidden = new Set<string>()
+
+  for (const word of snapshot.words) {
+    if (
+      word.topicIds.length > 0 &&
+      word.topicIds.every((topicId) => draftTopicIds.has(topicId))
+    ) {
+      hidden.add(word.id)
+    }
+  }
+
+  return hidden
 }
