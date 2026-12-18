@@ -29,9 +29,11 @@ export const config = {
     /** Used only to turn a session's screen count into a rough time estimate. */
     secondsPerScreen: 25,
   },
-  freePractice: {
-    /** One pack per session; keep the commit under the 40-row payload limit. */
-    cap: 40,
+  randomPractice: {
+    /** Distinct words drawn from all completed packs for one run. */
+    words: 8,
+    /** Completed packs of the current topic needed to unlock the feature. */
+    minCompletedPacks: 2,
   },
   exercise: {
     /** Answer plus up to three distractors. */

@@ -41,8 +41,11 @@ describe("config", () => {
     })
   })
 
-  it("caps free practice to the session commit row limit", () => {
-    expect(config.freePractice).toEqual({ cap: 40 })
+  it("matches Random Practice: eight words unlocked at two complete packs", () => {
+    expect(config.randomPractice).toEqual({
+      words: 8,
+      minCompletedPacks: 2,
+    })
   })
 
   it("matches the PRD §7.1 streak and §7.2 dormancy rules", () => {

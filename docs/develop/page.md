@@ -282,22 +282,28 @@ stores only the session and history rows. The summary auto-saves, retries with t
 `NewBadgeStrip`, and enables Done only after the save succeeds. The leave guard and `beforeunload`
 prompt cover the run and an unsaved summary.
 
-## Free Practice runs
+## Random Practice runs
 
-`SessionProvider` builds a Free Practice plan from
-`sessionSeed(profile, now, "free", contentVersion, packId, nonce)`. The nonce is generated once per
-mount of the Free Practice family, so every entry into a pack draws a fresh sample; a re-render or
-resume keeps it. `buildFreePractice` passes `randomizeModes: true` to `assignSessionWords`, which
-shuffles the available modes from `sessionSeedKey(seed)`. Daily sessions and monthly reviews pass
-no nonce and keep their deterministic plan for the local day.
+`SessionProvider` builds a Random Practice plan from
+`sessionSeed(profile, now, "free", contentVersion, undefined, nonce)`. The nonce is generated once
+per mount of the Random Practice family (`session-free`, `session-free-exercise`,
+`session-free-summary`), so every entry draws a fresh sample and deck; a re-render or resume keeps
+them. `buildRandomPractice` (`src/shared/randomPractice.ts`) unlocks when the current topic has two
+fully introduced packs (`completedPacksFor`), pools eligible introduced and learned words from all
+completed packs, samples up to 8 distinct words with a seed-derived RNG, and pairs each with every
+available mode (five with an English voice; four without `listenChoose`). The 40/32 `(word, mode)`
+entries are shuffled as one deck and stored as single-mode `SessionWord` entries; the reducer walks
+the deck in order while `buildSessionResult` and `buildSessionCommit` aggregate each word's five
+attempts into its one progress row. Daily sessions and monthly reviews pass no nonce and keep their
+deterministic plan for the local day.
 
 ## Word visuals
 
 The child app renders every word visual through `WordArtwork`: the authored image when one exists,
 the emoji as the fallback. The portal's pack history and picker use `wordThumbnail`
-(`src/portal/thumbnail.ts`) through one `WordThumb`, with the same image-first rule. The Free
-Practice word chips use the same `WordArtwork` rule at a 16px size. The session intro/landing is
-unchanged; feature 46 did not add artwork there.
+(`src/portal/thumbnail.ts`) through one `WordThumb`, with the same image-first rule. Feature 62
+removed the Free Practice picker and its word chips; the Random Practice landing shows no word
+artwork. The session intro/landing is unchanged; feature 46 did not add artwork there.
 
 ## Deploy
 

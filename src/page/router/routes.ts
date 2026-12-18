@@ -25,12 +25,6 @@ export type TopicsRoute = {
   from?: "settings"
 }
 
-/** One free-practice session pinned to the pack it practises. */
-export type FreePracticeRoute = {
-  id: "session-free-pack" | "session-free-exercise" | "session-free-summary"
-  packId: string
-}
-
 export type Route =
   | { id: "home" }
   | TopicsRoute
@@ -40,7 +34,8 @@ export type Route =
   | { id: "session-summary" }
   | { id: "session-hub" }
   | { id: "session-free" }
-  | FreePracticeRoute
+  | { id: "session-free-exercise" }
+  | { id: "session-free-summary" }
   | { id: "session-exam" }
   | { id: "session-exam-part"; index: number }
   | { id: "session-exam-summary" }
@@ -78,9 +73,8 @@ export const ROUTE_SAMPLES: readonly Route[] = [
   { id: "session-summary" },
   { id: "session-hub" },
   { id: "session-free" },
-  { id: "session-free-pack", packId: "craft-1" },
-  { id: "session-free-exercise", packId: "craft-1" },
-  { id: "session-free-summary", packId: "craft-1" },
+  { id: "session-free-exercise" },
+  { id: "session-free-summary" },
   { id: "session-exam" },
   { id: "session-exam-part", index: 0 },
   { id: "session-exam-summary" },
@@ -112,9 +106,6 @@ const SIMPLE_HASHES: Record<
     RouteId,
     | "words"
     | "word-detail"
-    | "session-free-pack"
-    | "session-free-exercise"
-    | "session-free-summary"
     | "session-exam-part"
     | "dictation-detail"
   >,
@@ -128,6 +119,8 @@ const SIMPLE_HASHES: Record<
   "session-summary": "#/session/summary",
   "session-hub": "#/session/hub",
   "session-free": "#/session/free",
+  "session-free-exercise": "#/session/free/exercise",
+  "session-free-summary": "#/session/free/summary",
   "session-exam": "#/session/exam",
   "session-exam-summary": "#/session/exam/summary",
   "session-dictation": "#/session/dictation",
@@ -158,7 +151,6 @@ const TITLE_KEYS: Record<Exclude<RouteId, "words">, MessageKey> = {
   "session-summary": "common.screen.sessionSummary",
   "session-hub": "common.screen.sessionHub",
   "session-free": "common.screen.sessionFree",
-  "session-free-pack": "common.screen.sessionFree",
   "session-free-exercise": "common.screen.sessionFree",
   "session-free-summary": "common.screen.sessionFree",
   "session-exam": "common.screen.sessionExam",
@@ -208,22 +200,6 @@ export function buildHash(route: Route): string {
 
   if (route.id === "dictation-detail") {
     return `#/dictations/${encodeURIComponent(route.dictationId)}`
-  }
-
-  if (
-    route.id === "session-free-pack" ||
-    route.id === "session-free-exercise" ||
-    route.id === "session-free-summary"
-  ) {
-    const base = `#/session/free/${encodeURIComponent(route.packId)}`
-
-    if (route.id === "session-free-pack") {
-      return base
-    }
-
-    return `${base}/${
-      route.id === "session-free-exercise" ? "exercise" : "summary"
-    }`
   }
 
   return SIMPLE_HASHES[route.id]
@@ -342,11 +318,9 @@ export function parentOf(route: Route): Route | null {
       return { id: "session-exam" }
     case "session-free":
       return { id: "session-hub" }
-    case "session-free-pack":
-      return { id: "session-free" }
     case "session-free-exercise":
     case "session-free-summary":
-      return { id: "session-free-pack", packId: route.packId }
+      return { id: "session-free" }
     case "dictation-detail":
       return { id: "dictations" }
     case "review-exercise":
@@ -447,17 +421,15 @@ function parseSession(segments: string[]): Route | null {
     }
   }
 
-  if (segments[1] === "free" && (segments.length === 3 || segments.length === 4)) {
-    const phase =
-      segments.length === 3
-        ? "pack"
-        : segments[3] === "exercise"
-          ? "exercise"
-          : segments[3] === "summary"
-            ? "summary"
-            : null
-
-    return phase === null ? null : freePracticeRoute(segments[2], phase)
+  if (segments[1] === "free" && segments.length === 3) {
+    switch (segments[2]) {
+      case "exercise":
+        return { id: "session-free-exercise" }
+      case "summary":
+        return { id: "session-free-summary" }
+      default:
+        return null
+    }
   }
 
   if (segments[1] === "exam") {
@@ -483,32 +455,6 @@ function parseSession(segments: string[]): Route | null {
   }
 
   return null
-}
-
-function freePracticeRoute(
-  rawPackId: string,
-  phase: "pack" | "exercise" | "summary",
-): Route | null {
-  let packId: string
-
-  try {
-    packId = decodeURIComponent(rawPackId)
-  } catch {
-    return null
-  }
-
-  if (packId.trim() === "") {
-    return null
-  }
-
-  const id =
-    phase === "pack"
-      ? "session-free-pack"
-      : phase === "exercise"
-        ? "session-free-exercise"
-        : "session-free-summary"
-
-  return { id, packId }
 }
 
 function parseWords(segments: string[], query: string): Route | null {

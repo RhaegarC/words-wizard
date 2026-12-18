@@ -40,12 +40,11 @@ import { DictationLandingScreen } from "./screens/DictationLandingScreen"
 import { DictationRunScreen } from "./screens/DictationRunScreen"
 import { DictationSummaryScreen } from "./screens/DictationSummaryScreen"
 import { DictationsScreen } from "./screens/DictationsScreen"
-import { FreePracticeLandingScreen } from "./screens/FreePracticeLandingScreen"
-import { FreePracticePickerScreen } from "./screens/FreePracticePickerScreen"
 import { HomeScreen } from "./screens/HomeScreen"
 import { InstallScreen } from "./screens/InstallScreen"
 import { PracticeHubScreen } from "./screens/PracticeHubScreen"
 import { PlaceholderScreen } from "./screens/PlaceholderScreen"
+import { RandomPracticeLandingScreen } from "./screens/RandomPracticeLandingScreen"
 import { ReviewLandingScreen } from "./screens/ReviewLandingScreen"
 import { ReviewSummaryScreen } from "./screens/ReviewSummaryScreen"
 import { SessionExerciseScreen } from "./screens/SessionExerciseScreen"
@@ -143,11 +142,11 @@ function sessionProviderKey(route: Route): string {
   }
 
   if (
-    route.id === "session-free-pack" ||
+    route.id === "session-free" ||
     route.id === "session-free-exercise" ||
     route.id === "session-free-summary"
   ) {
-    return `free:${route.packId}`
+    return "free"
   }
 
   return "daily"
@@ -365,10 +364,8 @@ export default function App() {
       <SessionSummaryScreen />
     ) : route.id === "session-hub" && profile ? (
       <PracticeHubScreen profile={profile} />
-    ) : route.id === "session-free" && profile ? (
-      <FreePracticePickerScreen profile={profile} />
-    ) : route.id === "session-free-pack" ? (
-      <FreePracticeLandingScreen packId={route.packId} />
+    ) : route.id === "session-free" ? (
+      <RandomPracticeLandingScreen />
     ) : route.id === "session-free-exercise" ? (
       <SessionExerciseScreen />
     ) : route.id === "session-free-summary" ? (
@@ -434,7 +431,7 @@ export default function App() {
     route.id === "session-intro" ||
     route.id === "session-exercise" ||
     route.id === "session-summary" ||
-    route.id === "session-free-pack" ||
+    route.id === "session-free" ||
     route.id === "session-free-exercise" ||
     route.id === "session-free-summary" ||
     route.id === "review" ||

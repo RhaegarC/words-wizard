@@ -1,6 +1,6 @@
 # Feature 62 — Random Practice
 
-> Priority: Medium · Mission 9 · **Status: Specced**
+> Priority: Medium · Mission 9 · **Status: In review**
 > Depends on: 07–09 (session engine and progression), 34 (Free Practice), 45 (random Free
 > Practice nonce and mode shuffling).
 > Blocks: none.
@@ -110,26 +110,26 @@ and without seeing the same question pattern every time.
 
 ## Acceptance criteria
 
-- [ ] The Practice hub card and child-facing copy say **Random Practice** (no visible Free
+- [x] The Practice hub card and child-facing copy say **Random Practice** (no visible Free
       Practice); internal `session-free*` routes and `sessions.kind = 'free'` stay unchanged.
-- [ ] Random Practice is locked with a reason until the current topic has at least **two
+- [x] Random Practice is locked with a reason until the current topic has at least **two
       fully-introduced packs** (every word has an introduction row); it unlocks at exactly two
       and re-evaluates on topic change.
-- [ ] The pool is every eligible introduced/learned word in all completed packs of the current
+- [x] The pool is every eligible introduced/learned word in all completed packs of the current
       topic, and each run samples up to **8 distinct words** at random (all when fewer than 8).
-- [ ] The landing has Start and Back to practice and explains the rule; the old pack picker is
+- [x] The landing has Start and Back to practice and explains the rule; the old pack picker is
       removed from the child flow.
-- [ ] With an English voice the run has **40 puzzles** (each of the 8 words × each of the 5
+- [x] With an English voice the run has **40 puzzles** (each of the 8 words × each of the 5
       modes once); without an English voice it has **32 puzzles** (listen & choose dropped) and
       remains enabled.
-- [ ] The 40/32 puzzles are shown in one uniformly shuffled order, reshuffled fresh each visit
+- [x] The 40/32 puzzles are shown in one uniformly shuffled order, reshuffled fresh each visit
       and preserved across resume; a word may appear consecutively.
-- [ ] Every puzzle counts as a real attempt (scheduler, answer XP +2/+1, completion +5, mastery
+- [x] Every puzzle counts as a real attempt (scheduler, answer XP +2/+1, completion +5, mastery
       +10 once), producing 8 progress rows, no `word.learned`, and the normal profile/metrics
       updates; session `kind = 'free'`; leaving discards.
-- [ ] No migration, API/schema change or change to daily sessions, monthly reviews, dictation,
+- [x] No migration, API/schema change or change to daily sessions, monthly reviews, dictation,
       timed challenge or topic exam.
-- [ ] Both locales cover the new copy.
+- [x] Both locales cover the new copy.
 
 ## Test plan
 
@@ -184,3 +184,31 @@ modes or changing any mode's exercise/hint/feedback rules; changing daily sessio
 reviews, dictation, timed challenge or topic exam; a new `sessions.kind`, migration or API;
 bonus rewards or daily limits; anti-adjacency ordering, theme groups or per-mode selection;
 changing the unlock rule beyond two fully-introduced packs or making it global across topics.
+
+## Verification
+
+**Unit.** `src/shared/test/randomPractice.test.ts` covers the unlock rule (0/1/2/3 complete packs,
+partial packs, a one-pack topic, topic switching, no topic, mastery not required), the pool across
+all completed packs (introduced and learned, deduplicated, missing content, other topic,
+unintroduced/incomplete packs), sampling up to 8 distinct words with an injected RNG and using all
+words when fewer than 8, the 40-puzzle deck (each `(word, mode)` pair once) and 32-puzzle no-voice
+deck (no `listenChoose`, still enabled), fresh per-nonce decks that are stable for one seed, the
+one-deck shuffle (not grouped by word), the fill-blank fallback keeping 40 entries, no daily limit,
+the reducer walking the shuffled deck and `buildSessionResult` aggregating five attempts per word
+with +2/+1/0 XP, abandon discarding, and `buildSessionCommit` producing 8 progress rows, +5
+completion, +10 mastery once per word, no `word.learned`, and the normal profile updates with
+`kind = 'free'`. `src/shared/test/config.test.ts` asserts `randomPractice: { words: 8,
+minCompletedPacks: 2 }`.
+
+**Page.** `src/page/test/domain/randomPracticeCopy.test.ts` checks both locales rename Free
+Practice to Random Practice (no visible old label) and carry the landing rules, counts and actions;
+`src/page/test/router/routes.test.ts` checks the `session-free*` family landing/exercise/summary
+routes and rejects the removed per-pack hashes. No DOM renderer: `pnpm typecheck` passes all four
+projects and guards the hub card lock state, landing screen, provider wiring and session plan;
+`pnpm build` succeeds.
+
+**Affected tests.** `pnpm exec vitest run page/test shared/test/randomPractice.test.ts
+shared/test/config.test.ts shared/test/session.test.ts shared/test/progression.test.ts`: 48 files,
+500 tests passed. Per the updated TDD standard the full suite is left to GitHub Actions. The manual
+browser check (locked/unlocked topics, Start/Back, 40/32-puzzle run, shuffled order, resume, summary
+and saved `free` session) was not run in this environment.

@@ -1910,7 +1910,8 @@ a:focus-visible,
   font-weight: 800;
 }
 
-.challenge-rules {
+.challenge-rules,
+.random-practice-rules {
   margin: 2px 0 14px;
   padding-left: 18px;
   display: grid;
@@ -1922,7 +1923,8 @@ a:focus-visible,
 }
 
 .challenge-actions,
-.dictation-landing-actions {
+.dictation-landing-actions,
+.random-practice-actions {
   margin-top: 6px;
   display: flex;
   flex-wrap: nowrap;
@@ -1933,7 +1935,8 @@ a:focus-visible,
 }
 
 .challenge-actions .button,
-.dictation-landing-actions .button {
+.dictation-landing-actions .button,
+.random-practice-actions .button {
   min-width: 0;
   padding: 8px 16px;
   flex: 0 1 auto;
@@ -2079,32 +2082,6 @@ a:focus-visible,
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.free-pack-words {
-  margin-top: 6px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.free-pack-word {
-  padding: 2px 7px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border-radius: 999px;
-  background: #f0ecfb;
-  color: var(--purple);
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.free-pack-word .word-artwork {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  font-size: 11px;
 }
 
 .dictation-list {

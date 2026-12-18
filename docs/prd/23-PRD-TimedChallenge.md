@@ -5,7 +5,7 @@
 
 ## 7.12 Timed Challenge
 
-- **Entry:** a fifth Practice hub card directly after Dictation, before Free Practice. It is
+- **Entry:** a fifth Practice hub card directly after Dictation, before Random Practice. It is
   disabled with a reason when the profile has no learned word across any topic or the device has no
   English speech voice. Routes: `#/session/challenge` (rules and Start), `/run` (the timed run),
   `/summary` (result, save state and Done), and `#/challenges` (the history, opened from a

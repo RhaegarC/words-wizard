@@ -7,7 +7,7 @@
 
 > This version supersedes the exploratory notes in `docs/sample_data/Init/`. Where they
 > disagree, this document governs. Amended by Mission 4 (features 34–38, 2026-11-19/2026-11-23):
-> free practice, exam mode, topic status, and badges are added without changing the online
+> random practice, exam mode, topic status, and badges are added without changing the online
 > architecture; feature 38 consolidates the profile page and removes the in-app export and
 > diagnostics views.
 
@@ -141,7 +141,7 @@ heading titles are kept so existing references still resolve.
 | [21 Daily Session](21-PRD-DailySession.md) | Daily loop, word introduction, daily builder | §5, §5.1, §9 |
 | [22 Dictation](22-PRD-Dictation.md) | Dictation run, difficulty, photo, record and review | §7.10–§7.11 |
 | [23 Timed Challenge](23-PRD-TimedChallenge.md) | Timed challenge run, accounting and history | §7.12 |
-| [24 Free Practice](24-PRD-FreePractice.md) | Free Practice picker and session | §7.7, §9 |
+| [24 Random Practice](24-PRD-FreePractice.md) | Random Practice landing and shuffled session | §7.7, §9 |
 | [25 Topic Exam](25-PRD-TopicExam.md) | Topic exam and topic status | §7.8, §9 |
 | [26 Monthly Review](26-PRD-MonthlyReview.md) | Monthly Review and its builder | §7.4, §9 |
 | [30 My Words](30-PRD-MyWords.md) | Collection, Word Book and Word Detail | §7.3 |
