@@ -62,9 +62,9 @@ export interface SessionSeed {
   localDate: string
   kind: SessionKind
   contentVersion: string
-  /** The chosen pack for a free session; absent for daily and monthly. */
+  /** Optional pinned scope; absent for daily, monthly and Random Practice. */
   scope?: string
-  /** Free Practice only: distinguishes one run from another on the same day. */
+  /** Random Practice only: distinguishes one run from another on the same day. */
   nonce?: string
 }
 
@@ -191,7 +191,7 @@ export function assignSessionWords(
   entries: readonly { wordId: string; kind: SessionWordKind }[],
   seed: SessionSeed,
   speechAvailable: boolean,
-  /** Free Practice re-samples the mode rotation on every run. */
+  /** Reshuffles the mode rotation for a fresh run when true. */
   randomizeModes = false,
 ): SessionWord[] {
   const available = availableModes(speechAvailable)
@@ -634,8 +634,8 @@ function unlockedPacks(input: BuildSessionInput): Pack[] {
  * open; each later pack opens once every word of the pack before it has been
  * introduced to this user in that pack.
  *
- * Exported for the free-practice picker, which applies the same unlock rule
- * without building a daily session.
+ * Exported for callers that apply the same sequential unlock rule without
+ * building a daily session.
  */
 export function unlockedPacksFor(
   topicId: string | null,

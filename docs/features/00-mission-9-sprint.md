@@ -1,8 +1,9 @@
 # Mission 9 — Sprint Goal: "Feed my buddy, finish daily tasks, import words"
 
-> Status: **In progress — features 57 and 58 are done and archived; features 59–62 are
-> specced.** Each feature moves to Done as its implementation PR merges, then is archived under
-> `archive/mission-9/`.
+> Status: **In progress — features 57 and 58 are done and archived; features 59–61 are
+> specced; feature 62 is in review ([PR #188](https://github.com/RhaegarC/words-wizard/pull/188)).**
+> Each feature moves to Done as its implementation PR merges,
+> then is archived under `archive/mission-9/`.
 > Depends on: Mission 8 (features 54–56) complete; the session engine and progression (07–09),
 > Home and the buddy (11), the profile link (38), dictation (42), the timed challenge (53), badges
 > (37), and the admin portal, word library and content writes (28–31).
@@ -94,10 +95,10 @@ adds two Worker settings for the LLM API. There is no new content, avatar art or
       (library-only); parses spaces/commas/slashes, skips existing/duplicate headwords, calls
       DeepSeek with `LLM_API_ENDPOINT`/`LLM_API_KEY`, previews editable drafts with per-row retry,
       and saves atomically with validation and a content-version bump.
-- [ ] Free Practice is renamed Random Practice with a landing (Start/Back) and no pack picker;
+- [x] Free Practice is renamed Random Practice with a landing (Start/Back) and no pack picker;
       the card unlocks after two fully-introduced packs of the current topic (locked with a reason
       before that) and samples up to 8 distinct words from all completed packs.
-- [ ] The run shows 40 shuffled word × mode puzzles with an English voice (32 without, dropping
+- [x] The run shows 40 shuffled word × mode puzzles with an English voice (32 without, dropping
       listen & choose), every puzzle counts as an attempt under normal full session accounting,
       and the session is saved as `kind = 'free'` with no schema/API change.
 - [ ] Each feature has tests in its tier and the PRD and developer docs are updated with its
@@ -114,7 +115,7 @@ Mission 8 ends at feature 56, so Mission 9 claims **57 onwards**.
 | 59 | [Daily tasks](59-daily-tasks.md) — new words, dictation and timed challenge per UTC+8 day on a Home card | Specced | 42, 53 |
 | 60 | [Daily-task streak redesign](60-streak-redesign.md) — strict daily-task streak and six new streak badges | Specced | 37, 59 |
 | 61 | [Words import](61-words-import.md) — DeepSeek-drafted word import in the admin portal, with packs of 5 during topic creation | Specced | 28–31 |
-| 62 | [Random Practice](62-random-practice.md) — replaces Free Practice: 8 random words from completed packs × all 5 modes in a shuffled 40-puzzle deck (32 without voice), unlocked at two complete packs | Specced | 07–09, 34, 45 |
+| 62 | [Random Practice](62-random-practice.md) — replaces Free Practice: 8 random words from completed packs × all 5 modes in a shuffled 40-puzzle deck (32 without voice), unlocked at two complete packs | In review — [PR #188](https://github.com/RhaegarC/words-wizard/pull/188) | 07–09, 34, 45 |
 
 Features 57 and 58 live in `archive/mission-9/`; features 59–62 remain beside this index.
 

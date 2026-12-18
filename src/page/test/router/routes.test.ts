@@ -88,28 +88,24 @@ describe("parseHash / buildHash", () => {
     expect(parentOf({ id: "review-exercise" })).toEqual({ id: "review" })
   })
 
-  it("builds and parses the practice hub and free-practice family", () => {
+  it("builds and parses the practice hub and random-practice family", () => {
     expect(buildHash({ id: "session-hub" })).toBe("#/session/hub")
     expect(parseHash("#/session/hub")).toEqual({ id: "session-hub" })
     expect(buildHash({ id: "session-free" })).toBe("#/session/free")
     expect(parseHash("#/session/free")).toEqual({ id: "session-free" })
 
-    const pack = { id: "session-free-pack" as const, packId: "craft-1" }
-    const exercise = { id: "session-free-exercise" as const, packId: "craft-1" }
-    const summary = { id: "session-free-summary" as const, packId: "craft-1" }
+    const exercise = { id: "session-free-exercise" as const }
+    const summary = { id: "session-free-summary" as const }
 
-    expect(buildHash(pack)).toBe("#/session/free/craft-1")
-    expect(parseHash("#/session/free/craft-1")).toEqual(pack)
-    expect(buildHash(exercise)).toBe("#/session/free/craft-1/exercise")
-    expect(parseHash("#/session/free/craft-1/exercise")).toEqual(exercise)
-    expect(buildHash(summary)).toBe("#/session/free/craft-1/summary")
-    expect(parseHash("#/session/free/craft-1/summary")).toEqual(summary)
+    expect(buildHash(exercise)).toBe("#/session/free/exercise")
+    expect(parseHash("#/session/free/exercise")).toEqual(exercise)
+    expect(buildHash(summary)).toBe("#/session/free/summary")
+    expect(parseHash("#/session/free/summary")).toEqual(summary)
 
     expect(parentOf({ id: "session-hub" })).toEqual({ id: "home" })
     expect(parentOf({ id: "session-free" })).toEqual({ id: "session-hub" })
-    expect(parentOf(pack)).toEqual({ id: "session-free" })
-    expect(parentOf(exercise)).toEqual(pack)
-    expect(parentOf(summary)).toEqual(pack)
+    expect(parentOf(exercise)).toEqual({ id: "session-free" })
+    expect(parentOf(summary)).toEqual({ id: "session-free" })
   })
 
   it("builds and parses the dictation review routes", () => {
@@ -124,12 +120,11 @@ describe("parseHash / buildHash", () => {
     expect(parentOf({ id: "dictations" })).toEqual({ id: "settings" })
   })
 
-  it("decodes a free-practice pack id and rejects an empty one", () => {
-    expect(parseHash("#/session/free/craft%201")).toEqual({
-      id: "session-free-pack",
-      packId: "craft 1",
-    })
-    expect(parseHash("#/session/free/%20")).toBeNull()
+  it("rejects the removed per-pack random-practice hashes", () => {
+    expect(parseHash("#/session/free/craft-1")).toBeNull()
+    expect(parseHash("#/session/free/craft-1/exercise")).toBeNull()
+    expect(parseHash("#/session/free/craft-1/summary")).toBeNull()
+    expect(parseHash("#/session/free/other")).toBeNull()
   })
 
   it("builds and parses the exam family", () => {

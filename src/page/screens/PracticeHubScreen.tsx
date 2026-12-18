@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 
 import { challengePool } from "@shared/challenge"
 import type { TopicExam } from "@shared/exam"
+import { randomPracticeUnlocked } from "@shared/randomPractice"
 import { deriveTopicStatus } from "@shared/topicStatus"
 import type { Profile } from "@shared/types"
 import { progressProvider } from "../api/provider"
@@ -14,9 +15,11 @@ import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
 
 /**
- * The Practice nav's front door: a daily quest, free practice, or the topic
- * exam. The exam card follows the Worker's gate; it stays disabled until every
- * word in the current topic has been introduced.
+ * The Practice nav's front door: a daily quest, random practice, dictation,
+ * timed challenge, or the topic exam. The exam card follows the Worker's gate;
+ * it stays disabled until every word in the current topic has been introduced.
+ * Random Practice stays disabled with a reason until two packs of the current
+ * topic are fully introduced.
  */
 export function PracticeHubScreen({ profile }: { profile: Profile }) {
   const { t } = useLocale()
@@ -127,6 +130,24 @@ export function PracticeHubScreen({ profile }: { profile: Profile }) {
               total: exam.gate.total,
             })
 
+  const randomUnlocked =
+    profile.currentTopicId !== null &&
+    introductions !== null &&
+    !introductionsFailed &&
+    randomPracticeUnlocked(
+      profile.currentTopicId,
+      getPacksByTopic(profile.currentTopicId),
+      introductions,
+    )
+  const randomReason =
+    introductions === null
+      ? t("common.loading")
+      : introductionsFailed
+        ? t("errors.generic")
+        : randomUnlocked
+          ? null
+          : t("free.locked")
+
   const dictationReason =
     learnedCount === null
       ? t("common.loading")
@@ -207,6 +228,7 @@ export function PracticeHubScreen({ profile }: { profile: Profile }) {
         <button
           type="button"
           className="feature-card"
+          disabled={randomReason !== null}
           onClick={() => navigate({ id: "session-free" })}
         >
           <i className="feature-icon feature-icon-words" aria-hidden="true">
@@ -215,6 +237,7 @@ export function PracticeHubScreen({ profile }: { profile: Profile }) {
           <span className="feature-copy">
             <small>{t("session.hub.freeTitle")}</small>
             <b>{t("session.hub.freeBody")}</b>
+            {randomReason === null ? null : <em>{randomReason}</em>}
           </span>
           <Icon name="arrow" />
         </button>

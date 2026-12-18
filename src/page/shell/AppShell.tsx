@@ -59,7 +59,6 @@ function activeNav(route: Route): NavId | null {
     case "session-summary":
     case "session-hub":
     case "session-free":
-    case "session-free-pack":
     case "session-free-exercise":
     case "session-free-summary":
     case "session-exam":
