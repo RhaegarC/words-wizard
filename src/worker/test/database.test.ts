@@ -331,7 +331,7 @@ function profileInsert(
   const xp = overrides.xp ?? 0
   const topic = overrides.currentTopicId ?? null
 
-  return `INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, streak_count, best_streak, last_streak_date, last_monthly_review_at, locale)
+  return `INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale)
 VALUES ('${oid}', 'Hero', 'alex', ${
     topic === null ? "NULL" : `'${topic}'`
   }, ${xp}, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, '${locale}');`
@@ -379,6 +379,41 @@ describe("user tables", () => {
       ]) {
         expect(tables).toContain(table)
       }
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "defaults daily-task streak columns and drops the old streak columns",
+    () => {
+      execute(userInsert("db-user-streak-default"))
+      execute(
+        `INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, last_monthly_review_at, locale)
+VALUES ('db-user-streak-default', 'Hero', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, 'en');`,
+      )
+
+      const row = query<{
+        daily_streak_count: number
+        daily_best_streak: number
+        daily_last_complete_date: string | null
+      }>(
+        "SELECT daily_streak_count, daily_best_streak, daily_last_complete_date FROM profiles WHERE user_id = 'db-user-streak-default'",
+      )[0]
+      expect(row).toEqual({
+        daily_streak_count: 0,
+        daily_best_streak: 0,
+        daily_last_complete_date: null,
+      })
+
+      const columns = query<{ name: string }>(
+        "PRAGMA table_info(profiles)",
+      ).map((column) => column.name)
+      expect(columns).not.toContain("streak_count")
+      expect(columns).not.toContain("best_streak")
+      expect(columns).not.toContain("last_streak_date")
+      expect(columns).toContain("daily_streak_count")
+      expect(columns).toContain("daily_best_streak")
+      expect(columns).toContain("daily_last_complete_date")
     },
     TIMEOUT,
   )
@@ -766,7 +801,7 @@ describe("identity columns", () => {
     () => {
       execute(userInsert("db-user-bad-role"))
       expectRefused(
-        `INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, streak_count, best_streak, last_streak_date, last_monthly_review_at, locale, role)
+        `INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
 VALUES ('db-user-bad-role', 'Hero', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'owner');`,
         "SELECT COUNT(*) AS present FROM profiles WHERE user_id = 'db-user-bad-role'",
       )
@@ -780,7 +815,7 @@ VALUES ('db-user-bad-role', 'Hero', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 
         const oid = `db-user-role-${index}`
         execute(userInsert(oid))
         execute(
-          `INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, streak_count, best_streak, last_streak_date, last_monthly_review_at, locale, role)
+          `INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
 VALUES ('${oid}', 'Hero', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', '${role}');`,
         )
         expect(
@@ -1159,6 +1194,147 @@ VALUES ('bk-legend', 'Lumi', 'cody', NULL, 2500, 1000, 2000, NULL, 0, 0, 0, 3, 1
         ).toEqual([
           { user_id: "bk-egg", xp: 0 },
           { user_id: "bk-legend", xp: 0 },
+        ])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    180_000,
+  )
+})
+
+describe("migration 0008 daily-task streak on a fresh scratch database", () => {
+  const BEFORE_0008 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+    "0007_buddy_collection.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+
+    if (result.status !== 0) {
+      throw new Error(`scratch query failed\n${output(result)}`)
+    }
+
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "drops old streak data, preserves other fields, and leaves new columns at 0/0/null",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-streak-"))
+
+      try {
+        for (const file of BEFORE_0008) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+
+          if (result.status !== 0) {
+            throw new Error(`${file} failed\n${output(result)}`)
+          }
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('st-old', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, streak_count, best_streak, last_streak_date, last_monthly_review_at, locale, role)
+VALUES ('st-old', 'Lumi', 'cody', NULL, 120, 1000, 2000, NULL, 2, 3, 1, 7, 9, 12, '2026-12-18', NULL, 'zh', 'teacher');`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0008_daily_task_streak.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        const columns = scratchQuery<{ name: string }>(
+          dir,
+          "PRAGMA table_info(profiles)",
+        ).map((column) => column.name)
+
+        expect(columns).not.toContain("streak_count")
+        expect(columns).not.toContain("best_streak")
+        expect(columns).not.toContain("last_streak_date")
+        expect(columns).toEqual(
+          expect.arrayContaining([
+            "daily_streak_count",
+            "daily_best_streak",
+            "daily_last_complete_date",
+          ]),
+        )
+
+        expect(
+          scratchQuery<{
+            character_name: string
+            avatar: string
+            xp: number
+            frozen_days: number
+            care_tokens: number
+            completed_sessions: number
+            locale: string
+            role: string
+            daily_streak_count: number
+            daily_best_streak: number
+            daily_last_complete_date: string | null
+          }>(
+            dir,
+            "SELECT character_name, avatar, xp, frozen_days, care_tokens, completed_sessions, locale, role, daily_streak_count, daily_best_streak, daily_last_complete_date FROM profiles WHERE user_id = 'st-old'",
+          ),
+        ).toEqual([
+          {
+            character_name: "Lumi",
+            avatar: "cody",
+            xp: 120,
+            frozen_days: 2,
+            care_tokens: 3,
+            completed_sessions: 7,
+            locale: "zh",
+            role: "teacher",
+            daily_streak_count: 0,
+            daily_best_streak: 0,
+            daily_last_complete_date: null,
+          },
         ])
       } finally {
         rmSync(dir, { recursive: true, force: true })

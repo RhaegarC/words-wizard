@@ -359,10 +359,22 @@ export class ApiProgressProvider implements ProgressProvider {
     form.append("words", JSON.stringify(input.wordIds))
     form.append("file", input.photo, "paper.jpg")
 
-    return this.client.requestMultipart<DictationRecord>(
+    const record = await this.client.requestMultipart<DictationRecord>(
       "/v1/me/dictations",
       form,
     )
+
+    // Feature 60: saving a dictation can complete the day's third task and
+    // advance the server-owned streak. Refresh the snapshot so the return to
+    // Home/Badges reads the new effective streak; a failed refresh must not
+    // turn a saved record into a save error.
+    try {
+      await this.refresh()
+    } catch (reason) {
+      console.warn("[dictation] Could not refresh the profile after save", reason)
+    }
+
+    return record
   }
 
   async listDictations(
@@ -545,9 +557,7 @@ function toServerPayload(
       | "frozenDays"
       | "careTokens"
       | "sessionsSinceLastToken"
-      | "completedSessions"
-      | "streakCount"
-      | "bestStreak",
+      | "completedSessions",
   ): number => {
     const value = patch[key]
 
@@ -568,9 +578,6 @@ function toServerPayload(
       careTokens: required("careTokens"),
       sessionsSinceLastToken: required("sessionsSinceLastToken"),
       completedSessions: required("completedSessions"),
-      streakCount: required("streakCount"),
-      bestStreak: required("bestStreak"),
-      lastStreakDate: patch.lastStreakDate ?? null,
       ...(patch.lastWakeAt === undefined
         ? {}
         : { lastWakeAt: patch.lastWakeAt }),

@@ -1,6 +1,6 @@
 # Feature 60 — Daily-task streak redesign
 
-> Priority: Medium · Mission 9 · **Status: Specced**
+> Priority: Medium · Mission 9 · **Status: In review**
 > Depends on: 37 (badges), 59 (daily tasks), 07–09 (session accounting and the profile).
 > Blocks: none.
 > Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
@@ -110,22 +110,22 @@ earn a badge at one week, two weeks, one month, three months, six months and one
 
 ## Acceptance criteria
 
-- [ ] A streak day is a UTC+8 day with all three daily tasks complete; current streak counts
+- [x] A streak day is a UTC+8 day with all three daily tasks complete; current streak counts
       consecutive complete days ending today or yesterday (0 if older); best streak is the longest
       run.
-- [ ] No 7-day grace and no Care Token freeze affect the streak; Care Token freeze still extends
+- [x] No 7-day grace and no Care Token freeze affect the streak; Care Token freeze still extends
       buddy dormancy (`frozenDays`).
-- [ ] Migration 0008 removes the old streak columns/data and adds `daily_streak_count`,
+- [x] Migration 0008 removes the old streak columns/data and adds `daily_streak_count`,
       `daily_best_streak` and `daily_last_complete_date`, starting at 0/0/null with no backfill.
-- [ ] The third task saved on a UTC+8 day advances the streak atomically exactly once
+- [x] The third task saved on a UTC+8 day advances the streak atomically exactly once
       (same-day idempotent, consecutive +1, gap resets to 1, best never decreases); failed saves
       do not advance it.
-- [ ] The three old streak medals and their copy are removed; six new streak badges unlock at
+- [x] The three old streak medals and their copy are removed; six new streak badges unlock at
       7/14/30/90/180/365 best-streak days in both locales; total medals are 18; badges remain
       derived and monotonic.
-- [ ] Session commits no longer send or accept streak fields; `/v1/me` returns the new effective
+- [x] Session commits no longer send or accept streak fields; `/v1/me` returns the new effective
       current and best streak for existing consumers.
-- [ ] README/PRD/developer docs and tests are updated; Care Token freeze tests assert no streak
+- [x] README/PRD/developer docs and tests are updated; Care Token freeze tests assert no streak
       change.
 
 ## Test plan
@@ -175,3 +175,40 @@ grace periods or Care Token streak freezes; changing the daily-task definitions 
 changing Care Token earning/cadence, quick wake or buddy dormancy rules; adding new badge
 categories beyond the streak redesign; streaks based on client timezone or any timezone other than
 UTC+8.
+
+## Verification
+
+**Unit.** `src/shared/test/dailyStreak.test.ts` covers `advanceDailyStreak` (start at 1, consecutive
++1 across month/leap-year/year boundaries, same-day idempotent, earlier/future day ignored, gap
+reset with best preserved, best only rises) and `effectiveDailyStreak` (today, yesterday,
+older than yesterday, none, future, boundary rollover). `src/shared/test/character.test.ts` asserts
+Care Token freeze changes dormancy/tokens only and never the streak; quick wake leaves it
+unchanged. `src/shared/test/badges.test.ts` asserts 18 medals, the six streak tiers and thresholds
+7/14/30/90/180/365, no `streak.bronze/silver/gold`, six ordered streak ranks, and that client
+session facts no longer carry `bestStreak`. `src/shared/test/progression.test.ts` asserts session
+commits omit streak fields; `src/shared/test/sessionPayload.server.test.ts` asserts removed streak
+fields are rejected; `src/shared/test/config.test.ts` asserts the old streak grace config is gone;
+`src/page/test/domain/badgeView.test.ts` asserts both locales carry the six names/descriptions and
+no old keys; `worker/test/schema.test.ts` asserts the model columns and migration 0008 SQL.
+
+**Model and database.** `worker/test/schema.test.ts` checks the new profile column set and that
+migration 0008 rebuilds the table with the new defaults, constraints and no old streak columns.
+`worker/test/database.test.ts` asserts fresh profiles default to `0/0/null`, the old columns are
+absent, and a scratch database applying 0000–0008 drops old streak data, preserves other fields,
+and starts the new columns at `0/0/null` (no backfill).
+
+**Host.** `src/worker/test/dailyStreak.test.ts` (12 tests) runs against the real Worker, D1 and
+RS256 tokens: `/v1/me` effective streak today/yesterday/older/none and no `lastStreakDate`;
+completing the third task in each of the three orders advances the streak once; consecutive +1,
+gap reset to 1, same-day extra saves idempotent, Random Practice counting only when the current
+topic is fully introduced, pre-release history not backfilled, failed validation not advancing,
+Care Token freeze changing `frozenDays` only, and legacy streak fields rejected from session
+commits. Existing host suites passed after fixture updates:
+`userData.test.ts`, `challenge.test.ts`, `badges.test.ts`, `exam.test.ts`, `clientSeam.test.ts`
+(64 tests), plus `dictation.test.ts`, `dailyTasks.test.ts` and `dictationReview.test.ts`.
+
+**Page/build.** `pnpm typecheck` (all four projects) and `pnpm build` pass. `pnpm exec vitest run
+shared/test page/test worker/test/profileInput.test.ts worker/test/schema.test.ts
+worker/test/dictationReview.test.ts` — 77 files, 964 tests passed. The full suite is left to
+GitHub Actions. The manual browser check (complete a day's tasks, see the streak increment and a
+7-day badge, view six streak badges on Badges) was not run in this environment.

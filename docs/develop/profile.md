@@ -21,8 +21,9 @@ The schema is defined in `src/worker/db/schema.ts` and applied by the forward-on
 - **Content is referenced, never cascaded.** User rows point at `topics`, `packs`, and `words` with
   `ON DELETE no action`. Content is archived with `archived_at`, so a row named by a queued session
   commit stays valid.
-- **Timestamps are Unix epoch milliseconds** (`Date.now()`). Calendar facts are local-date strings
-  in `YYYY-MM-DD`, computed with `src/shared/time.ts` — a local day, never a UTC one.
+- **Timestamps are Unix epoch milliseconds** (`Date.now()`). Calendar facts are date strings in
+  `YYYY-MM-DD`: session `local_date` uses `src/shared/time.ts`; daily-task days and the streak use
+  the fixed **UTC+8** keys in `src/shared/dailyTasks.ts`, never the device timezone.
 - **Booleans are `INTEGER` 0/1.**
 - **Idempotency is a primary key plus a guarded update.** A replay inserts no second marker and
   changes no counter.
@@ -76,9 +77,9 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 | `care_tokens` | `INTEGER` | Held tokens, 0–3 |
 | `sessions_since_last_token` | `INTEGER` | 0–5; one token per five completed sessions |
 | `completed_sessions` | `INTEGER` | Lifetime count |
-| `streak_count` | `INTEGER` | Current local-day streak |
-| `best_streak` | `INTEGER` | Highest streak reached |
-| `last_streak_date` | `TEXT NULL` | Local date key, e.g. `2026-10-21` |
+| `daily_streak_count` | `INTEGER` | Consecutive complete daily-task days (feature 60; default 0) |
+| `daily_best_streak` | `INTEGER` | Longest daily-task streak ever (default 0, monotonic) |
+| `daily_last_complete_date` | `TEXT NULL` | Last complete UTC+8 day key, e.g. `2026-12-18` |
 | `last_monthly_review_at` | `INTEGER NULL` | Last monthly review |
 | `locale` | `TEXT` | `en` or `zh`; CHECK |
 | `role` | `TEXT` | `user`, `teacher`, or `admin`; CHECK, default `user` |
@@ -94,6 +95,12 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 - `masteryXpAwarded` lives on `progress`, not here. `vitality` and `characterStage` are derived on
   every render. The buddy's stage derives from the current buddy row's `fed_xp`; `profile.xp` is
   the wallet.
+- **Daily-task streak (feature 60, migration `0008_daily_task_streak`):** the old `streak_count`,
+  `best_streak` and `last_streak_date` columns are dropped with their data; the three `daily_*`
+  columns start at 0/0/null for every profile with no backfill. The Worker advances them atomically
+  when a day's third task is saved; `/v1/me` still returns `streakCount` and `bestStreak`, computed
+  as the effective current streak (stored count while `daily_last_complete_date` is today or
+  yesterday UTC+8, else 0) and `daily_best_streak`. Session commits carry no streak fields.
 
 ## `buddies`
 

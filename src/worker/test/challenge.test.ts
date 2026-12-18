@@ -135,9 +135,9 @@ async function createProfile(oid: string): Promise<MeResponse["profile"]> {
 interface ProfileRow {
   xp: number
   completed_sessions: number
-  streak_count: number
-  best_streak: number
-  last_streak_date: string | null
+  daily_streak_count: number
+  daily_best_streak: number
+  daily_last_complete_date: string | null
   care_tokens: number
   sessions_since_last_token: number
   last_practice_at: number
@@ -146,8 +146,8 @@ interface ProfileRow {
 
 function profileRow(oid: string): ProfileRow {
   const row = worker.query<ProfileRow>(
-    `SELECT xp, completed_sessions, streak_count, best_streak,
-            last_streak_date, care_tokens, sessions_since_last_token,
+    `SELECT xp, completed_sessions, daily_streak_count, daily_best_streak,
+            daily_last_complete_date, care_tokens, sessions_since_last_token,
             last_practice_at, frozen_days
        FROM profiles WHERE user_id = '${oid}'`,
   )[0]
@@ -193,9 +193,6 @@ function commitPayload(
       careTokens: 0,
       sessionsSinceLastToken: 1,
       completedSessions: 1,
-      streakCount: 1,
-      bestStreak: 1,
-      lastStreakDate: "2026-12-14",
       lastMonthlyReviewAt: null,
       ...overrides.profile,
     },
@@ -248,9 +245,6 @@ function zeroAnswerPayload(id: string, finishedAt: number, current: ProfileRow) 
       careTokens: current.care_tokens,
       sessionsSinceLastToken: current.sessions_since_last_token,
       completedSessions: current.completed_sessions,
-      streakCount: current.streak_count,
-      bestStreak: current.best_streak,
-      lastStreakDate: current.last_streak_date,
       lastMonthlyReviewAt: null,
     },
     progress: [],

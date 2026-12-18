@@ -48,8 +48,8 @@ describe("config", () => {
     })
   })
 
-  it("matches the PRD §7.1 streak and §7.2 dormancy rules", () => {
-    expect(config.streak).toEqual({ graceDays: 7, tokenCoversDays: 1 })
+  it("removes the old streak grace config and keeps §7.2 dormancy rules", () => {
+    expect("streak" in config).toBe(false)
     expect(config.dormancy).toEqual({
       sleepyDay: 4,
       sleepDay: 7,

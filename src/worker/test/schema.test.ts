@@ -257,6 +257,35 @@ describe("user model", () => {
     expect(profiles.userAvatarKey.notNull).toBe(false)
   })
 
+  it("stores the daily-task streak columns instead of the old streak fields", () => {
+    expect(columnNames(profiles)).toEqual([
+      "user_id",
+      "character_name",
+      "avatar",
+      "current_topic_id",
+      "xp",
+      "created_at",
+      "last_practice_at",
+      "last_wake_at",
+      "frozen_days",
+      "care_tokens",
+      "sessions_since_last_token",
+      "completed_sessions",
+      "daily_streak_count",
+      "daily_best_streak",
+      "daily_last_complete_date",
+      "last_monthly_review_at",
+      "locale",
+      "role",
+      "user_avatar_key",
+    ])
+    expect(profiles.dailyStreakCount.notNull).toBe(true)
+    expect(profiles.dailyStreakCount.default).toBe(0)
+    expect(profiles.dailyBestStreak.notNull).toBe(true)
+    expect(profiles.dailyBestStreak.default).toBe(0)
+    expect(profiles.dailyLastCompleteDate.notNull).toBe(false)
+  })
+
   it("constrains the locale, role, progress status and strength, and session kind", () => {
     expect(
       getTableConfig(profiles)
@@ -503,6 +532,31 @@ describe("committed migrations", () => {
     expect(migration).toMatch(/INSERT INTO `buddies`/)
     expect(migration).toContain("CASE WHEN `xp` >= 2000")
     expect(migration).toMatch(/UPDATE `profiles` SET `xp` = 0/)
+  })
+
+  it("writes the daily-task streak migration without backfilling the old fields", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0008_daily_task_streak.sql"),
+      "utf8",
+    )
+
+    expect(migration).toMatch(/CREATE TABLE `__new_profiles`/)
+    expect(migration).toContain(
+      "`daily_streak_count` integer DEFAULT 0 NOT NULL",
+    )
+    expect(migration).toContain(
+      "`daily_best_streak` integer DEFAULT 0 NOT NULL",
+    )
+    expect(migration).toContain("`daily_last_complete_date` text")
+    expect(migration).not.toMatch(/`streak_count`/)
+    expect(migration).not.toMatch(/`best_streak`/)
+    expect(migration).not.toMatch(/`last_streak_date`/)
+    expect(migration).toMatch(/INSERT INTO `__new_profiles`/)
+    expect(migration).toMatch(/DROP TABLE `profiles`/)
+    expect(migration).toMatch(/ALTER TABLE `__new_profiles` RENAME TO `profiles`/)
+    expect(migration).toMatch(/profiles_locale/)
+    expect(migration).toMatch(/profiles_role/)
+    expect(migration).toMatch(/ON DELETE cascade/i)
   })
 
   it("has a migration file for every journal entry", () => {

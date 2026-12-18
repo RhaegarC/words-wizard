@@ -47,7 +47,6 @@ export function buildNewProfile(
     completedSessions: 0,
     streakCount: 0,
     bestStreak: 0,
-    lastStreakDate: null,
     lastMonthlyReviewAt: null,
     locale,
     buddyFedXp: 0,

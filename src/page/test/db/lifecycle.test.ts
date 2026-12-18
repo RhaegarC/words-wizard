@@ -19,7 +19,6 @@ const PROFILE: Profile = {
   completedSessions: 8,
   streakCount: 3,
   bestStreak: 5,
-  lastStreakDate: "2026-10-20",
   lastMonthlyReviewAt: null,
   locale: "zh",
   buddyFedXp: 120,

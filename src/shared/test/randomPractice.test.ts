@@ -160,7 +160,6 @@ function makeProfile(
     completedSessions: 7,
     streakCount: 2,
     bestStreak: 5,
-    lastStreakDate: "2026-10-20",
     lastMonthlyReviewAt: null,
     locale: "en",
     buddyFedXp: 45,
@@ -691,10 +690,10 @@ describe("Random Practice session accounting", () => {
     expect(payload.profile).toMatchObject({
       xp: 45 + 165,
       completedSessions: 8,
-      streakCount: 3,
       careTokens: 1,
       sessionsSinceLastToken: 0,
     })
+    expect(payload.profile).not.toHaveProperty("streakCount")
     expect(validateSessionPayload(payload)).toEqual([])
 
     const alreadyMastered = payload.progress.map((row) => ({

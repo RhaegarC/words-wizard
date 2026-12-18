@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   MEDAL_CATEGORIES,
   MEDAL_DEFINITIONS,
+  STREAK_TIERS,
   badgeFacts,
   badgeProgress,
   buildBadgeCatalogue,
@@ -47,7 +48,7 @@ function medal(category: string, tier: string) {
 }
 
 describe("badge catalogue", () => {
-  it("has fifteen medals, five categories of bronze, silver and gold", () => {
+  it("has eighteen medals: three tiers for four categories and six streak tiers", () => {
     expect(MEDAL_CATEGORIES).toEqual([
       "collection",
       "mastery",
@@ -55,21 +56,38 @@ describe("badge catalogue", () => {
       "sessions",
       "reviews",
     ])
-    expect(MEDAL_DEFINITIONS).toHaveLength(15)
+    expect(MEDAL_DEFINITIONS).toHaveLength(18)
 
     for (const category of MEDAL_CATEGORIES) {
-      expect(medal(category, "bronze")).toMatchObject({
-        category,
-        tier: "bronze",
-        fact: expect.any(String),
-        threshold: expect.any(Number),
-      })
-      expect(medal(category, "silver").threshold).toBeGreaterThan(
-        medal(category, "bronze").threshold as number,
+      const definitions = MEDAL_DEFINITIONS.filter(
+        (definition) => definition.category === category,
       )
-      expect(medal(category, "gold").threshold).toBeGreaterThan(
-        medal(category, "silver").threshold as number,
-      )
+
+      if (category === "streak") {
+        expect(definitions.map((definition) => definition.tier)).toEqual([
+          ...STREAK_TIERS,
+        ])
+        expect(definitions).toHaveLength(6)
+      } else {
+        expect(definitions.map((definition) => definition.tier)).toEqual([
+          "bronze",
+          "silver",
+          "gold",
+        ])
+      }
+
+      for (let index = 1; index < definitions.length; index += 1) {
+        expect(definitions[index].threshold).toBeGreaterThan(
+          definitions[index - 1].threshold as number,
+        )
+      }
+      for (const definition of definitions) {
+        expect(definition).toMatchObject({
+          category,
+          fact: expect.any(String),
+          threshold: expect.any(Number),
+        })
+      }
     }
   })
 
@@ -85,9 +103,12 @@ describe("badge catalogue", () => {
       "mastery.bronze:1",
       "mastery.silver:10",
       "mastery.gold:50",
-      "streak.bronze:3",
-      "streak.silver:7",
-      "streak.gold:30",
+      "streak.week1:7",
+      "streak.week2:14",
+      "streak.month1:30",
+      "streak.month3:90",
+      "streak.month6:180",
+      "streak.year1:365",
       "sessions.bronze:10",
       "sessions.silver:50",
       "sessions.gold:100",
@@ -97,13 +118,21 @@ describe("badge catalogue", () => {
     ])
   })
 
+  it("removes the old three streak medals", () => {
+    const ids = MEDAL_DEFINITIONS.map((definition) => definition.id)
+
+    for (const old of ["streak.bronze", "streak.silver", "streak.gold"]) {
+      expect(ids).not.toContain(old)
+    }
+  })
+
   it("adds one trophy per live topic after the medals", () => {
     const catalogue = buildBadgeCatalogue(["t1", "t2", "t3", "t4", "t5"])
 
-    expect(catalogue).toHaveLength(20)
-    expect(catalogue.slice(0, 15)).toEqual(MEDAL_DEFINITIONS)
+    expect(catalogue).toHaveLength(23)
+    expect(catalogue.slice(0, 18)).toEqual(MEDAL_DEFINITIONS)
 
-    const trophies = catalogue.slice(15)
+    const trophies = catalogue.slice(18)
 
     expect(trophies.map((definition) => definition.id)).toEqual([
       topicTrophyId("t1"),
@@ -119,7 +148,7 @@ describe("badge catalogue", () => {
       fact: "completedTopicIds",
       topicId: "t1",
     })
-    expect(new Set(catalogue.map((definition) => definition.id)).size).toBe(20)
+    expect(new Set(catalogue.map((definition) => definition.id)).size).toBe(23)
   })
 
   it("names trophies by topic and can read the topic back", () => {
@@ -148,8 +177,9 @@ describe("deriveBadges", () => {
 
   for (const [fact, category] of BOUNDARIES) {
     it(`unlocks ${category} only at the exact threshold`, () => {
-      for (const tier of ["bronze", "silver", "gold"] as const) {
-        const definition = medal(category, tier)
+      for (const definition of MEDAL_DEFINITIONS.filter(
+        (entry) => entry.category === category,
+      )) {
         const threshold = definition.threshold as number
 
         expect(
@@ -181,14 +211,14 @@ describe("deriveBadges", () => {
   it("returns unlocked ids in catalogue order", () => {
     expect(
       deriveBadges(
-        facts({ wordsLearned: 100, wordsMastered: 1, bestStreak: 3 }),
+        facts({ wordsLearned: 100, wordsMastered: 1, bestStreak: 7 }),
       ),
     ).toEqual([
       "collection.bronze",
       "collection.silver",
       "collection.gold",
       "mastery.bronze",
-      "streak.bronze",
+      "streak.week1",
     ])
   })
 
@@ -223,6 +253,16 @@ describe("featured badge", () => {
         catalogue,
       )?.id,
     ).toBe("collection.gold")
+  })
+
+  it("ranks the six streak tiers in order above the three base tiers", () => {
+    expect(
+      featuredBadge(facts({ bestStreak: 14 }), catalogue)?.id,
+    ).toBe("streak.week2")
+    expect(
+      featuredBadge(facts({ wordsLearned: 100, bestStreak: 365 }), catalogue)
+        ?.id,
+    ).toBe("streak.year1")
   })
 
   it("breaks a tier tie by catalogue order", () => {
@@ -269,7 +309,7 @@ describe("next goal", () => {
       facts({
         wordsLearned: 100,
         wordsMastered: 50,
-        bestStreak: 30,
+        bestStreak: 365,
         completedSessions: 100,
         monthlyReviews: 12,
       }),
@@ -286,7 +326,7 @@ describe("next goal", () => {
         facts({
           wordsLearned: 100,
           wordsMastered: 50,
-          bestStreak: 30,
+          bestStreak: 365,
           completedSessions: 100,
           monthlyReviews: 12,
           completedTopicIds: ["t1", "t2"],
@@ -309,7 +349,7 @@ describe("badgeProgress", () => {
   })
 
   it("counts a trophy as complete or one away", () => {
-    const trophy = buildBadgeCatalogue(["t1"])[15]
+    const trophy = buildBadgeCatalogue(["t1"])[18]
 
     expect(badgeProgress(trophy, EMPTY)).toEqual({
       current: 0,
@@ -401,15 +441,15 @@ describe("badgeFacts", () => {
 })
 
 describe("facts after a result", () => {
-  it("applies a session's metric deltas and profile patch", () => {
+  it("applies a session's metric deltas and completedSessions, not the server-owned streak", () => {
     expect(
-      factsAfterSession(facts({ wordsLearned: 20 }), {
+      factsAfterSession(facts({ wordsLearned: 20, bestStreak: 5 }), {
         metrics: {
           "word.learned": 10,
           "word.mastered": 2,
           "monthlyReview.completed": 1,
         },
-        profile: { bestStreak: 5, completedSessions: 21 },
+        profile: { completedSessions: 21 },
       } as Pick<SessionCommitPayload, "metrics" | "profile">),
     ).toEqual({
       wordsLearned: 30,
@@ -423,9 +463,9 @@ describe("facts after a result", () => {
 
   it("leaves counters alone when the commit has no delta", () => {
     expect(
-      factsAfterSession(facts({ wordsLearned: 20, wordsMastered: 3 }), {
+      factsAfterSession(facts({ wordsLearned: 20, wordsMastered: 3, bestStreak: 2 }), {
         metrics: { "session.completed": 1 },
-        profile: { bestStreak: 2, completedSessions: 4 },
+        profile: { completedSessions: 4 },
       } as Pick<SessionCommitPayload, "metrics" | "profile">),
     ).toEqual({
       wordsLearned: 20,

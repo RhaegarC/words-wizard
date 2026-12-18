@@ -23,9 +23,10 @@ export interface ServerProfile {
   careTokens: number
   sessionsSinceLastToken: number
   completedSessions: number
+  /** Feature 60: effective current daily-task streak. */
   streakCount: number
+  /** Feature 60: best daily-task streak ever. */
   bestStreak: number
-  lastStreakDate: string | null
   lastMonthlyReviewAt: number | null
   locale: Locale
   /** From the token's `roles` claim; `user` when none is recognised. */

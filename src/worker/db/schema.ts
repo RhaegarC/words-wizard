@@ -170,9 +170,10 @@ export const profiles = sqliteTable(
     careTokens: integer("care_tokens").notNull(),
     sessionsSinceLastToken: integer("sessions_since_last_token").notNull(),
     completedSessions: integer("completed_sessions").notNull(),
-    streakCount: integer("streak_count").notNull(),
-    bestStreak: integer("best_streak").notNull(),
-    lastStreakDate: text("last_streak_date"),
+    /** Feature 60: current daily-task streak and its UTC+8 complete day. */
+    dailyStreakCount: integer("daily_streak_count").notNull().default(0),
+    dailyBestStreak: integer("daily_best_streak").notNull().default(0),
+    dailyLastCompleteDate: text("daily_last_complete_date"),
     lastMonthlyReviewAt: integer("last_monthly_review_at"),
     locale: text("locale", { enum: ["en", "zh"] }).notNull(),
     /** Token-derived; defaults to the least-privileged role. */

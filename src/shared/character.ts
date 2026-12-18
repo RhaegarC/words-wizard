@@ -5,12 +5,7 @@ import {
   deriveEffectiveDaysIdle,
   deriveVitality,
 } from "./dormancy"
-import {
-  applyCareTokenGrant,
-  daysBetweenLocalDates,
-  deriveStage,
-} from "./progression"
-import { localDateKey, shiftLocalDays } from "./time"
+import { applyCareTokenGrant, deriveStage } from "./progression"
 import type { CharacterState, Profile } from "./types"
 
 /**
@@ -88,9 +83,9 @@ export function canQuickWake(profile: Profile, now: number): SpendCheck {
 }
 
 /**
- * Freeze one day: the dormancy clock extends and, when the covered day was a
- * missed day inside the grace window, it also counts for the streak. A day the
- * child already practiced is not missed, so the streak stays put.
+ * Freeze one day of buddy dormancy. Feature 60 removed the Care Token streak
+ * cover: the daily-task streak is strict, so a freeze changes `frozenDays`
+ * and the token counters only.
  */
 export function spendOnFreeze(profile: Profile, now: number): SpendOutcome {
   const check = canFreeze(profile, now)
@@ -99,15 +94,11 @@ export function spendOnFreeze(profile: Profile, now: number): SpendOutcome {
     return { spent: false, reason: check.reason, profile }
   }
 
-  const care = spendToken(profile)
-  const covered = coveredStreakDay(profile, now)
-
   return {
     spent: true,
     profile: {
       ...profile,
-      ...care,
-      ...covered,
+      ...spendToken(profile),
       frozenDays: profile.frozenDays + 1,
     },
   }
@@ -132,37 +123,6 @@ export function spendOnQuickWake(profile: Profile, now: number): SpendOutcome {
       lastWakeAt: now,
       frozenDays: 0,
     },
-  }
-}
-
-function coveredStreakDay(
-  profile: Profile,
-  now: number,
-): Pick<Profile, "streakCount" | "bestStreak" | "lastStreakDate"> {
-  const unchanged = {
-    streakCount: profile.streakCount,
-    bestStreak: profile.bestStreak,
-    lastStreakDate: profile.lastStreakDate,
-  }
-  const today = localDateKey(now)
-
-  if (profile.lastStreakDate === null || profile.lastStreakDate === today) {
-    return unchanged
-  }
-
-  const coveredDay = localDateKey(shiftLocalDays(now, -1))
-  const gap = daysBetweenLocalDates(profile.lastStreakDate, coveredDay)
-
-  if (gap < 1 || gap > config.streak.graceDays) {
-    return unchanged
-  }
-
-  const streakCount = profile.streakCount + 1
-
-  return {
-    streakCount,
-    bestStreak: Math.max(profile.bestStreak, streakCount),
-    lastStreakDate: coveredDay,
   }
 }
 

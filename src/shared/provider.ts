@@ -24,8 +24,13 @@ import type { DailyTasks } from "./dailyTasks"
 /** A profile as created by feature 06; the API fixes the id from the token. */
 export type NewProfile = Omit<Profile, "id">
 
-/** Fields a screen or the session commit may change; id and createdAt are fixed. */
-export type ProfilePatch = Partial<Omit<Profile, "id" | "createdAt">>
+/**
+ * Fields a screen or the session commit may change; id and createdAt are
+ * fixed, and the daily-task streak is server-owned (feature 60).
+ */
+export type ProfilePatch = Partial<
+  Omit<Profile, "id" | "createdAt" | "streakCount" | "bestStreak">
+>
 
 /** One word introduced in one pack, as the commit writes it. */
 export interface IntroductionWrite {

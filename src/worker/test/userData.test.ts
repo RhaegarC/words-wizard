@@ -227,9 +227,6 @@ function commitPayload(
       careTokens: 0,
       sessionsSinceLastToken: 1,
       completedSessions: 1,
-      streakCount: 1,
-      bestStreak: 1,
-      lastStreakDate: "2026-10-30",
       lastMonthlyReviewAt: null,
       ...overrides.profile,
     },
@@ -350,7 +347,6 @@ describe("profile creation", () => {
       completedSessions: 0,
       streakCount: 0,
       bestStreak: 0,
-      lastStreakDate: null,
       lastMonthlyReviewAt: null,
       locale: "zh",
     })
@@ -1340,11 +1336,11 @@ describe("legacy import", () => {
     expect(body.me.profile).toMatchObject({
       xp: 50,
       completedSessions: 8,
-      streakCount: 3,
-      bestStreak: 5,
+      streakCount: 0,
+      bestStreak: 0,
       careTokens: 1,
-      lastStreakDate: "2026-10-30",
     })
+    expect(body.me.profile).not.toHaveProperty("lastStreakDate")
     expect(body.me.progress).toEqual([
       expect.objectContaining({
         wordId: "u-w1",

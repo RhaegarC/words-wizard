@@ -30,9 +30,6 @@ function payload(): ServerSessionCommitPayload {
       careTokens: 0,
       sessionsSinceLastToken: 1,
       completedSessions: 5,
-      streakCount: 1,
-      bestStreak: 2,
-      lastStreakDate: "2026-10-30",
       lastMonthlyReviewAt: null,
     },
     progress: [
@@ -189,8 +186,6 @@ describe("profile commit", () => {
       "careTokens",
       "sessionsSinceLastToken",
       "completedSessions",
-      "streakCount",
-      "bestStreak",
     ] as const) {
       expect(issues((p) => (p.profile[key] = -1))).toContain(
         "profile-value-invalid",
@@ -206,15 +201,22 @@ describe("profile commit", () => {
       issues((p) => {
         p.profile.lastWakeAt = null
         p.profile.lastMonthlyReviewAt = null
-        p.profile.lastStreakDate = null
       }),
     ).toEqual([])
   })
 
-  it("rejects an impossible streak date", () => {
-    expect(issues((p) => (p.profile.lastStreakDate = "2026-02-30"))).toContain(
-      "profile-value-invalid",
-    )
+  it("rejects the removed client streak fields", () => {
+    for (const [key, value] of [
+      ["streakCount", 1],
+      ["bestStreak", 2],
+      ["lastStreakDate", "2026-10-30"],
+    ] as const) {
+      expect(
+        issues((p) => {
+          ;(p.profile as unknown as Record<string, unknown>)[key] = value
+        }),
+      ).toContain("profile-value-invalid")
+    }
   })
 })
 
