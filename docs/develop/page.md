@@ -124,15 +124,17 @@ including how to re-apply migrations and reset the local database, is in
 name and photo; role and email are server-owned and are never rendered.
 
 **Profile link.** `AppShell` renders the top-right identity chip as a link to the Profile page
-(`#/settings`) on every route except Home, where the shell chip is omitted so Home shows only its
-own greeting and compact avatar link in `.top-stats`; on desktop the empty shell top bar collapses
-on Home, while the brand row remains on compact widths. The sidebar mini-profile is the second
-entry. The avatar photo or initial is a locked square in every variant: `flex: 0 0 auto`,
-`aspect-ratio: 1 / 1`, fixed 38 px / 34 px / 46 px sizes and `object-fit: cover` on photos, so a
-changing viewport cannot shrink or distort it. All variants show the stored photo when
-`userAvatarKey` is set, otherwise the display name's first code point. `ProfileLink` reuses the
-helpers in `src/page/avatar.ts`: `avatarUrl(baseUrl, key)` returns `null` for a missing or
-malformed key, so a bad value degrades to initials instead of a broken image, and
+(`#/settings`) on every route except Home and the four main pages — Practice hub (`session-hub`),
+My Words (`words`), My Buddy (`character`) and Profile (`settings`) — where `hidesProfileChip` in
+`src/page/shell/chrome.ts` omits the shell chip. On desktop the empty `.shell-topbar-quiet` bar
+collapses so those pages show no blank row; the brand row remains on compact widths. Every other
+route (session family, word detail, badges, dictations, challenges, etc.) keeps the chip. The
+sidebar mini-profile is the second entry. The avatar photo or initial is a locked square in every
+variant: `flex: 0 0 auto`, `aspect-ratio: 1 / 1`, fixed 38 px / 34 px / 46 px sizes and
+`object-fit: cover` on photos, so a changing viewport cannot shrink or distort it. All variants
+show the stored photo when `userAvatarKey` is set, otherwise the display name's first code point.
+`ProfileLink` reuses the helpers in `src/page/avatar.ts`: `avatarUrl(baseUrl, key)` returns `null`
+for a missing or malformed key, so a bad value degrades to initials instead of a broken image, and
 `avatarInitials(name)` handles CJK and empty names.
 
 **Profile photo.** The photo field accepts JPEG, PNG, or WebP. The browser preview comes from
@@ -228,17 +230,30 @@ Feature 53 adds the timed spelling game beside dictation:
 `profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
 (`challengePool`) and creates the shuffled cycle queue (`createChallengeQueue`). The pure rules live
 in `src/shared/challenge.ts`: the clock deltas (`CHALLENGE_START_SECONDS`,
-`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), the input helpers
-(`appendChallengeLetter`, `removeChallengeLetter`, `challengeTypedLetter`),
+`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`),
 `formatChallengeClock`, `gradeChallengeAnswer`, `buildChallengeResult`,
-`challengeDurationSeconds`, and the keyset cursor.
+`challengeDurationSeconds`, and the keyset cursor. The shared spelling-input helpers live in
+`src/shared/spellingInput.ts` (`appendSpellingLetter`, `removeSpellingLetter`,
+`spellingTypedLetter`); `challenge.ts` re-exports them under its feature 54 names.
 
 The landing wraps Start challenge and Back to practice in one no-wrap `.challenge-actions` row.
 On the run, the answer field is read-only with `inputMode="none"` so it never opens the system
-keyboard; `ChallengeKeyboard` (`src/page/components/ChallengeKeyboard.tsx`) renders QWERTY letter
-rows, Backspace and Check and edits the provider's same `input` state. Pointer presses on the keys
-keep focus on the field, and hardware letters, Backspace and Enter are handled on the field
-(Ctrl/Meta/Alt are ignored).
+keyboard; `SpellingKeyboard` (`src/page/components/SpellingKeyboard.tsx`) renders QWERTY letter
+rows, Backspace and the challenge's Check key and edits the provider's same `input` state.
+Pointer presses on the keys keep focus on the field; `useSpellingKeys`
+(`src/page/components/useSpellingKeys.ts`) handles hardware letters, Backspace and Enter
+(Ctrl/Meta/Alt are ignored). The keyboard labels are `common.keyboardLabel` and
+`common.backspace`; the confirm key's label comes from the screen.
+
+## Topic Exam part keyboard
+
+The Topic Exam part (`ExamPartScreen`) uses the same shared keyboard (feature 58). Its answer field
+is read-only with `inputMode="none"` and keeps the exam's autocomplete/spellcheck attributes; the
+letters, Backspace and the confirm key (`exam.submit`) edit the exam answer through
+`src/shared/spellingInput.ts`. The confirm key is disabled while submitting or while the trimmed
+answer is empty; submitting disables the keys, and hardware letters/Backspace/Enter work while the
+part is active through `useSpellingKeys`. The letter-tile spelling builder and the choice-based
+modes do not use the keyboard.
 
 The run uses a wall-clock deadline, so a throttled background tab resumes at the real remaining
 time. Each word is read once through `speakAsync`; a failed reading is ignored and never replayed.

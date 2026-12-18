@@ -1110,9 +1110,9 @@ a:focus-visible,
   display: none;
 }
 
-/* Home carries its own profile identity, so on desktop this bar is empty. */
+/* Main pages carry their own identity, so on desktop this bar is empty. */
 @media (min-width: 901px) {
-  .shell-topbar-home {
+  .shell-topbar-quiet {
     display: none;
   }
 }
@@ -1973,7 +1973,7 @@ a:focus-visible,
   font-weight: 800;
 }
 
-.challenge-keyboard {
+.spelling-keyboard {
   width: 100%;
   max-width: 520px;
   margin-top: 10px;
@@ -1981,13 +1981,13 @@ a:focus-visible,
   gap: 5px;
 }
 
-.challenge-keyboard-row {
+.spelling-keyboard-row {
   display: flex;
   justify-content: center;
   gap: 4px;
 }
 
-.challenge-key {
+.spelling-key {
   flex: 1 1 0;
   min-width: 0;
   height: 46px;
@@ -2005,16 +2005,21 @@ a:focus-visible,
   user-select: none;
 }
 
-.challenge-key:active {
+.spelling-key:active {
   background: var(--pale-purple);
 }
 
-.challenge-key-backspace {
+.spelling-key:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.spelling-key-backspace {
   flex-grow: 1.6;
   font-size: 16px;
 }
 
-.challenge-key-submit {
+.spelling-key-submit {
   flex: 1 1 auto;
   max-width: 220px;
   border-color: var(--purple);
@@ -2023,7 +2028,7 @@ a:focus-visible,
   font-size: 15px;
 }
 
-.challenge-key-submit:active {
+.spelling-key-submit:active {
   background: var(--dark-purple);
 }
 

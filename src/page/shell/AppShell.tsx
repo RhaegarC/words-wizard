@@ -10,6 +10,7 @@ import { useLocale } from "../i18n/LocaleProvider"
 import type { MessageKey } from "../i18n/messages"
 import { useRouter } from "../router/RouterContext"
 import type { Route } from "../router/routes"
+import { hidesProfileChip } from "./chrome"
 
 type NavId = "home" | "session" | "words" | "character"
 
@@ -101,7 +102,7 @@ export function AppShell({
   const auth = useAuth()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const active = activeNav(route)
-  const onHome = route.id === "home"
+  const hideChip = hidesProfileChip(route.id)
   const photo =
     auth.config === null
       ? null
@@ -155,10 +156,12 @@ export function AppShell({
 
       <main key={routeKey} className="content">
         <div
-          className={onHome ? "shell-topbar shell-topbar-home" : "shell-topbar"}
+          className={
+            hideChip ? "shell-topbar shell-topbar-quiet" : "shell-topbar"
+          }
         >
           <Brand />
-          {onHome ? null : (
+          {hideChip ? null : (
             <ProfileLink
               profile={profile}
               variant="chip"

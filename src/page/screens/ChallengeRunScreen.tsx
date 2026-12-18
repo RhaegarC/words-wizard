@@ -1,14 +1,14 @@
 import { useEffect, type FormEvent } from "react"
 
+import { formatChallengeClock } from "@shared/challenge"
 import {
-  appendChallengeLetter,
-  challengeTypedLetter,
-  formatChallengeClock,
-  removeChallengeLetter,
-} from "@shared/challenge"
+  appendSpellingLetter,
+  removeSpellingLetter,
+} from "@shared/spellingInput"
 
 import { useChallenge } from "../challenge/ChallengeProvider"
-import { ChallengeKeyboard } from "../components/ChallengeKeyboard"
+import { SpellingKeyboard } from "../components/SpellingKeyboard"
+import { useSpellingKeys } from "../components/useSpellingKeys"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
 
@@ -30,40 +30,13 @@ export function ChallengeRunScreen() {
     }
   }, [navigate, phase])
 
-  useEffect(() => {
-    if (phase !== "running") return
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.ctrlKey || event.metaKey || event.altKey) return
-
-      const target = event.target
-      if (target instanceof HTMLElement && target.closest("button") !== null) {
-        return
-      }
-
-      if (event.key === "Backspace") {
-        event.preventDefault()
-        setInput((current) => removeChallengeLetter(current))
-        return
-      }
-
-      if (event.key === "Enter") {
-        event.preventDefault()
-        submit()
-        return
-      }
-
-      const letter = challengeTypedLetter(event.key)
-
-      if (letter !== null) {
-        event.preventDefault()
-        setInput((current) => appendChallengeLetter(current, letter))
-      }
-    }
-
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [phase, setInput, submit])
+  useSpellingKeys({
+    active: phase === "running",
+    onLetter: (letter) =>
+      setInput((current) => appendSpellingLetter(current, letter)),
+    onBackspace: () => setInput((current) => removeSpellingLetter(current)),
+    onSubmit: submit,
+  })
 
   if (phase !== "running" || word === null) {
     return (
@@ -81,11 +54,11 @@ export function ChallengeRunScreen() {
   }
 
   function onKeyLetter(letter: string) {
-    setInput((current) => appendChallengeLetter(current, letter))
+    setInput((current) => appendSpellingLetter(current, letter))
   }
 
   function onKeyBackspace() {
-    setInput((current) => removeChallengeLetter(current))
+    setInput((current) => removeSpellingLetter(current))
   }
 
   return (
@@ -138,10 +111,11 @@ export function ChallengeRunScreen() {
             : t("challenge.feedbackWrong", { word: feedback.spelling })}
       </p>
 
-      <ChallengeKeyboard
+      <SpellingKeyboard
         onLetter={onKeyLetter}
         onBackspace={onKeyBackspace}
         onSubmit={submit}
+        submitLabel={t("challenge.submit")}
       />
     </section>
   )
