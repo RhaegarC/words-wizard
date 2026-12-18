@@ -7,17 +7,25 @@ const LETTER_ROWS = [
 ] as const
 
 /**
- * Feature 54: the in-app keyboard for the timed challenge. Pointer presses
- * keep focus on the answer field so a physical keyboard still types.
+ * Features 54/58: the in-app keyboard for every typed-spelling screen (timed
+ * challenge and topic exam). Pointer presses keep focus on the answer field
+ * so a physical keyboard still types. `disabled` disables the letter and
+ * Backspace keys; `submitDisabled` disables only the confirm key.
  */
-export function ChallengeKeyboard({
+export function SpellingKeyboard({
   onLetter,
   onBackspace,
   onSubmit,
+  submitLabel,
+  disabled = false,
+  submitDisabled = disabled,
 }: {
   onLetter: (letter: string) => void
   onBackspace: () => void
   onSubmit: () => void
+  submitLabel: string
+  disabled?: boolean
+  submitDisabled?: boolean
 }) {
   const { t } = useLocale()
 
@@ -27,17 +35,18 @@ export function ChallengeKeyboard({
 
   return (
     <div
-      className="challenge-keyboard"
+      className="spelling-keyboard"
       role="group"
-      aria-label={t("challenge.keyboardLabel")}
+      aria-label={t("common.keyboardLabel")}
     >
       {LETTER_ROWS.map((row, rowIndex) => (
-        <div className="challenge-keyboard-row" key={rowIndex}>
+        <div className="spelling-keyboard-row" key={rowIndex}>
           {row.map((letter) => (
             <button
               key={letter}
               type="button"
-              className="challenge-key"
+              className="spelling-key"
+              disabled={disabled}
               onMouseDown={keepFocus}
               onClick={() => onLetter(letter)}
             >
@@ -47,8 +56,9 @@ export function ChallengeKeyboard({
           {rowIndex === LETTER_ROWS.length - 1 ? (
             <button
               type="button"
-              className="challenge-key challenge-key-backspace"
-              aria-label={t("challenge.backspace")}
+              className="spelling-key spelling-key-backspace"
+              aria-label={t("common.backspace")}
+              disabled={disabled}
               onMouseDown={keepFocus}
               onClick={onBackspace}
             >
@@ -57,14 +67,15 @@ export function ChallengeKeyboard({
           ) : null}
         </div>
       ))}
-      <div className="challenge-keyboard-row">
+      <div className="spelling-keyboard-row">
         <button
           type="button"
-          className="challenge-key challenge-key-submit"
+          className="spelling-key spelling-key-submit"
+          disabled={submitDisabled}
           onMouseDown={keepFocus}
           onClick={onSubmit}
         >
-          {t("challenge.submit")}
+          {submitLabel}
         </button>
       </div>
     </div>

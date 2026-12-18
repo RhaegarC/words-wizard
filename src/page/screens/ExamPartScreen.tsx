@@ -1,7 +1,13 @@
 import { useState } from "react"
 
 import { normalizeSpelling, type ExamAnswer } from "@shared/exam"
+import {
+  appendSpellingLetter,
+  removeSpellingLetter,
+} from "@shared/spellingInput"
 import { getWord } from "../content"
+import { SpellingKeyboard } from "../components/SpellingKeyboard"
+import { useSpellingKeys } from "../components/useSpellingKeys"
 import { useExam } from "../exam/ExamProvider"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
@@ -226,35 +232,15 @@ export function ExamPartScreen({ index }: { index: number }) {
         </button>
       ) : null}
 
-      <form
-        className="exam-form"
-        onSubmit={(event) => {
-          event.preventDefault()
+      <ExamAnswerForm
+        value={value}
+        setValue={setValue}
+        submitting={submitting}
+        locale={locale}
+        onSubmit={() => {
           void submitWord()
         }}
-      >
-        <label className="name-field">
-          <b>{t("exam.answerLabel")}</b>
-          <input
-            type="text"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            disabled={submitting}
-            lang={locale}
-          />
-        </label>
-        <button
-          type="submit"
-          className="button primary"
-          disabled={submitting || value.trim() === ""}
-        >
-          {submitting ? t("common.loading") : t("exam.submit")}
-        </button>
-      </form>
+      />
 
       <button
         type="button"
@@ -264,6 +250,76 @@ export function ExamPartScreen({ index }: { index: number }) {
         {t("exam.backToExam")}
       </button>
     </section>
+  )
+}
+
+function ExamAnswerForm({
+  value,
+  setValue,
+  submitting,
+  locale,
+  onSubmit,
+}: {
+  value: string
+  setValue: (update: (current: string) => string) => void
+  submitting: boolean
+  locale: string
+  onSubmit: () => void
+}) {
+  const { t } = useLocale()
+  const canSubmit = !submitting && value.trim() !== ""
+
+  function submit() {
+    if (canSubmit) onSubmit()
+  }
+
+  useSpellingKeys({
+    active: !submitting,
+    onLetter: (letter) =>
+      setValue((current) => appendSpellingLetter(current, letter)),
+    onBackspace: () => setValue((current) => removeSpellingLetter(current)),
+    onSubmit: submit,
+  })
+
+  return (
+    <>
+      <form
+        className="exam-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          submit()
+        }}
+      >
+        <label className="name-field">
+          <b>{t("exam.answerLabel")}</b>
+          <input
+            type="text"
+            value={value}
+            readOnly
+            inputMode="none"
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            disabled={submitting}
+            lang={locale}
+            autoFocus
+          />
+        </label>
+      </form>
+      <SpellingKeyboard
+        onLetter={(letter) =>
+          setValue((current) => appendSpellingLetter(current, letter))
+        }
+        onBackspace={() =>
+          setValue((current) => removeSpellingLetter(current))
+        }
+        onSubmit={submit}
+        submitLabel={t("exam.submit")}
+        disabled={submitting}
+        submitDisabled={!canSubmit}
+      />
+    </>
   )
 }
 

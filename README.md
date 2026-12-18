@@ -19,8 +19,9 @@ Mission 7 is **complete** — features 49–53 are done and archived, in
 [docs/features/archive/mission-7/00-mission-7-sprint.md](docs/features/archive/mission-7/00-mission-7-sprint.md).
 Mission 8 is **complete** — features 54–56 are done and archived, in
 [docs/features/archive/mission-8/00-mission-8-sprint.md](docs/features/archive/mission-8/00-mission-8-sprint.md).
-Mission 9 is **in progress** — feature 57 (buddy collection and feeding) is in review; features
-58–61 (UI enhancement, daily tasks, daily-task streak redesign, and words import) are specced, in
+Mission 9 is **in progress** — feature 57 (buddy collection and feeding) is done; feature 58 (UI
+enhancement, including the shared spelling keyboard) is in review; features 59–61 (daily tasks,
+daily-task streak redesign, and words import) are specced, in
 [docs/features/00-mission-9-sprint.md](docs/features/00-mission-9-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
