@@ -50,6 +50,8 @@ export function buildNewProfile(
     lastStreakDate: null,
     lastMonthlyReviewAt: null,
     locale,
+    buddyFedXp: 0,
+    buddies: [],
   }
 }
 

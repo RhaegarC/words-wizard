@@ -1,30 +1,20 @@
 import { useEffect, useState } from "react"
 import { avatarInitials, avatarUrl } from "../avatar"
 
-import { AvatarPortrait } from "../components/AvatarPortrait"
 import { Icon } from "../components/Icon"
 import { LegacyImportCard } from "../components/LegacyImportCard"
 import { UpdateStatusSlot } from "../components/UpdateStatusSlot"
-import { getAvatarSet, getContentMeta, getTopic } from "../content"
+import { getContentMeta, getTopic } from "../content"
 import { progressProvider } from "../api/provider"
 import { Outbox } from "../api/outbox"
 import { useAuth } from "../auth/AuthProvider"
 import { APP_VERSION } from "@shared/app"
-import { buildRecustomizePatch, type RecustomizeError } from "@/domain/settings"
 import type { Profile } from "@shared/types"
 import { useLocale } from "../i18n/LocaleProvider"
 import type { Locale } from "../i18n/locale"
-import type { MessageKey } from "../i18n/messages"
 import { useRouter } from "../router/RouterContext"
 
-const ERROR_KEYS: Record<RecustomizeError, MessageKey> = {
-  empty: "create.error.empty",
-  "too-long": "create.error.tooLong",
-  "invalid-character": "create.error.invalidCharacter",
-  avatar: "create.error.avatar",
-}
-
-type SaveError = RecustomizeError | "save" | "photo" | "name-after-photo"
+type PhotoError = "photo" | "save"
 type LocaleChoice = { id: Locale; label: string }
 
 const LOCALE_CHOICES: readonly LocaleChoice[] = [
@@ -33,9 +23,10 @@ const LOCALE_CHOICES: readonly LocaleChoice[] = [
 ]
 
 /**
- * Feature 14, consolidated by feature 38. Profile edits the name, photo and
- * topic, shows the badge shelf, opens the legacy import card, and signs out.
- * There is no export, diagnostics, delete, reset, or account-removal control.
+ * Feature 14, consolidated by feature 38. Profile edits the language, photo
+ * and topic, shows the badge shelf, opens the legacy import card, and signs
+ * out. Feature 57 removed the buddy name/avatar edits so the collection is
+ * protected; the buddy can only change by reaching Legendary.
  */
 export function SettingsScreen({
   profile,
@@ -47,14 +38,11 @@ export function SettingsScreen({
   const { locale, setLocale, t } = useLocale()
   const { navigate } = useRouter()
   const auth = useAuth()
-  const avatars = getAvatarSet()
-  const [name, setName] = useState(profile.characterName)
-  const [avatarId, setAvatarId] = useState(profile.avatar)
-  const [saveError, setSaveError] = useState<SaveError | null>(null)
+  const [photoError, setPhotoError] = useState<PhotoError | null>(null)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const [removePhoto, setRemovePhoto] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [photoSaving, setPhotoSaving] = useState(false)
   const [localeFailed, setLocaleFailed] = useState(false)
   const [localeSaving, setLocaleSaving] = useState(false)
   const [signOutOpen, setSignOutOpen] = useState(false)
@@ -91,7 +79,7 @@ export function SettingsScreen({
   }, [photoFile])
 
   const choosePhoto = (file: File | null) => {
-    setSaveError(null)
+    setPhotoError(null)
     if (file === null) {
       setPhotoFile(null)
       setPhotoPreview(null)
@@ -102,7 +90,7 @@ export function SettingsScreen({
   }
 
   const requestRemovePhoto = () => {
-    setSaveError(null)
+    setPhotoError(null)
     setPhotoFile(null)
     setPhotoPreview(null)
     setRemovePhoto(true)
@@ -130,68 +118,36 @@ export function SettingsScreen({
       .finally(() => setLocaleSaving(false))
   }
 
-  const saveCharacter = () => {
-    if (saving) {
+  const savePhoto = () => {
+    if (photoSaving) {
       return
     }
-
-    const result = buildRecustomizePatch({
-      characterName: name,
-      avatar: avatarId,
-    })
-
-    if (!result.ok) {
-      setSaveError(result.reason)
-      return
-    }
-
-    setSaveError(null)
-    setSaving(true)
 
     const wantsPhoto = photoFile !== null || (removePhoto && hasStoredPhoto)
-    let stage: "photo" | "name" = wantsPhoto ? "photo" : "name"
-    let photoSaved = false
-    let latest = profile
-    const savePhoto = (): Promise<Profile | null> => {
-      if (photoFile !== null) {
-        return progressProvider.uploadAvatar(photoFile)
-      }
-      if (removePhoto && hasStoredPhoto) {
-        return progressProvider.removeAvatar()
-      }
-      return Promise.resolve(null)
+    if (!wantsPhoto) {
+      return
     }
-    void savePhoto()
+
+    setPhotoError(null)
+    setPhotoSaving(true)
+
+    const action =
+      photoFile !== null
+        ? progressProvider.uploadAvatar(photoFile)
+        : progressProvider.removeAvatar()
+
+    void action
       .then((updated) => {
-        if (updated === null) {
-          return
-        }
-        photoSaved = true
-        latest = { ...latest, ...updated }
-        onProfileUpdated(latest)
+        onProfileUpdated({ ...profile, ...updated })
         setPhotoFile(null)
         setRemovePhoto(false)
-      })
-      .then(() => {
-        stage = "name"
-        return progressProvider.updateProfile(profile.id, result.patch)
-      })
-      .then(() => {
-        latest = { ...latest, ...result.patch }
-        onProfileUpdated(latest)
         navigate({ id: "home" })
       })
       .catch((reason: unknown) => {
-        console.error("[settings] Could not save the profile", reason)
-        setSaveError(
-          stage === "photo"
-            ? "photo"
-            : photoSaved
-              ? "name-after-photo"
-              : "save",
-        )
+        console.error("[settings] Could not save the photo", reason)
+        setPhotoError("photo")
       })
-      .finally(() => setSaving(false))
+      .finally(() => setPhotoSaving(false))
   }
 
   const requestSignOut = () => {
@@ -222,14 +178,6 @@ export function SettingsScreen({
             </a>
           </div>
         </div>
-        <button
-          type="button"
-          className="button primary settings-save"
-          disabled={saving}
-          onClick={saveCharacter}
-        >
-          {saving ? t("create.saving") : t("settings.save")}
-        </button>
       </div>
 
       <UpdateStatusSlot />
@@ -341,18 +289,18 @@ export function SettingsScreen({
 
         <form
           className="settings-card"
-          aria-labelledby="settings-buddy"
+          aria-labelledby="settings-photo"
           onSubmit={(event) => {
             event.preventDefault()
-            saveCharacter()
+            savePhoto()
           }}
           noValidate
         >
           <header>
             <Icon name="user" />
             <div>
-              <h3 id="settings-buddy">{t("settings.customise")}</h3>
-              <p>{t("settings.customiseHint")}</p>
+              <h3 id="settings-photo">{t("settings.photo")}</h3>
+              <p>{t("settings.photoHint")}</p>
             </div>
           </header>
 
@@ -361,7 +309,7 @@ export function SettingsScreen({
               <img className="setting-photo-preview" src={photo} alt="" />
             ) : (
               <span className="setting-photo-preview" aria-hidden="true">
-                {avatarInitials(name)}
+                {avatarInitials(profile.name)}
               </span>
             )}
             <div className="setting-photo-actions">
@@ -390,72 +338,21 @@ export function SettingsScreen({
               ) : null}
             </div>
           </div>
-          <p className="field-hint">{t("settings.photoHint")}</p>
-          <label className="setting-input" htmlFor="settings-name">
-            <span>{t("create.nameLabel")}</span>
-            <input
-              id="settings-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t("create.namePlaceholder")}
-              autoComplete="off"
-              autoCapitalize="words"
-              enterKeyHint="done"
-              aria-invalid={
-                saveError === "empty" ||
-                saveError === "too-long" ||
-                saveError === "invalid-character"
-              }
-              aria-describedby={
-                saveError !== null
-                  ? "settings-name-hint settings-save-error"
-                  : "settings-name-hint"
-              }
-            />
-          </label>
-          <p id="settings-name-hint" className="field-hint">
-            {t("create.nameHint")}
-          </p>
+          <button
+            type="submit"
+            className="button primary"
+            disabled={
+              photoSaving || (!photoFile && !(removePhoto && hasStoredPhoto))
+            }
+          >
+            {photoSaving ? t("create.saving") : t("settings.save")}
+          </button>
 
-          <fieldset className="avatar-fieldset">
-            <legend className="field-label">{t("create.avatarLabel")}</legend>
-            <div className="settings-avatars">
-              {avatars.map((avatar) => {
-                const selected = avatarId === avatar.id
-
-                return (
-                  <label
-                    key={avatar.id}
-                    className="settings-avatar"
-                    data-selected={selected || undefined}
-                    style={{ background: avatar.pale }}
-                  >
-                    <input
-                      type="radio"
-                      name="settings-avatar"
-                      value={avatar.id}
-                      checked={selected}
-                      onChange={() => setAvatarId(avatar.id)}
-                    />
-                    <AvatarPortrait avatar={avatar} />
-                    <span className="sr-only">
-                      {locale === "zh" ? avatar.nameZh : avatar.name}
-                    </span>
-                  </label>
-                )
-              })}
-            </div>
-          </fieldset>
-
-          {saveError !== null ? (
-            <p id="settings-save-error" className="form-error" role="alert">
-              {saveError === "photo"
+          {photoError !== null ? (
+            <p className="form-error" role="alert">
+              {photoError === "photo"
                 ? t("settings.photoError")
-                : saveError === "name-after-photo"
-                  ? t("settings.photoSavedNameFailed")
-                  : saveError === "save"
-                    ? t("settings.saveError")
-                    : t(ERROR_KEYS[saveError])}
+                : t("settings.saveError")}
             </p>
           ) : null}
         </form>

@@ -81,12 +81,7 @@ const CREATE_FIELDS = new Set([
   "now",
 ])
 
-const PATCH_FIELDS = new Set([
-  "characterName",
-  "avatar",
-  "currentTopicId",
-  "locale",
-])
+const PATCH_FIELDS = new Set(["currentTopicId", "locale"])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -193,8 +188,6 @@ export function parseProfilePatch(body: unknown): Parsed<ProfilePatchInput> {
   }
 
   // Fixed field order keeps the issue list stable regardless of key order.
-  if ("characterName" in body) add(nameIssue(body))
-  if ("avatar" in body) add(avatarIssue(body))
   if ("currentTopicId" in body) add(topicIssue(body))
   if ("locale" in body) add(localeIssue(body))
 
@@ -202,12 +195,6 @@ export function parseProfilePatch(body: unknown): Parsed<ProfilePatchInput> {
 
   const value: ProfilePatchInput = {}
 
-  if ("characterName" in body) {
-    value.characterName = (body.characterName as string).trim()
-  }
-  if ("avatar" in body) {
-    value.avatar = (body.avatar as string).trim()
-  }
   if ("currentTopicId" in body) {
     value.currentTopicId =
       body.currentTopicId === null ? null : (body.currentTopicId as string).trim()
@@ -217,6 +204,35 @@ export function parseProfilePatch(body: unknown): Parsed<ProfilePatchInput> {
   }
 
   return { ok: true, value }
+}
+
+export type BuddySelectIssue =
+  | "invalid-payload"
+  | "unknown-field"
+  | "avatar-invalid"
+
+export type ParsedBuddySelect =
+  | { readonly ok: true; readonly value: { readonly avatarId: string } }
+  | { readonly ok: false; readonly issues: readonly BuddySelectIssue[] }
+
+/** `POST /v1/me/buddy/select`: exactly one non-empty `avatarId` field. */
+export function parseBuddySelect(body: unknown): ParsedBuddySelect {
+  if (!isRecord(body)) return { ok: false, issues: ["invalid-payload"] }
+
+  const issues: BuddySelectIssue[] = []
+
+  for (const key of Object.keys(body)) {
+    if (key !== "avatarId") issues.push("unknown-field")
+  }
+
+  const avatarId = body.avatarId
+  if (typeof avatarId !== "string" || avatarId.trim() === "") {
+    issues.push("avatar-invalid")
+  }
+
+  if (issues.length > 0) return { ok: false, issues }
+
+  return { ok: true, value: { avatarId: (avatarId as string).trim() } }
 }
 
 export type EventInputIssue =

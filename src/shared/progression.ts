@@ -359,9 +359,10 @@ export function buildSessionCommit(
   const xp = awardXp(result, mastered)
   const streak = calcStreak(profile, localDateKey(now))
   const care = applyCareTokenGrant(profile)
-  const stageBefore = deriveStage(profile.xp)
-  const stageAfter = deriveStage(profile.xp + xp.total)
-  const stageUps = stageIndex(stageAfter) - stageIndex(stageBefore)
+  // Feature 57: session XP goes to the wallet; the buddy's stage only moves
+  // when that XP is fed, so the summary keeps showing the current buddy stage.
+  const stageBefore = deriveStage(profile.buddyFedXp)
+  const stageAfter = stageBefore
 
   const metrics: Partial<Record<MetricName, number>> = {
     [METRIC_NAMES.sessionCompleted]: 1,
@@ -374,10 +375,6 @@ export function buildSessionCommit(
 
   if (mastered > 0) {
     metrics[METRIC_NAMES.wordMastered] = mastered
-  }
-
-  if (stageUps > 0) {
-    metrics[METRIC_NAMES.stageUp] = stageUps
   }
 
   // Completing a session is the free revival path (PRD §7.5): the character
@@ -432,7 +429,7 @@ export function buildSessionCommit(
       xpEarned: xp.total,
       stageBefore,
       stageAfter,
-      progress: stageProgress(profile.xp + xp.total),
+      progress: stageProgress(profile.buddyFedXp),
       streakCount: streak.streakCount,
       bestStreak: streak.bestStreak,
       careTokens: care.careTokens,

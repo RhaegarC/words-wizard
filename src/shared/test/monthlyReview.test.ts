@@ -37,6 +37,8 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
     lastStreakDate: null,
     lastMonthlyReviewAt: null,
     locale: "en",
+    buddyFedXp: 45,
+    buddies: [],
     ...overrides,
   }
 }

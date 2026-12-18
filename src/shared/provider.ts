@@ -118,6 +118,10 @@ export interface ProgressProvider {
   submitExam(submission: ExamSubmission): Promise<ExamResult>
   /** The server applies the same pure Care rules as the page. */
   applyCare(action: CareAction): Promise<Profile>
+  /** Feature 57: move capped XP from the wallet to the current buddy. */
+  feedBuddy(): Promise<Profile>
+  /** Feature 57: start an uncollected avatar after Legendary. */
+  selectBuddy(avatarId: string): Promise<Profile>
   /** Store one completed dictation run and its required photo (feature 42). */
   saveDictation(input: DictationSaveInput): Promise<DictationRecord>
   /** The owner's records, newest first; `before` is the opaque cursor. */

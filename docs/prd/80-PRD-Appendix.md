@@ -184,11 +184,11 @@ reporting. There is no aggregate view across users.
 | 10 | **My Words — Collection** | Learned-word count, filters, per-word detail | Home card | MVP |
 | 11 | **My Words — Word Book** | Illustrated, mastered-only, browseable | My Words tab | MVP |
 | 12 | **Word Detail** | Word, IPA, audio, image, definitions, example, strength | Collection / Word Book | MVP |
-| 13 | **Character Screen** | Avatar, stage, stage progress, vitality, Care Tokens | Home avatar tap | MVP |
+| 13 | **Character Screen** | Buddy, feeding progress and wallet, collection, new-buddy picker, vitality, Care Tokens | Home buddy tap | MVP |
 | 14 | **Sleepy / Sleeping** | Gentle wake screen + how to wake | Auto when `state !== 'awake'` | MVP |
 | 15 | **Monthly Review Intro** | "20 words want a visit" | Home card, when due | MVP |
 | 16 | **Monthly Review Summary** | Strong vs needs-a-look counts | End of Monthly Review | MVP |
-| 17 | **Profile** | Locale toggle, badge shelf, re-customize, sign out | Top-right profile link or sidebar mini-profile | MVP |
+| 17 | **Profile** | Locale toggle, photo, topic, badges link, sign out | Top-right profile link or sidebar mini-profile | MVP |
 | 18 | **Tricky Words** | Auto-populated from mistakes | Home card or Profile | Phase 2 |
 | 19 | **Facilitator Panel** | Focus list, custom words, import | Profile (gated) | Phase 3 |
 | 20 | **Practice Hub** | Choose Daily session, Dictation, Timed challenge, Free Practice, or Topic Exam | Practice nav | Mission 4 |

@@ -310,5 +310,7 @@ function emptyProfile() {
     lastStreakDate: null,
     lastMonthlyReviewAt: null,
     locale: "en" as const,
+    buddyFedXp: 0,
+    buddies: [],
   }
 }

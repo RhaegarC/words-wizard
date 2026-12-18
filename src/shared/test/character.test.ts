@@ -43,6 +43,8 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
     lastStreakDate: dayKey(-2),
     lastMonthlyReviewAt: null,
     locale: "en",
+    buddyFedXp: 45,
+    buddies: [],
     ...overrides,
   }
 }
@@ -165,7 +167,7 @@ describe("deriveCharacterState", () => {
     expect(state.vitality).toBe(100)
   })
 
-  it("derives the stage from XP", () => {
+  it("derives the stage from the current buddy's fed XP", () => {
     const cases: Array<[number, string]> = [
       [0, "egg"],
       [49, "egg"],
@@ -178,9 +180,18 @@ describe("deriveCharacterState", () => {
       [2000, "legendary"],
     ]
 
-    for (const [xp, stage] of cases) {
-      expect(deriveCharacterState(makeProfile({ xp }), NOW).stage).toBe(stage)
+    for (const [fedXp, stage] of cases) {
+      expect(
+        deriveCharacterState(makeProfile({ xp: 0, buddyFedXp: fedXp }), NOW)
+          .stage,
+      ).toBe(stage)
     }
+
+    // A large wallet does not move the stage until it is fed.
+    expect(
+      deriveCharacterState(makeProfile({ xp: 5_000, buddyFedXp: 0 }), NOW)
+        .stage,
+    ).toBe("egg")
   })
 
   it("returns to awake after a completed session", () => {

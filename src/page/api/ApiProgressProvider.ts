@@ -313,6 +313,36 @@ export class ApiProgressProvider implements ProgressProvider {
     return mapProfile(response.profile, oid)
   }
 
+  async feedBuddy(): Promise<Profile> {
+    const oid = this.requireIdentity()
+    const response = await this.client.request<MeResponse>(
+      "/v1/me/buddy/feed",
+      { method: "POST" },
+    )
+
+    this.snapshot = response
+    if (response.profile === null) {
+      throw new Error("No profile exists for this identity")
+    }
+
+    return mapProfile(response.profile, oid)
+  }
+
+  async selectBuddy(avatarId: string): Promise<Profile> {
+    const oid = this.requireIdentity()
+    const response = await this.client.request<MeResponse>(
+      "/v1/me/buddy/select",
+      { method: "POST", body: { avatarId } },
+    )
+
+    this.snapshot = response
+    if (response.profile === null) {
+      throw new Error("No profile exists for this identity")
+    }
+
+    return mapProfile(response.profile, oid)
+  }
+
   async saveDictation(
     input: DictationSaveInput,
   ): Promise<DictationRecord> {
@@ -487,8 +517,6 @@ function mapProfile(profile: ServerProfile, id: string): Profile {
 function toProfilePatch(patch: ProfilePatch): Record<string, unknown> {
   const body: Record<string, unknown> = {}
 
-  if (patch.characterName !== undefined) body.characterName = patch.characterName
-  if (patch.avatar !== undefined) body.avatar = patch.avatar
   if (patch.currentTopicId !== undefined) body.currentTopicId = patch.currentTopicId
   if (patch.locale !== undefined) body.locale = patch.locale
 

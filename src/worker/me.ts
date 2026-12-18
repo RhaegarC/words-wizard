@@ -43,6 +43,8 @@ import {
   commitChallenge,
   commitSession,
   createProfile,
+  feedBuddy,
+  selectBuddy,
   listChallenges,
   ensureUser,
   importLegacyData,
@@ -61,6 +63,7 @@ import {
   ValidationFailedError,
 } from "./errors"
 import {
+  parseBuddySelect,
   parseCareEvent,
   parseCreateProfile,
   parseMetricEvent,
@@ -144,9 +147,6 @@ export function registerMeRoutes(
     await ensureUser(db, oid, principal, Date.now())
     if ((await readProfile(db, oid)) === null) throw new ProfileNotFoundError()
 
-    if (patch.avatar !== undefined && !(await avatarExists(db, patch.avatar))) {
-      throw new ValidationFailedError("Unknown avatar.")
-    }
     if (
       patch.currentTopicId !== undefined &&
       patch.currentTopicId !== null &&
@@ -158,6 +158,29 @@ export function registerMeRoutes(
     const profile = await patchProfile(db, oid, patch)
     if (profile === null) throw new ProfileNotFoundError()
     return c.json(profile)
+  })
+
+  app.post("/v1/me/buddy/feed", async (c) => {
+    const db = requireDb(c.env)
+    const principal = c.get("principal")
+    const now = Date.now()
+
+    await ensureUser(db, principal.oid, principal, now)
+    return c.json(await feedBuddy(db, principal.oid, now))
+  })
+
+  app.post("/v1/me/buddy/select", async (c) => {
+    const parsed = parseBuddySelect(await readBody(c))
+    if (!parsed.ok) throw new ValidationFailedError(describe(parsed.issues))
+
+    const db = requireDb(c.env)
+    const principal = c.get("principal")
+    const now = Date.now()
+
+    await ensureUser(db, principal.oid, principal, now)
+    return c.json(
+      await selectBuddy(db, principal.oid, parsed.value.avatarId, now),
+    )
   })
 
   app.post("/v1/me/sessions", async (c) => {

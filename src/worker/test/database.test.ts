@@ -356,13 +356,14 @@ VALUES ('${id}', '${oid}', '${kind}', '2026-10-30', '0.3.0', 0, 0, 0);`
 
 describe("user tables", () => {
   it(
-    "creates the twelve user tables",
+    "creates the thirteen user tables",
     () => {
       const tables = query<{ name: string }>(
         "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
       ).map((row) => row.name)
 
       for (const table of [
+        "buddies",
         "challenge_sessions",
         "dictation_sessions",
         "exam_attempts",
@@ -378,6 +379,40 @@ describe("user tables", () => {
       ]) {
         expect(tables).toContain(table)
       }
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "refuses a duplicate buddy, a negative fed XP and cascades buddies",
+    () => {
+      execute(userInsert("db-user-buddy"))
+      execute(profileInsert("db-user-buddy"))
+      execute(
+        "INSERT INTO buddies (user_id, avatar_id, name, fed_xp, created_at, legendary_at) VALUES ('db-user-buddy', 'alex', 'Hero', 0, 0, NULL);",
+      )
+
+      const duplicate = execute(
+        "INSERT INTO buddies (user_id, avatar_id, name, fed_xp, created_at, legendary_at) VALUES ('db-user-buddy', 'alex', 'Hero', 0, 0, NULL);",
+      )
+      expect(output(duplicate)).toMatch(/constraint failed/i)
+      expect(
+        query<{ present: number }>(
+          "SELECT COUNT(*) AS present FROM buddies WHERE user_id = 'db-user-buddy' AND avatar_id = 'alex'",
+        )[0]?.present,
+      ).toBe(1)
+      expectRefused(
+        "INSERT INTO buddies (user_id, avatar_id, name, fed_xp, created_at, legendary_at) VALUES ('db-user-buddy', 'cody', NULL, -1, 0, NULL);",
+        "SELECT COUNT(*) AS present FROM buddies WHERE user_id = 'db-user-buddy' AND avatar_id = 'cody'",
+      )
+
+      execute("DELETE FROM users WHERE oid = 'db-user-buddy';")
+
+      expect(
+        query<{ present: number }>(
+          "SELECT COUNT(*) AS present FROM buddies WHERE user_id = 'db-user-buddy'",
+        )[0]?.present,
+      ).toBe(0)
     },
     TIMEOUT,
   )
@@ -636,10 +671,14 @@ describe("user tables", () => {
         `INSERT INTO challenge_sessions (id, user_id, correct_count, incorrect_count, duration_seconds, started_at, finished_at)
          VALUES ('db-challenge-cascade', 'db-user-cascade', 1, 0, 60, 0, 60000);`,
       )
+      execute(
+        "INSERT INTO buddies (user_id, avatar_id, name, fed_xp, created_at, legendary_at) VALUES ('db-user-cascade', 'alex', 'Hero', 0, 0, NULL);",
+      )
 
       execute("DELETE FROM users WHERE oid = 'db-user-cascade';")
 
       for (const table of [
+        "buddies",
         "challenge_sessions",
         "dictation_sessions",
         "profiles",
@@ -997,5 +1036,134 @@ describe("word membership, as executed", () => {
       )
     },
     TIMEOUT,
+  )
+})
+
+describe("migration 0007 buddy backfill on a fresh scratch database", () => {
+  const BEFORE_0007 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+
+    if (result.status !== 0) {
+      throw new Error(`scratch query failed\n${output(result)}`)
+    }
+
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "backfills a buddy per existing profile and resets the wallet",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-backfill-"))
+
+      try {
+        for (const file of BEFORE_0007) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+
+          if (result.status !== 0) {
+            throw new Error(`${file} failed\n${output(result)}`)
+          }
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('bk-legend', 0, 0), ('bk-egg', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, streak_count, best_streak, last_streak_date, last_monthly_review_at, locale)
+VALUES ('bk-legend', 'Lumi', 'cody', NULL, 2500, 1000, 2000, NULL, 0, 0, 0, 3, 1, 1, NULL, NULL, 'en'),
+       ('bk-egg', 'Eggo', 'may', NULL, 120, 1000, 2000, NULL, 0, 0, 0, 1, 0, 0, NULL, NULL, 'zh');`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0007_buddy_collection.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        expect(
+          scratchQuery<{
+            user_id: string
+            avatar_id: string
+            name: string
+            fed_xp: number
+            legendary_at: number | null
+          }>(
+            dir,
+            "SELECT user_id, avatar_id, name, fed_xp, legendary_at FROM buddies ORDER BY user_id",
+          ),
+        ).toEqual([
+          {
+            user_id: "bk-egg",
+            avatar_id: "may",
+            name: "Eggo",
+            fed_xp: 120,
+            legendary_at: null,
+          },
+          {
+            user_id: "bk-legend",
+            avatar_id: "cody",
+            name: "Lumi",
+            fed_xp: 2_500,
+            legendary_at: 1_000,
+          },
+        ])
+        expect(
+          scratchQuery<{ user_id: string; xp: number }>(
+            dir,
+            "SELECT user_id, xp FROM profiles ORDER BY user_id",
+          ),
+        ).toEqual([
+          { user_id: "bk-egg", xp: 0 },
+          { user_id: "bk-legend", xp: 0 },
+        ])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    180_000,
   )
 })

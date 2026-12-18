@@ -167,6 +167,8 @@ describe("buildNewProfile", () => {
       lastStreakDate: null,
       lastMonthlyReviewAt: null,
       locale: "zh",
+      buddyFedXp: 0,
+      buddies: [],
     })
   })
 

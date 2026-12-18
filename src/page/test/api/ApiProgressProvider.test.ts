@@ -60,6 +60,8 @@ function serverProfile(overrides: Partial<ServerProfile> = {}): ServerProfile {
     locale: "en",
     role: "user",
     userAvatarKey: null,
+    buddyFedXp: 0,
+    buddies: [],
     ...overrides,
   }
 }
@@ -304,6 +306,8 @@ describe("ApiProgressProvider", () => {
       lastStreakDate: null,
       lastMonthlyReviewAt: null,
       locale: "en",
+      buddyFedXp: 0,
+      buddies: [],
     })
 
     expect(profile).toMatchObject({ id: "oid-1", characterName: "Leo" })
@@ -331,11 +335,12 @@ describe("ApiProgressProvider", () => {
       locale: "zh",
       xp: 999,
       characterName: "Mia",
+      avatar: "cody",
     })
 
     expect(client.request).toHaveBeenCalledWith("/v1/me/profile", {
       method: "PATCH",
-      body: { characterName: "Mia", locale: "zh" },
+      body: { locale: "zh" },
     })
     await expect(provider.getProfile()).resolves.toMatchObject({ locale: "zh" })
   })
@@ -459,6 +464,43 @@ describe("ApiProgressProvider", () => {
     expect(client.request).toHaveBeenCalledWith("/v1/me/care", {
       method: "POST",
       body: { action: "freeze", eventId: expect.any(String) },
+    })
+  })
+
+  it("feeds the buddy and replaces the snapshot profile", async () => {
+    const { client, provider } = makeProvider({
+      "GET /v1/me": () => me(),
+      "POST /v1/me/buddy/feed": () =>
+        me({
+          profile: serverProfile({ xp: 600, buddyFedXp: 900 }),
+        }),
+    })
+
+    await provider.getProfile()
+    const profile = await provider.feedBuddy()
+
+    expect(profile).toMatchObject({ id: "oid-1", xp: 600, buddyFedXp: 900 })
+    expect(client.request).toHaveBeenCalledWith("/v1/me/buddy/feed", {
+      method: "POST",
+    })
+  })
+
+  it("selects a new buddy with only the avatar id", async () => {
+    const { client, provider } = makeProvider({
+      "GET /v1/me": () => me(),
+      "POST /v1/me/buddy/select": () =>
+        me({
+          profile: serverProfile({ avatar: "cody", buddyFedXp: 0 }),
+        }),
+    })
+
+    await provider.getProfile()
+    const profile = await provider.selectBuddy("cody")
+
+    expect(profile).toMatchObject({ id: "oid-1", avatar: "cody", buddyFedXp: 0 })
+    expect(client.request).toHaveBeenCalledWith("/v1/me/buddy/select", {
+      method: "POST",
+      body: { avatarId: "cody" },
     })
   })
 

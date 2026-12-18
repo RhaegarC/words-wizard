@@ -1,6 +1,10 @@
+import { useRef, useState } from "react"
+
+import { AvatarPortrait } from "../components/AvatarPortrait"
 import { AvatarStage } from "../components/AvatarStage"
 import { Icon } from "../components/Icon"
 import { useCareAction } from "../components/useCareAction"
+import { progressProvider } from "../api/provider"
 import { config } from "@shared/config"
 import { getAvatarSet } from "../content"
 import {
@@ -8,6 +12,13 @@ import {
   canQuickWake,
   deriveCharacterState,
 } from "@shared/character"
+import {
+  buddyFeedAmount,
+  buddyGrowth,
+  canSelectNewBuddy,
+  collectionBuddies,
+  uncollectedAvatarIds,
+} from "@shared/buddy"
 import { stageProgress } from "@shared/progression"
 import type { CharacterCondition, Profile } from "@shared/types"
 import { useLocale } from "../i18n/LocaleProvider"
@@ -21,8 +32,9 @@ const STATE_KEYS: Record<CharacterCondition, MessageKey> = {
 }
 
 /**
- * PRD §7.1–§7.5. Everything on this screen is derived from the profile at
- * render time; the only writes are the two Care Token spends.
+ * PRD §7.1–§7.5 and feature 57. Everything on this screen is derived from the
+ * profile at render time; the writes are the two Care Token spends, feeding
+ * the current buddy, and selecting a new buddy after Legendary.
  */
 export function CharacterScreen({
   profile,
@@ -33,19 +45,40 @@ export function CharacterScreen({
 }) {
   const { locale, t } = useLocale()
   const { pending, failed, run } = useCareAction(profile, onProfileUpdated)
+  const avatars = getAvatarSet()
+  const [feedPending, setFeedPending] = useState(false)
+  const [feedFailed, setFeedFailed] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [selectPending, setSelectPending] = useState(false)
+  const [selectFailed, setSelectFailed] = useState(false)
+  const feedBusy = useRef(false)
+  const selectBusy = useRef(false)
+
   const now = Date.now()
   const character = deriveCharacterState(profile, now)
-  const progress = stageProgress(profile.xp)
-  const avatar = getAvatarSet().find((entry) => entry.id === profile.avatar)
-  const avatarName = avatar
+  const avatar = avatars.find((entry) => entry.id === profile.avatar)
+  const builtInName = avatar
     ? locale === "zh"
       ? avatar.nameZh
       : avatar.name
     : profile.characterName
+  const currentBuddy =
+    profile.buddies.find((buddy) => buddy.avatarId === profile.avatar) ??
+    null
+  const feedXp = currentBuddy?.fedXp ?? profile.buddyFedXp
+  const growth = buddyGrowth(feedXp)
+  const progress = stageProgress(feedXp)
+  const buddyName = currentBuddy?.name ?? builtInName
+  const wallet = profile.xp
+  const canFeed = buddyFeedAmount(feedXp, wallet) > 0
+  const percent = Math.round(
+    Math.min(1, Math.max(0, feedXp) / growth.target) * 100,
+  )
+  const collection = collectionBuddies(profile.buddies)
+  const avatarIds = avatars.map((entry) => entry.id)
+  const uncollected = uncollectedAvatarIds(avatarIds, profile.buddies)
+  const showSelect = canSelectNewBuddy(currentBuddy, profile.buddies, avatarIds)
   const stageName = t(stageMessageKey(character.stage))
-  const percent = Math.round(progress.fraction * 100)
-  // PRD §7.2: XP is internal and appears only as stage progress. The child
-  // sees a filling bar and the next stage's name, never a raw total.
   const stageStatus =
     progress.nextStage === null
       ? t("character.maxStage")
@@ -60,13 +93,56 @@ export function CharacterScreen({
   const wake = canQuickWake(profile, now)
   const working = pending !== null
 
+  function feedBuddy() {
+    if (feedBusy.current || !canFeed) return
+
+    feedBusy.current = true
+    setFeedPending(true)
+    setFeedFailed(false)
+
+    void progressProvider
+      .feedBuddy()
+      .then(onProfileUpdated)
+      .catch((reason: unknown) => {
+        console.error("[character] Could not feed the buddy", reason)
+        setFeedFailed(true)
+      })
+      .finally(() => {
+        feedBusy.current = false
+        setFeedPending(false)
+      })
+  }
+
+  function chooseBuddy(avatarId: string) {
+    if (selectBusy.current) return
+
+    selectBusy.current = true
+    setSelectPending(true)
+    setSelectFailed(false)
+
+    void progressProvider
+      .selectBuddy(avatarId)
+      .then((updated) => {
+        onProfileUpdated(updated)
+        setPickerOpen(false)
+      })
+      .catch((reason: unknown) => {
+        console.error("[character] Could not select the buddy", reason)
+        setSelectFailed(true)
+      })
+      .finally(() => {
+        selectBusy.current = false
+        setSelectPending(false)
+      })
+  }
+
   return (
     <section className="buddy">
       <div className={`buddy-art ${character.state}`}>
         <AvatarStage
           avatar={avatar}
           stage={character.stage}
-          alt={`${avatarName} — ${stageName}`}
+          alt={`${buddyName} — ${stageName}`}
           stageLabel={stageName}
           className="buddy-stage"
         />
@@ -80,15 +156,18 @@ export function CharacterScreen({
 
       <div className="buddy-copy">
         <span className="eyebrow">{t("character.eyebrow")}</span>
-        <h2 className="buddy-name">{profile.characterName}</h2>
+        <h2 className="buddy-name">{buddyName}</h2>
         <p className="buddy-meta">
-          {stageName} · {avatarName}
+          {stageName} · {builtInName}
         </p>
-        <p className={`buddy-state character-state-${character.state}`} role="status">
+        <p
+          className={`buddy-state character-state-${character.state}`}
+          role="status"
+        >
           {t(STATE_KEYS[character.state])}
         </p>
 
-        <article className="buddy-card">
+        <article className="buddy-card buddy-feed">
           <header>
             <span>{t("character.nextStage")}</span>
             <b>{nextStageName}</b>
@@ -99,11 +178,32 @@ export function CharacterScreen({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
-            aria-label={stageStatus}
+            aria-label={t("character.feedProgress", {
+              xp: feedXp,
+              target: growth.target,
+            })}
           >
             <i style={{ width: `${percent}%` }} />
           </div>
-          <small>{stageStatus}</small>
+          <small>
+            {feedXp} / {growth.target} XP · {stageStatus}
+          </small>
+          <p className="buddy-wallet">
+            {t("character.walletXp", { xp: wallet })}
+          </p>
+          <button
+            type="button"
+            className="button primary buddy-feed-button"
+            disabled={!canFeed || feedPending}
+            onClick={feedBuddy}
+          >
+            {feedPending ? t("character.working") : t("character.feed")}
+          </button>
+          {feedFailed ? (
+            <p className="character-error" role="alert">
+              {t("character.actionFailed")}
+            </p>
+          ) : null}
         </article>
 
         <div className="vitality">
@@ -159,7 +259,9 @@ export function CharacterScreen({
               onClick={() => run("freeze")}
             >
               <Icon name="shield" size={17} />{" "}
-              {pending === "freeze" ? t("character.working") : t("character.freeze")}
+              {pending === "freeze"
+                ? t("character.working")
+                : t("character.freeze")}
             </button>
           ) : null}
 
@@ -192,6 +294,92 @@ export function CharacterScreen({
             {t("character.actionFailed")}
           </p>
         ) : null}
+
+        <article className="buddy-card buddy-collection">
+          <header>
+            <span>{t("character.collection")}</span>
+            <b>
+              {t("character.collectionCount", {
+                count: collection.length,
+                total: avatars.length,
+              })}
+            </b>
+          </header>
+          {collection.length === 0 ? (
+            <small>{t("character.collectionEmpty")}</small>
+          ) : (
+            <ul className="buddy-collection-list">
+              {collection.map((buddy) => {
+                const entry = avatars.find(
+                  (candidate) => candidate.id === buddy.avatarId,
+                )
+                const name =
+                  buddy.name ??
+                  (entry
+                    ? locale === "zh"
+                      ? entry.nameZh
+                      : entry.name
+                    : buddy.avatarId)
+
+                return (
+                  <li key={buddy.avatarId}>
+                    {entry ? <AvatarPortrait avatar={entry} /> : null}
+                    <span>{name}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {collection.length >= avatars.length ? (
+            <small>{t("character.collectionComplete")}</small>
+          ) : null}
+          {showSelect ? (
+            <button
+              type="button"
+              className="button secondary"
+              disabled={selectPending}
+              onClick={() => setPickerOpen((open) => !open)}
+            >
+              {t("character.selectNewBuddy")}
+            </button>
+          ) : null}
+          {pickerOpen && showSelect ? (
+            <div
+              className="buddy-picker"
+              role="group"
+              aria-label={t("character.chooseBuddy")}
+            >
+              {uncollected.map((avatarId) => {
+                const entry = avatars.find(
+                  (candidate) => candidate.id === avatarId,
+                )
+
+                if (entry === undefined) return null
+
+                return (
+                  <button
+                    key={avatarId}
+                    type="button"
+                    className="buddy-picker-option"
+                    disabled={selectPending}
+                    onClick={() => chooseBuddy(avatarId)}
+                  >
+                    <AvatarPortrait avatar={entry} />
+                    <span>
+                      {locale === "zh" ? entry.nameZh : entry.name}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
+          {selectPending ? <small>{t("character.working")}</small> : null}
+          {selectFailed ? (
+            <p className="character-error" role="alert">
+              {t("character.actionFailed")}
+            </p>
+          ) : null}
+        </article>
       </div>
     </section>
   )

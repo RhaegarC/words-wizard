@@ -71,6 +71,8 @@ function makeProfile(
     lastStreakDate: YESTERDAY,
     lastMonthlyReviewAt: null,
     locale: "en",
+    buddyFedXp: 45,
+    buddies: [],
     ...overrides,
   }
 }
@@ -541,12 +543,13 @@ describe("buildSessionCommit", () => {
       wordsMastered: 0,
       xpEarned: 7,
       stageBefore: "egg",
-      stageAfter: "hatchling",
+      stageAfter: "egg",
       streakCount: 3,
       careTokens: 1,
       sessionsSinceLastToken: 0,
     })
-    expect(summary.progress.stage).toBe("hatchling")
+    expect(summary.progress.stage).toBe("egg")
+    expect(payload.profile.xp).toBe(52)
   })
 
   it("commits a free result with normal accounting and no learned word", () => {
@@ -820,22 +823,26 @@ describe("buildSessionCommit", () => {
     expect(payload.metrics).toMatchObject({
       [METRIC_NAMES.sessionCompleted]: 1,
       [METRIC_NAMES.wordLearned]: 1,
-      [METRIC_NAMES.stageUp]: 1,
       [METRIC_NAMES.xpEarned]: 7,
     })
+    expect(payload.metrics[METRIC_NAMES.stageUp]).toBeUndefined()
   })
 
-  it("records one stage-up per threshold crossed", () => {
-    // 40 + 260 answer XP + 5 completion = 305: egg → juvenile.
+  it("does not move the buddy stage from session XP", () => {
+    // 40 + 260 answer XP + 5 completion = 305 wallet XP, but the buddy's
+    // fed XP stays at 40, so no stage-up is recorded by the session commit.
     const result = makeResult([], 260)
-    const { payload } = buildSessionCommit(
+    const { payload, summary } = buildSessionCommit(
       result,
-      makeProfile({ xp: 40 }),
+      makeProfile({ xp: 40, buddyFedXp: 40 }),
       [],
       NOW,
     )
 
-    expect(payload.metrics[METRIC_NAMES.stageUp]).toBe(2)
+    expect(payload.profile.xp).toBe(305)
+    expect(payload.metrics[METRIC_NAMES.stageUp]).toBeUndefined()
+    expect(summary.stageBefore).toBe("egg")
+    expect(summary.stageAfter).toBe("egg")
   })
 
   it("records no stage-up when the stage does not change", () => {
