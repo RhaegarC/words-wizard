@@ -265,6 +265,24 @@ describe("ApiProgressProvider", () => {
     })
   })
 
+  it("reads today's daily tasks from the Worker", async () => {
+    const tasks = {
+      day: "2026-10-30",
+      newWords: true,
+      dictation: false,
+      challenge: false,
+      completedCount: 1,
+      done: false,
+      noNewWords: false,
+    }
+    const { client, provider } = makeProvider({
+      "GET /v1/me/daily-tasks": () => tasks,
+    })
+
+    await expect(provider.getDailyTasks()).resolves.toEqual(tasks)
+    expect(client.request).toHaveBeenCalledWith("/v1/me/daily-tasks")
+  })
+
   it("returns null before a profile exists", async () => {
     const { provider } = makeProvider({
       "GET /v1/me": () => me({ profile: null }),

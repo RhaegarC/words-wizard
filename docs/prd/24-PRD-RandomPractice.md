@@ -47,3 +47,10 @@ words with a seed-derived RNG, and pairs each with every available mode. The res
 up to 40 one-mode `(wordId, mode)` entries in shuffled deck order; the reducer walks that order and
 `buildSessionResult` / `buildSessionCommit` aggregate each word's attempts into one progress row.
 Daily sessions and Monthly Review keep their existing plan shape and deterministic behaviour.
+
+## Daily task
+
+A completed Random Practice run marks the Home **New words or Random Practice** daily task only
+when the current topic has no new words left (every live pack word introduced). While any
+current-topic word remains unintroduced, the run counts for progress, XP and history but not for
+the daily task. See [10 Home](10-PRD-Home.md).

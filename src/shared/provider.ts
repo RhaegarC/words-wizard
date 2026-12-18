@@ -19,6 +19,7 @@ import type {
   DictationRecord,
   DictationSaveInput,
 } from "./dictation"
+import type { DailyTasks } from "./dailyTasks"
 
 /** A profile as created by feature 06; the API fixes the id from the token. */
 export type NewProfile = Omit<Profile, "id">
@@ -103,6 +104,8 @@ export interface ProgressProvider {
   saveChallenge(payload: ChallengeCommitPayload): Promise<ChallengeCommitResult>
   /** The caller's challenge history, newest first; `before` is the cursor. */
   listChallenges(before?: string | null): Promise<ChallengePage>
+  /** Feature 59: today's derived daily tasks on the Worker's UTC+8 day. */
+  getDailyTasks(): Promise<DailyTasks>
   /** Best-effort counter write; a failure is not surfaced to the child. */
   incrementMetric(
     profileId: string,

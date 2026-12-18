@@ -255,6 +255,39 @@ on `(finished_at, id)`:
 `limit` defaults to 20 and is capped at 50; a malformed cursor or non-positive limit is `422`.
 `xpEarned` comes from the session row. There is no staff read and no delete route.
 
+### Daily tasks
+
+Feature 59 adds one owner-scoped read under the existing `/v1/me/*` authentication:
+
+`GET /v1/me/daily-tasks` returns `Cache-Control: no-store` and:
+
+```json
+{
+  "day": "2026-12-18",
+  "newWords": true,
+  "dictation": false,
+  "challenge": false,
+  "completedCount": 1,
+  "done": false,
+  "noNewWords": false
+}
+```
+
+- **UTC+8 day:** `src/shared/dailyTasks.ts` defines `utc8DayKey` and `utc8DayRange` (fixed +08:00,
+  no DST). The Worker computes the range from `Date.now()`; the device timezone and client
+  `localDate` are not used.
+- **Completion:** task 1 (`newWords`) is true when `sessions` has a `kind = 'daily'` row with
+  `finished_at` in `[start, end)`, or a `kind = 'free'` row in that range when `noNewWords` is
+  true. `dictation` is true when the owner has a `dictation_sessions` row with `created_at` in the
+  range (deleting the record removes it). `challenge` is true when a `challenge_sessions` row has
+  `finished_at` in the range and `correct_count + incorrect_count > 0`. `kind = 'monthly'` and
+  abandoned runs never count. `completedCount` counts the three booleans and `done` is all three.
+- **`noNewWords`:** true only when the profile has a current topic and every live pack word of that
+  topic (`topics.archived_at`, `packs.archived_at` and `words.archived_at` all null) has a
+  `pack_introductions` row for the caller. A missing profile answers `404 profile_not_found`.
+- **Storage:** derived on every read from existing tables; no new table, migration or save-payload
+  change. `src/worker/db/dailyTasks.ts` owns the queries; `src/worker/me.ts` owns the route.
+
 ### Admin routes
 
 `src/worker/admin.ts` owns the staff boundary. Every route under `/v1/admin` runs the same ordered

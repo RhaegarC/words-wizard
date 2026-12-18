@@ -122,6 +122,7 @@ export const config = {
 | 31 | Profile cleanup (Mission 4, 2026-11-23) | Settings is presented as **Profile** (the `#/settings` route and `settings.*` keys stay). **Export my data** and **Diagnostics** are removed with their implementation. Home's settings gear is replaced by a top-right photo/initial link, and the shared shell chip becomes the same link. worker.md gains a database-initialisation section. |
 | 32 | Badges page (2026-11-24) | The full badge catalogue lives on a dedicated `#/badges` page, reached from the link beside the **Profile** title. Profile no longer embeds the shelf; Home has no badge card, and `NewBadgeStrip` stays on session and exam summaries. |
 | 33 | Random Practice (Mission 9, feature 62) | Free Practice is renamed **Random Practice**: the hub card opens a landing with **Start** and **Back to practice**, and the old one-pack picker is removed. It unlocks when the current topic has at least **two fully-introduced packs** (every word has a pack-introduction row); the pool is every introduced and learned word in all completed packs of the current topic. Each run samples up to **8 distinct words** uniformly at random and builds one puzzle per available mode for each — **8 × 5 = 40 puzzles** in one pure-shuffled deck, or **32** without an English voice (listen & choose dropped; the feature stays enabled). Every puzzle is one real attempt under normal session accounting: **8 progress rows**, no `word.learned`, answer XP +2/+1, completion +5, mastery +10 once per word, and normal streak/Care Token/badge updates; `kind = 'free'` and the internal `session-free*` routes stay, with no schema, API or migration change. |
+| 34 | Daily tasks (Mission 9, feature 59) | Home shows three tasks per fixed **UTC+8** day, derived from existing rows with no new table: **New words or Random Practice** (a completed daily session `kind = 'daily'`, or a completed Random Practice run `kind = 'free'` only when every live pack word of the current topic is introduced), **Dictation** (a saved dictation record), and **Timed challenge** (a completed challenge with at least one answer). Each row has a shortcut and mark; the header shows `x/3`, all three done shows a completed state, and no extra reward is granted. `GET /v1/me/daily-tasks` returns `day`, the three booleans, `completedCount`, `done` and `noNewWords`; deleting a dictation stops counting; zero-answer challenges never count. |
 
 **Additional v0.3 decisions:**
 
@@ -177,7 +178,7 @@ reporting. There is no aggregate view across users.
 | 1 | **Character Creation** | Name + avatar | No profile after sign-in | MVP |
 | 2 | **Install Prompt** | Add to Home Screen | After creation; each boot until installed | MVP |
 | 3 | **Topic Picker** | Choose a topic; shows None/Learning/Completed (Mission 4) | After install; Home "change topic" | MVP |
-| 4 | **Home** | Hub: character, streak, today's session, cards | After setup / boot | MVP |
+| 4 | **Home** | Hub: character, streak, today's session, Daily tasks card (`x/3` with three task shortcuts), cards | After setup / boot | MVP |
 | 5 | **Session Intro** | Preview of today's session | Home "Practice" or the Practice hub | MVP |
 | 6 | **Word Introduction** | Card: word, IPA, audio, image, bilingual meaning/example | Within session | MVP |
 | 7 | **Practice Exercise** | One of the five exercise modules | Within session | MVP |
@@ -225,7 +226,7 @@ Boot
 #/home ──> #/topics
         ──> #/session/hub ──> #/session ──> #/session/intro ──> #/session/exercise ⇄ feedback
         │                                                        └──> #/session/summary ──> #/home
-        ├──> #/session/free ──> #/session/free/:packId ──> exercise ⇄ feedback ──> summary
+        ├──> #/session/free ──> exercise ⇄ feedback ──> summary
         ├──> #/session/dictation ──> #/session/dictation/run ──> #/session/dictation/summary
         ├──> #/session/challenge ──> #/session/challenge/run ──> #/session/challenge/summary
         ├──> #/dictations ──> #/dictations/:id
@@ -255,6 +256,9 @@ Sign-in; it never falls through to Character Creation.
 | Session | No new words left in the topic | "You're all caught up!" | CTA → My Words or change topic |
 | Random Practice | Fewer than two completed packs in the current topic | "Complete two packs in this topic to unlock Random Practice." | Card disabled with the reason |
 | Random Practice | No eligible words in completed packs | "Random Practice is not ready for this topic yet." | Landing with Back to practice |
+| Daily tasks | One or two of three done | "x/3" with Done/To do marks and shortcuts | Each shortcut opens its activity |
+| Daily tasks | All three done | "All done for today!" | Completed visual state; no extra reward |
+| Daily tasks | Read fails | "Could not load today's tasks." | Retry button; rest of Home unaffected |
 | Topic Exam | Gate not met | "Learn every word in this topic to unlock the exam." | Show introduced / total; card disabled |
 | Dictation | No learned word in the topic | "Learn some words in this topic first." | Card disabled with the reason |
 | Dictation | No English speech voice | "This device has no English voice." | Card disabled with the reason |

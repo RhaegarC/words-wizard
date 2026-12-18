@@ -35,6 +35,7 @@ import {
   readDictation,
   type DictationRow,
 } from "./db/dictation"
+import { readDailyTasks } from "./db/dailyTasks"
 import { registerOwnerDictationReviewRoutes } from "./dictationReview"
 import { readExamStates, readTopicExam, submitExam } from "./db/exams"
 import {
@@ -218,6 +219,21 @@ export function registerMeRoutes(
     await ensureUser(db, oid, principal, now)
     return c.json(
       await commitChallenge(db, oid, payload as ServerChallengePayload, now),
+    )
+  })
+
+  app.get("/v1/me/daily-tasks", async (c) => {
+    const db = requireDb(c.env)
+    const principal = c.get("principal")
+    const oid = principal.oid
+    const now = Date.now()
+
+    await ensureUser(db, oid, principal, now)
+    const profile = await readProfile(db, oid)
+    if (profile === null) throw new ProfileNotFoundError()
+
+    return c.json(
+      await readDailyTasks(db, oid, profile.current_topic_id, now),
     )
   })
 

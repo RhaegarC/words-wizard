@@ -35,3 +35,8 @@
   date, correct count, incorrect count, time played and XP earned. Only counts and times are
   stored — no words or typed answers. History cascades with the account; there is no staff read
   and no per-record delete.
+
+## Daily task
+
+A completed challenge with at least one submitted answer marks the Home **Timed challenge** daily
+task for its UTC+8 day; a zero-answer timeout does not count. See [10 Home](10-PRD-Home.md).

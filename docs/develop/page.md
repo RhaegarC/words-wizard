@@ -297,6 +297,18 @@ the deck in order while `buildSessionResult` and `buildSessionCommit` aggregate 
 attempts into its one progress row. Daily sessions and monthly reviews pass no nonce and keep their
 deterministic plan for the local day.
 
+## Home Daily tasks card (feature 59)
+
+`DailyTasksCard` (`src/page/components/DailyTasksCard.tsx`) sits on Home between the today's-practice
+section and the feature cards. It calls `progressProvider.getDailyTasks()` on mount (`GET
+/v1/me/daily-tasks`) and shows loading or an error with retry; returning to Home remounts the screen
+and re-reads the endpoint. The Worker derives completion from existing rows on a fixed UTC+8 day; the
+client only renders `x/3`, each row's done mark, and shortcuts: task 1 opens `#/session`, or
+`#/session/free` when `noNewWords` is true and the current topic has at least two live packs
+(`taskOneRoute` in `src/shared/dailyTasks.ts`); Dictation opens `#/session/dictation` and Timed
+challenge opens `#/session/challenge`. All three done shows a completed label with no extra reward
+claim. The card's copy lives under the `dailyTasks.*` locale keys in both languages.
+
 ## Word visuals
 
 The child app renders every word visual through `WordArtwork`: the authored image when one exists,
