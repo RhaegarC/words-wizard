@@ -151,3 +151,16 @@ jobs:
           fi
 
           pnpm test:db:remote
+
+  gatekeeper:
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [changes, verify, remote-d1]
+    steps:
+      - name: Check all required jobs passed
+        run: |
+          if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "One or more required jobs failed or were cancelled"
+            exit 1
+          fi
+          echo "All required jobs passed"
