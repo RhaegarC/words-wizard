@@ -4,7 +4,7 @@
 > Depends on: 07–09 (session engine and progression), 34 (Free Practice), 45 (random Free
 > Practice nonce and mode shuffling).
 > Blocks: none.
-> Source of truth: [Mission 9 sprint](../../00-mission-9-sprint.md).
+> Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
 
 ## Summary
 

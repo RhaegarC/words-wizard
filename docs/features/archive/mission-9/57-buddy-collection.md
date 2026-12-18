@@ -4,7 +4,7 @@
 > Depends on: 07–09 (session accounting and XP), 11 (the buddy and Home stage), 38 (Profile and the
 > profile link).
 > Blocks: none.
-> Source of truth: [Mission 9 sprint](../../00-mission-9-sprint.md).
+> Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
 
 ## Summary
 

@@ -19,10 +19,8 @@ Mission 7 is **complete** — features 49–53 are done and archived, in
 [docs/features/archive/mission-7/00-mission-7-sprint.md](docs/features/archive/mission-7/00-mission-7-sprint.md).
 Mission 8 is **complete** — features 54–56 are done and archived, in
 [docs/features/archive/mission-8/00-mission-8-sprint.md](docs/features/archive/mission-8/00-mission-8-sprint.md).
-Mission 9 is **in progress** — features 57 (buddy collection and feeding), 58 (UI enhancement,
-including the shared spelling keyboard), 59 (daily tasks), 60 (daily-task streak redesign) and 62
-(Random Practice) are done and archived; feature 61 (words import) is in review, in
-[docs/features/00-mission-9-sprint.md](docs/features/00-mission-9-sprint.md).
+Mission 9 is **complete** — features 57–62 are done and archived, in
+[docs/features/archive/mission-9/00-mission-9-sprint.md](docs/features/archive/mission-9/00-mission-9-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
 export in [figma/](figma/) is a **read-only visual reference** — it is never edited, never imported,
@@ -57,7 +55,7 @@ and its toolchain is independent of the production app.
 | Path | Purpose |
 |---|---|
 | [docs/prd/](docs/prd/00-PRD.md) | v0.3 product requirements — split by module; start at [00-PRD.md](docs/prd/00-PRD.md) |
-| [docs/features/](docs/features/) | Mission 1–8 sprint indexes (all under `archive/`; Mission 8 is [archived](docs/features/archive/mission-8/00-mission-8-sprint.md)), the live [Mission 9 sprint](docs/features/00-mission-9-sprint.md), the ordered feature specs, the backlog, and completed features |
+| [docs/features/](docs/features/) | Mission 1–9 sprint indexes (all under `archive/`; Mission 9 is [archived](docs/features/archive/mission-9/00-mission-9-sprint.md)), the ordered feature specs, the backlog, and completed features |
 | [docs/sample_data/](docs/sample_data/) | Inputs kept for reference, not the v1 content set: `Init/` (historical discovery notes, superseded by the PRD), the Cambridge 2025 word-list PDF, the early 36-word `words.json`, and `content/` (scaffold topics, packs, and words) |
 | [src/](src/) | **Everything both apps need**: the package, `pnpm-lock.yaml`, TypeScript/Vite configs, `src/page/` (child React SPA and assets), `src/portal/` (admin portal SPA), `src/shared/` (pure domain), `src/worker/` (API, added in feature 21), and the generated `src/dist/` and `src/dist-portal/` builds |
 | Repository root | Only `README.md`, `LICENSE`, `.gitignore`, `docs/`, and `figma/` |

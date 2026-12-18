@@ -3,7 +3,7 @@
 > Priority: Medium · Mission 9 · **Status: Done — merged in [PR #191](https://github.com/RhaegarC/words-wizard/pull/191)**
 > Depends on: 37 (badges), 59 (daily tasks), 07–09 (session accounting and the profile).
 > Blocks: none.
-> Source of truth: [Mission 9 sprint](../../00-mission-9-sprint.md).
+> Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
 
 ## Summary
 

@@ -3,7 +3,7 @@
 > Priority: Medium · Mission 9 · **Status: Done — merged in [PR #186](https://github.com/RhaegarC/words-wizard/pull/186)**
 > Depends on: 11 (Home and the shell), 38 (the profile link), 56 (Home's hidden shell chip).
 > Blocks: none.
-> Source of truth: [Mission 9 sprint](../../00-mission-9-sprint.md).
+> Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
 
 ## Summary
 
