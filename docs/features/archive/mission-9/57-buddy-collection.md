@@ -1,10 +1,10 @@
 # Feature 57 — Buddy collection and feeding
 
-> Priority: Medium · Mission 9 · **Status: In review — [PR #185](https://github.com/RhaegarC/words-wizard/pull/185)**
+> Priority: Medium · Mission 9 · **Status: Done — merged in [PR #185](https://github.com/RhaegarC/words-wizard/pull/185)**
 > Depends on: 07–09 (session accounting and XP), 11 (the buddy and Home stage), 38 (Profile and the
 > profile link).
 > Blocks: none.
-> Source of truth: [Mission 9 sprint](00-mission-9-sprint.md).
+> Source of truth: [Mission 9 sprint](../../00-mission-9-sprint.md).
 
 ## Summary
 
@@ -166,9 +166,9 @@ CREATE TABLE buddies (
 
 ## Documentation impact
 
-- PRD [40-PRD-MyBuddy.md](../prd/40-PRD-MyBuddy.md) (XP/feeding, collection/selection, dormancy),
-  [10-PRD-Home.md](../prd/10-PRD-Home.md) (stage from buddy fed XP),
-  [50-PRD-Profile.md](../prd/50-PRD-Profile.md) (no buddy edits), and the Appendix screen list.
+- PRD [40-PRD-MyBuddy.md](../../../prd/40-PRD-MyBuddy.md) (XP/feeding, collection/selection, dormancy),
+  [10-PRD-Home.md](../../../prd/10-PRD-Home.md) (stage from buddy fed XP),
+  [50-PRD-Profile.md](../../../prd/50-PRD-Profile.md) (no buddy edits), and the Appendix screen list.
 - `docs/develop/page.md` (My Buddy feeding/collection), `docs/develop/worker.md` (buddies table,
   endpoints, `/v1/me` shape), `docs/develop/profile.md` (schema reference), both locale files.
 
