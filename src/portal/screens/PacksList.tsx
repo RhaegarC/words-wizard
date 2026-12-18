@@ -190,14 +190,16 @@ export function PacksList({
                 >
                   Contents
                 </button>
-                <button
-                  type="button"
-                  className={`${DANGER_BUTTON} px-2.5 py-1.5 text-xs`}
-                  disabled={busyId === pack.id}
-                  onClick={() => void archive(pack)}
-                >
-                  Archive
-                </button>
+                {topic.status === "draft" ? null : (
+                  <button
+                    type="button"
+                    className={`${DANGER_BUTTON} px-2.5 py-1.5 text-xs`}
+                    disabled={busyId === pack.id}
+                    onClick={() => void archive(pack)}
+                  >
+                    Archive
+                  </button>
+                )}
               </div>
             </li>
           ))}

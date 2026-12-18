@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react"
 
-import type { AdminWord } from "../../shared/admin"
+import { draftOnlyWordIds, type AdminWord } from "../../shared/admin"
 import type {
   WordCreatePayload,
   WordExamplePayload,
@@ -90,6 +90,13 @@ export function WordForm({
   const [imageError, setImageError] = useState<string | null>(null)
   const [imageBusy, setImageBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const draftOnly =
+    existing !== undefined && draftOnlyWordIds(snapshot).has(existing.id)
+  const draftPack =
+    pack !== undefined &&
+    snapshot.topics.some(
+      (topic) => topic.id === pack.topicId && topic.status === "draft",
+    )
 
   if (wordId !== null && existing === undefined) {
     return <NotFoundPanel message="That word does not exist." />
@@ -207,9 +214,11 @@ export function WordForm({
 
         const created = result.word
         notify(
-          packId === undefined
-            ? "Word created."
-            : `Word created and added to ${pack?.title ?? "the pack"}.`,
+          draftPack
+            ? `Word created and added to draft pack ${pack?.title ?? ""}. It stays hidden from children until the topic is Active.`
+            : packId === undefined
+              ? "Word created."
+              : `Word created and added to ${pack?.title ?? "the pack"}.`,
         )
 
         if (packId !== undefined) {
@@ -228,7 +237,11 @@ export function WordForm({
 
       await api.updateWord(existing.id, payload, snapshot.contentVersion)
       await refresh()
-      notify("Word saved. Every pack using it now shows the change.")
+      notify(
+        draftOnly
+          ? "Word saved to the draft. Children will see it after the topic is Active."
+          : "Word saved. Every pack using it now shows the change.",
+      )
     } catch (caught) {
       setIssues(issueMessages(caught))
       report(caught)
@@ -267,7 +280,11 @@ export function WordForm({
     try {
       await api.uploadWordImage(existing.id, file, snapshot.contentVersion)
       await refresh()
-      notify("Image saved. Children see the new picture on their next refresh.")
+      notify(
+        draftOnly
+          ? "Image saved to the draft. Children will see it after the topic is Active."
+          : "Image saved. Children see the new picture on their next refresh.",
+      )
     } catch (caught) {
       imageFailure(caught)
     } finally {
@@ -284,7 +301,11 @@ export function WordForm({
     try {
       await api.removeWordImage(existing.id, snapshot.contentVersion)
       await refresh()
-      notify("Image removed. The emoji is shown instead.")
+      notify(
+        draftOnly
+          ? "Image removed from the draft."
+          : "Image removed. The emoji is shown instead.",
+      )
     } catch (caught) {
       imageFailure(caught)
     } finally {
@@ -292,10 +313,21 @@ export function WordForm({
     }
   }
 
+  const draftOnlyPackId =
+    draftOnly && existing !== undefined
+      ? snapshot.memberships.find((membership) =>
+          membership.wordIds.includes(existing.id),
+        )?.packId
+      : undefined
   const back =
     packId !== undefined
       ? { label: `Back to ${pack?.title ?? "pack"}`, route: { screen: "packContents", packId } as const }
-      : { label: "Back to Words", route: { screen: "words" } as const }
+      : draftOnlyPackId !== undefined
+        ? {
+            label: "Back to pack contents",
+            route: { screen: "packContents", packId: draftOnlyPackId } as const,
+          }
+        : { label: "Back to Words", route: { screen: "words" } as const }
 
   return (
     <>
@@ -303,8 +335,12 @@ export function WordForm({
         title={existing === undefined ? "New word" : "Edit word"}
         description={
           existing === undefined
-            ? "One shared record. Packs reuse it, so every field is worth getting right once."
-            : `Editing “${existing.text}”. Saving changes every pack that uses it.`
+            ? draftPack
+              ? `Adding a new word to draft pack ${pack?.title ?? ""}. It stays hidden from children until the topic is Active.`
+              : "One shared record. Packs reuse it, so every field is worth getting right once."
+            : draftOnly
+              ? `Editing draft word “${existing.text}”. It stays hidden from children until its topic is Active.`
+              : `Editing “${existing.text}”. Saving changes every pack that uses it.`
         }
       />
 

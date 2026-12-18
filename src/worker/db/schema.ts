@@ -46,7 +46,13 @@ export const topics = sqliteTable("topics", {
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
   archivedAt: integer("archived_at"),
-})
+  /** Feature 61: new topics are drafts until activated; existing rows active. */
+  status: text("status", { enum: ["draft", "active"] })
+    .notNull()
+    .default("active"),
+}, (table) => [
+  check("topics_status", sql`${table.status} IN ('draft', 'active')`),
+])
 
 export const packs = sqliteTable(
   "packs",
@@ -70,21 +76,22 @@ export const words = sqliteTable(
   {
     id: text("id").primaryKey(),
     text: text("text").notNull(),
-    phonetic: text("phonetic").notNull(),
-    partOfSpeech: text("part_of_speech").notNull(),
-    meaningEn: text("meaning_en").notNull(),
-    meaningZh: text("meaning_zh").notNull(),
-    definitionEn: text("definition_en").notNull(),
-    definitionZh: text("definition_zh").notNull(),
-    /** `[{ en, zh }]`, at least one. */
-    examples: text("examples").notNull(),
+    // Feature 61: nullable while a draft word's fields are still missing.
+    phonetic: text("phonetic"),
+    partOfSpeech: text("part_of_speech"),
+    meaningEn: text("meaning_en"),
+    meaningZh: text("meaning_zh"),
+    definitionEn: text("definition_en"),
+    definitionZh: text("definition_zh"),
+    /** `[{ en, zh }]`, at least one on active words. */
+    examples: text("examples"),
     /** R2 URL once artwork exists; null until then. */
     image: text("image"),
     /** Transitional tile fallback while `image` is null. */
     emoji: text("emoji"),
-    level: integer("level").notNull(),
+    level: integer("level").notNull().default(1),
     /** JSON string array; `["abstract"]` marks an abstract/emotional word. */
-    tags: text("tags").notNull().default("[]"),
+    tags: text("tags"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
     archivedAt: integer("archived_at"),

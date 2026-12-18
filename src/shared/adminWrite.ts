@@ -129,6 +129,7 @@ export type WriteIssue =
   | "invalid-level"
   | "invalid-tags"
   | "invalid-emoji"
+  | "invalid-words"
   | "list-too-long"
 
 export type ParsedWrite<T> =
@@ -141,6 +142,8 @@ export interface TopicCreatePayload {
   icon: string
   description: string
   descriptionZh: string
+  /** Feature 61: confirmed new headwords; omitted/empty creates an empty draft. */
+  words?: string[]
 }
 
 export type TopicPatchPayload = Partial<TopicCreatePayload>
@@ -251,11 +254,37 @@ function stringField(
   return raw.trim()
 }
 
+const MAX_TOPIC_IMPORT_TOKENS = 500
+
+function parseImportWords(
+  raw: unknown,
+  issues: WriteIssue[],
+): string[] | undefined {
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw) || raw.length > MAX_TOPIC_IMPORT_TOKENS) {
+    issues.push("invalid-words")
+    return undefined
+  }
+
+  const words: string[] = []
+
+  for (const entry of raw) {
+    if (typeof entry !== "string" || entry.trim() === "") {
+      issues.push("invalid-words")
+      continue
+    }
+
+    words.push(entry.trim())
+  }
+
+  return words
+}
+
 export function parseTopicCreate(body: unknown): ParsedWrite<TopicCreatePayload> {
   if (!isRecord(body)) return { ok: false, issues: ["invalid-payload"] }
 
   const issues: WriteIssue[] = []
-  addUnknownFields(body, new Set(TOPIC_FIELDS), issues)
+  addUnknownFields(body, new Set([...TOPIC_FIELDS, "words"]), issues)
 
   const values: Partial<TopicCreatePayload> = {}
 
@@ -264,8 +293,16 @@ export function parseTopicCreate(body: unknown): ParsedWrite<TopicCreatePayload>
     if (value !== null) values[field as TopicField] = value
   }
 
+  const words = parseImportWords(body.words, issues)
+
   if (issues.length > 0) return { ok: false, issues }
-  return { ok: true, value: values as TopicCreatePayload }
+  return {
+    ok: true,
+    value: {
+      ...(values as TopicCreatePayload),
+      ...(words === undefined ? {} : { words }),
+    },
+  }
 }
 
 export function parseTopicPatch(body: unknown): ParsedWrite<TopicPatchPayload> {

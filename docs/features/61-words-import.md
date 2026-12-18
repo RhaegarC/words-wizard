@@ -1,6 +1,6 @@
 # Feature 61 — Words import
 
-> Priority: High · Mission 9 · **Status: Specced**
+> Priority: High · Mission 9 · **Status: In review — [PR #193](https://github.com/RhaegarC/words-wizard/pull/193)**
 > Depends on: 28–31 (admin portal, word library, word writes and images), 25 (word schema and
 > validation).
 > Blocks: none.
@@ -180,33 +180,33 @@ signed-in `user`). Existing topic/pack/word/membership read/write routes are dra
 
 ## Acceptance criteria
 
-- [ ] New topic has an optional Import words section; all new topics (with or without words) are
+- [x] New topic has an optional Import words section; all new topics (with or without words) are
       created as drafts, hidden from children, and do not bump the public content version.
-- [ ] Plain-text parsing splits on spaces, commas and `/`, lowercases/trims, removes input
+- [x] Plain-text parsing splits on spaces, commas and `/`, lowercases/trims, removes input
       duplicates, skips existing live/archived/draft headwords, reports invalid tokens and cap
       overflow, and allows at most 30 new words.
-- [ ] The parse preview lists new words in order with Remove, skipped/invalid/overflow reports,
+- [x] The parse preview lists new words in order with Remove, skipped/invalid/overflow reports,
       and the packs of 5 and numbered bilingual titles to be created.
-- [ ] Confirming creates the draft topic, packs of 5 (last pack remainder), empty draft words
+- [x] Confirming creates the draft topic, packs of 5 (last pack remainder), empty draft words
       (fillable fields NULL, level 1) and ordered membership atomically with no content-version
       bump; the existing id generators cover live, archived and draft ids/headwords.
-- [ ] Migration `0009_topic_drafts` adds `topics.status` (`draft`/`active`, default active) and
+- [x] Migration `0009_topic_drafts` adds `topics.status` (`draft`/`active`, default active) and
       makes the fillable `words` columns nullable with level default 1; public content includes
       active topics only and draft-only words are hidden from the normal Words library.
-- [ ] Draft topics show a Draft chip and reuse the existing topic/pack/word/membership editors;
+- [x] Draft topics show a Draft chip and reuse the existing topic/pack/word/membership editors;
       draft edits do not bump the content version or block live edits; Discard draft removes only
       the draft's topic/packs/membership and draft-only words.
-- [ ] Download UPDATE script returns an authenticated no-store SQL attachment targeting `words`
+- [x] Download UPDATE script returns an authenticated no-store SQL attachment targeting `words`
       with only missing fields per incomplete word: text/emoji as `''`, examples/tags as `'[]'`,
       level omitted, `updated_at` set, `-- word:` labels and command hint; no status/version
       changes.
-- [ ] Active re-reads D1, requires every topic word complete (text fields, paired non-empty
+- [x] Active re-reads D1, requires every topic word complete (text fields, paired non-empty
       example, emoji, level 1–3, valid tags array) and at least one pack with every pack non-empty;
       rejects with 422 per-word/field issues and writes nothing on failure; on success activates
       and bumps content version once; already-active returns conflict.
-- [ ] No AI/DeepSeek/LLM adapter, settings or external-service tier; the standalone Words library
+- [x] No AI/DeepSeek/LLM adapter, settings or external-service tier; the standalone Words library
       Import words action is removed.
-- [ ] Worker/portal developer docs, PRD 60, Portal doc and operations notes are updated; tests
+- [x] Worker/portal developer docs, PRD 60, Portal doc and operations notes are updated; tests
       cover parser, script generation, migration, draft isolation, edits, discard and activation.
 
 ## Test plan
@@ -277,3 +277,46 @@ generating word images (only the emoji is filled); automatic filling or validati
 UPDATE script; background retries; changing live word/topic/pack validation rules beyond draft
 NULL allowance/Active validation; deleting or archiving live words; changing the content-version
 scheme; translations of the admin portal UI.
+
+## Verification
+
+**Unit.** `src/shared/test/wordImport.test.ts` (14 tests) covers the parser (separators, trim and
+lowercase, input duplicates, existing live/archived/draft exclusion, invalid tokens, 30-word cap
+and overflow, pack splitting and bilingual numbered titles), `missingColumnsForWord` and
+`generateWordsUpdateScript` (text/emoji `''`, JSON `'[]'`, level omitted, `updated_at`, `-- word:`
+labels, header command hint, complete columns/words omitted, SQL escaping), and
+`activationIssues` (text fields, paired examples, emoji, level, tags, pack non-empty/topic
+structure checks). `src/shared/test/adminWrite.test.ts` covers optional `words` payload parsing
+and rejection; `src/shared/test/adminDrafts.test.ts` covers `draftOnlyWordIds` hiding draft-only
+words while keeping shared/live/free words. `worker/test/content.test.ts` asserts public
+visibility excludes draft topics, packs, memberships and draft-only words; `worker/test/adminContent.test.ts`
+asserts drafts appear in the snapshot with `status` and empty draft fields map to blank values.
+`worker/test/adminWrite.test.ts` includes the new draft routes in the anonymous 401 gate.
+
+**Model and database.** `worker/test/schema.test.ts` (30 tests) covers `topics.status`
+default/CHECK, nullable fillable word columns with level default 1, and the migration 0009 SQL
+shape. `worker/test/database.test.ts` target runs cover default topic status, nullable draft word
+fields, migration 0009 on a fresh database and a scratch 0000–0008 → 0009 upgrade preserving
+existing topics as active, word fields and all child rows. Full container database suite left to
+CI.
+
+**Host.** `src/worker/test/adminDrafts.test.ts` (8 tests) runs against the real Worker, local D1
+and RS256 tokens: New topic import creates packs of 5 and seven new empty words with duplicates
+and existing headwords skipped, no version bump and public content hidden; empty drafts create
+and invalid/over-cap tokens reject with 422; draft topic/pack/word/membership edits skip version
+bumps and draft archive returns 409; the UPDATE script returns the authenticated no-store SQL
+attachment with only missing fields and complete columns omitted; Active rejects incomplete
+words, no packs and empty packs with 422 per-word/field issues and writes nothing; Active
+validates a complete draft, activates once, bumps the version and publishes it publicly, with a
+second Active returning 409; Discard deletes draft rows and draft-only words while keeping shared
+active words and rejects active topics; script/activate/discard routes return 401 anonymous and
+403 for signed-in users. Existing `src/worker/test/admin.test.ts` (47 tests) passes after
+switching fixtures to create/represent active topics.
+
+**Portal/build.** `src/portal/test/api.test.ts` (19 tests) covers the create-topic `words`
+body, `activateTopic`/`discardTopic` paths and version headers, and the authenticated
+`words-update.sql` blob download. `pnpm typecheck`, `pnpm build:portal`, and targeted Vitest runs
+(shared unit/model, Worker host and portal API suites: 13 files, 194 tests) passed; the full
+suite is left to GitHub Actions. The manual browser workflow (New topic import preview, draft
+editing, downloading/running the script against local D1 and activation) was not exercised in
+this environment.

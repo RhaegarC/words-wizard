@@ -43,6 +43,8 @@ export type ContentIssueCode =
   | "word-empty-field"
   | "word-no-examples"
   | "example-unpaired"
+  | "word-no-emoji"
+  | "word-invalid-tags"
   | "image-url"
   | "avatar-count"
   | "avatar-stage-missing"
