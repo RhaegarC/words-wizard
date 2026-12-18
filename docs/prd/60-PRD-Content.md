@@ -77,6 +77,12 @@ Word {
 }
 ```
 
+- **Draft words (feature 61):** while a topic is a draft, its imported words live in the same
+  `words` table with the fillable content columns (`phonetic`, `part_of_speech`, `meaning_en`,
+  `meaning_zh`, `definition_en`, `definition_zh`, `examples`, `emoji`, `tags`) nullable and `NULL`
+  until filled; `level` defaults to 1 and `image` stays `NULL`. Only active topics' complete words
+  are served to children (`topic.status = 'active'`).
+
 - One row per headword; `text` is unique case-insensitively. `partOfSpeech` and the meanings are
   free text and may list several senses.
 - `audioUrl` is removed. Pronunciation is synthesized from `text`.
@@ -94,6 +100,7 @@ Topic {
   description: string
   descriptionZh: string
   sortOrder: number
+  status: 'draft' | 'active'       // default 'active'; drafts hidden from children
   createdAt: number
   updatedAt: number
   archivedAt: number | null
@@ -128,9 +135,16 @@ Pack {
   without changing UI code.
 - Content updates ship as reviewed D1 migrations; the API's `ETag` and `contentVersion` make a
   stale cache detectable, and a content correction needs no app rebuild.
-- **Authoring:** AI-assisted generation from a fixed prompt and the Cambridge allowlist,
-  followed by full review by a Chinese-speaking English teacher. The reviewed rows are committed
-  as migration SQL.
+- **Authoring:** teachers and admins author and review content through the admin portal against
+  the Cambridge allowlist; reviewed rows are stored in D1. Feature 61 adds bulk word import on
+  **New topic**: a pasted list is parsed into new headwords, saved with empty fillable fields in a
+  **draft** topic and split into packs of 5. The admin downloads an `UPDATE words` SQL script with
+  only the missing fields, fills it and runs it directly against D1, then presses **Active** in
+  the portal; Active re-reads D1 and requires every topic word (all text fields, paired example,
+  emoji, level 1–3, valid tags array) and at least one pack with every pack non-empty before
+  setting `topics.status = 'active'` and bumping `content_version` once. There is no AI/LLM
+  drafting; draft topics/words are hidden from children until Active and draft edits do not bump
+  the content version.
 - **Validation** runs against the assembled D1 bundle. Structural rules always apply: unique
   ids, unique case-insensitive headwords, resolving references, non-empty bilingual fields,
   paired examples, levels 1–3, every served word in at least one pack, contiguous positions, and
@@ -148,4 +162,6 @@ Pack {
   membership is replaced as a full ordered list (`1..N`) in one atomic batch. Words are never
   deleted or archived — removing a word from every pack hides it from children while it stays in
   the library. Word images (31) and artwork approval (32) follow. It is scoped in the
-  [Mission 3 sprint](../features/archive/mission-3/00-mission-3-sprint.md).
+  [Mission 3 sprint](../features/archive/mission-3/00-mission-3-sprint.md). Feature 61 adds draft
+  topics (migration `0009_topic_drafts`), the New topic import preview/create flow, draft-aware
+  editing/discard, the UPDATE-script download, and the Active validation/activation action.

@@ -75,8 +75,9 @@ sub-categories, and a pack may span several days. One row represents one headwor
 belong to packs of several topics and is introduced anew in each, while mastery stays at word
 level. See [feature 22](docs/features/archive/mission-2/22-d1-content-store.md).
 
-Content is authored AI-assisted, reviewed in full by a Chinese-speaking English teacher, and
-committed as reviewed migration SQL. The integrity gate assembles the bundle from D1 and runs
+Content is authored and reviewed in full by a Chinese-speaking English teacher through the admin
+portal (including pasted word-list imports saved as draft topics and filled via the downloaded
+UPDATE script) and stored in D1. The integrity gate assembles the bundle from D1 and runs
 `validateContent`: structural rules always, editorial rules (Cambridge allowlist, abstract-word
 coverage, first example containing the headword, forbidden IP terms) at `dataset: "final"`.
 `docs/sample_data/vocab.json` is reference input for the topic and headword list, not a seed file.

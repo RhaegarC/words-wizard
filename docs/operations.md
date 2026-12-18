@@ -350,6 +350,24 @@ role is stored as `user` and shows Access Denied. Attach the custom domain
 `https://wordsadmin.nioh.uk/` on the shared registration. The portal never
 stores data of its own — it reads the same D1 database through the Worker.
 
+### Draft topic word imports
+
+Feature 61 stores new topics as drafts (`topics.status = 'draft'`) until they are activated in the
+admin portal. Apply migration `0009_topic_drafts` with the normal Worker migration run. A teacher
+or admin downloads the draft topic's `UPDATE words` SQL script (missing fields only; text/emoji
+empty strings, JSON columns `'[]'`, `level` omitted, `updated_at` set), replaces the empty values,
+and runs it directly against the target D1 database, for example:
+
+```bash
+cd src
+pnpm exec wrangler d1 execute words-wizard-prd --remote \
+  --file=draft-<topicId>-words.sql
+```
+
+Direct SQL edits do not bump `content_version`; the portal **Active** action re-reads D1, validates
+every word and pack, and only then flips the topic to active and bumps the content version once.
+Drafts and draft-only words are hidden from children while in draft.
+
 ### Pack content checks
 
 A word may appear in at most one live pack of a topic; the same word in packs

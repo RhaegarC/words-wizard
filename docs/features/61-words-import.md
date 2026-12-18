@@ -8,203 +8,272 @@
 
 ## Summary
 
-Let teachers and admins import new words from a pasted plain-text list in the admin portal. Tokens
-already in the word library are ignored, and the rest are drafted by **DeepSeek** into full word
-records (including an emoji icon), reviewed and edited in a preview, then saved atomically.
+Let teachers and admins paste a plain-text word list while creating a **new topic** in the admin
+portal. Tokens already in the word library are ignored and reported; the remaining new headwords
+are saved into the database with their fillable word fields **empty** and split, in order, into
+**packs of 5**. Every new topic is saved as a **draft**: it is not shown to children and does not
+bump the public content version.
 
-There are two entry points:
+The portal then offers a download of an **UPDATE SQL script** for the draft topic's incomplete
+words. The admin fills the missing word fields in that script, runs it directly against D1, and
+returns to the portal to press **Active**. Activation validates every word of the topic (and that
+the topic has packs with words); when valid, the topic becomes active and the content version is
+bumped once.
 
-1. **New topic** — an optional Import words step: saving creates the topic, splits the newly
-   imported words **in order into packs of 5**, gives each pack a numbered bilingual title and
-   writes topic + packs + words + membership atomically.
-2. **Import words** on the Words library screen — creates **library-only** words (no pack), hidden
-   from children until added via Pack contents.
+There is no AI drafting, no DeepSeek/LLM integration and no standalone library-only import
+entry point. The only import entry point is the optional **Import words** section on **New
+topic**.
 
 ## User story
 
-As a **teacher**, I want to paste a list of new English words and have AI draft the bilingual
-meanings, definitions, examples and emoji icons for me, so I can build a topic and its word packs
-quickly, review anything questionable, and save it live in one step.
+As a **teacher or admin**, I want to create a new topic from a pasted word list, get empty draft
+words grouped into packs of 5, fill their bilingual records offline in a generated SQL script, and
+activate the topic only when every word is ready — so I can prepare a topic in bulk without AI
+and without exposing incomplete content to children.
 
 ## Design
 
-### Two entry points
+### Entry point and draft lifecycle
 
-- **New topic (`TopicForm`):** the existing required topic fields (bilingual title, icon,
-  descriptions) stay. Below them, an optional **Import words** section accepts pasted text, runs the
-  parse → AI drafts → editable preview flow, and shows the packs the save will create. Submitting
-  with drafts calls the topic-import save (below); submitting with no words calls the existing
-  topic-create save unchanged.
-  - **Packs of 5:** the new words in preview order are split into consecutive chunks of 5 (the
-    final pack holds the remainder). Pack titles are numbered bilingual defaults: “Pack 1” /
-    “第 1 包”, “Pack 2” / “第 2 包”, … (editable later in the existing pack editor), ordered under
-    the new topic in chunk order with ids from the existing id generators.
-  - Saving creates the topic, packs, words and ordered `pack_words` membership in **one atomic
-    D1 batch** with one content-version bump; a validation failure writes nothing.
-- **Words library (`Words.tsx`):** a new **Import words** action opens the Import words screen.
-  Confirming saves the new words through the standalone import endpoint as **library-only** words
-  (no pack membership; they show the existing “Not in any pack — hidden from children” state and
-  can later be added via Pack contents).
+- **One entry point:** the New topic form (`TopicForm`) keeps its required bilingual fields
+  (English title, Chinese title, icon, English and Chinese descriptions) and adds an optional
+  **Import words** section. The Words library screen has **no** Import words action.
+- **All new topics are drafts:** submitting New topic (with or without pasted words) creates the
+  topic with `topics.status = 'draft'`. Public `/v1/content` and every child-facing content read
+  include `status = 'active'` topics only; drafts are invisible to children and never change the
+  public content version.
+- **Draft visibility in admin:** the admin snapshot includes draft topics (and their packs and
+  words) with a **Draft** status so the portal can list, edit, activate and discard them. Draft
+  topics are not archived; they are either activated or discarded.
+- **Draft editing:** the existing admin topic, pack, word and pack-membership forms work against
+  draft rows: the topic's fields, packs, draft words and ordered membership can be edited before
+  activation. Draft-only words are hidden from the normal Words library screen and its counts;
+  they are seen and edited through the draft topic's Pack contents / Word editor. Words shared
+  with a live topic stay visible in the library. Draft edits write the live tables directly but
+  do not bump `content_version` and are not validated as live content (see “Live isolation”).
+- **Discard draft:** a draft topic offers **Discard draft**, which permanently deletes the draft
+  topic, its packs, its pack membership, and any words used only by that draft topic. Words that
+  belong to any other topic/pack are kept. No content-version bump; active topics are untouched.
+  Archive/restore remains for active topics only.
 
-### Input parsing and duplicate validation
+### Schema — migration `0009_topic_drafts`
+
+- **Topics:** add `status text NOT NULL DEFAULT 'active'` with
+  `CHECK (status IN ('draft', 'active'))`. Existing topics are active; `archived_at` remains the
+  independent archive flag for active topics. A draft topic has `status = 'draft'` and
+  `archived_at IS NULL`.
+- **Words:** the fillable content columns become nullable so imported draft words can truly start
+  empty: `phonetic`, `part_of_speech`, `meaning_en`, `meaning_zh`, `definition_en`,
+  `definition_zh`, `examples`, `emoji`, `tags`. `level` stays `INTEGER NOT NULL DEFAULT 1` with
+  the `1..3` CHECK; existing JSON CHECK constraints remain. `text` keeps its global
+  case-insensitive unique index and the shared-word model (`pack_words`).
+- **Imported draft word shape:** an imported word row is inserted with `id`, `text` (lowercase
+  headword), `level = 1`, `created_at`, `updated_at`, `image = NULL` and every fillable content
+  column `NULL`. No other fields are generated.
+- **Live isolation:**
+  - `/v1/content` selects active topics (`status = 'active' AND archived_at IS NULL`), their live
+    packs and the words in those packs; draft topics and draft-only words never reach the child
+    app.
+  - Existing live-content validation and admin writes ignore draft-only topics/words so empty
+    draft rows can never block edits to active content.
+  - Draft-topic/pack/word/membership writes reuse the existing admin routes and forms but skip
+    the content-version bump and do not run full live-content validation; structural draft edits
+    stay valid and activation performs the complete validation.
+  - Draft-only words are filtered out of the normal Words library listing/counts.
+
+### Parsing, duplicates and parse preview
 
 Shared pure parser (used by the portal preview and rechecked by the Worker):
 
-- Split the pasted text on **spaces, commas or `/`** (`[\s,/]+`); trim tokens; drop empties.
-- Normalise each headword to lowercase for comparison and storage; preserve the order of first
-  appearance.
+- Split pasted text on **spaces, commas or `/`** (`[\s,/]+`); trim tokens; drop empties.
+- Lowercase each headword for comparison and storage; preserve first-appearance order.
 - Remove repeated tokens within the input (case-insensitive).
-- Ignore tokens whose lowercase matches an existing word headword — **case-insensitively across
-  live and archived words**, using the existing unique-headword rule (`headwordTaken`). These are
-  reported as skipped, not errors.
-- Reject/report invalid tokens that are not a single English word (for example tokens with no
-  letters); they are listed and never sent to AI.
-- **Maximum 30 new words per run.** Existing/duplicate/invalid tokens do not count toward the cap.
-- The preview reports counts/lists: new words, already in the library, duplicates in the input,
-  invalid tokens, and capped overflow. Only new words go to AI generation.
+- Ignore tokens whose lowercase matches an existing headword **case-insensitively across live,
+  archived and draft words** (the global unique-headword rule); report them as skipped.
+- Report invalid tokens that are not a single English word (for example no letters); never save
+  them.
+- **Maximum 30 new words per run.** Existing, duplicate and invalid tokens do not count toward the
+  cap; overflow tokens are reported.
+- **Parse preview:** pasting updates a preview showing the parsed new headwords in order (each
+  with a **Remove** action before saving), skipped existing/duplicate words, invalid tokens, cap
+  overflow, and the packs of 5 that will be created (titles “Pack 1” / “第 1 包”, “Pack 2” /
+  “第 2 包”, …). No word content fields are shown or editable in this preview. Nothing is written
+  until the teacher confirms **Create draft topic**.
+- **Packs of 5:** the confirmed new words in preview order split into consecutive chunks of 5
+  (the final pack holds the remainder); each pack has a numbered bilingual default title and is
+  ordered under the draft topic. Topic, packs, empty words and ordered `pack_words` membership are
+  written in **one atomic D1 batch**, with ids from the existing id generators (reserving ids and
+  headwords across live, archived and draft rows) and **no content-version bump**. Confirming
+  with no words creates an empty draft topic (no packs/words); it can be filled via draft editing
+  before activation.
 
-### AI generation (DeepSeek)
+### UPDATE script
 
-- **New Worker settings:**
-  - `LLM_API_ENDPOINT` — the DeepSeek chat-completions endpoint URL (e.g.
-    `https://api.deepseek.com/chat/completions`), a Worker var/config value.
-  - `LLM_API_KEY` — the secret key, set as a Worker secret and available only in the Worker; it is
-    never returned to or read by the browser.
-  - The model is a Worker constant `deepseek-chat` (no third setting). If either setting is
-    missing, the draft endpoint answers a clear configuration error; all other admin routes keep
-    working.
-- **Request:** the Worker calls the endpoint server-side with `Authorization: Bearer <key>`,
-  `Content-Type: application/json` and an OpenAI-compatible chat-completions body
-  (`model: "deepseek-chat"`, system prompt requiring strict JSON, user prompt listing the words),
-  expecting a JSON array of word records. The call lives in one adapter module (e.g.
-  `src/worker/llm.ts`) so tests point `LLM_API_ENDPOINT` at a local stub server.
-- **Generated fields per new headword:**
-  - `text` (the normalised headword),
-  - `phonetic` (IPA),
-  - `partOfSpeech`,
-  - `meaningEn`, `meaningZh` (short glosses),
-  - `definitionEn`, `definitionZh` (kid-friendly definitions),
-  - `examples`: at least one `{ en, zh }` pair,
-  - **`emoji`**: one emoji icon (stored in `words.emoji`; **no image generation**, `words.image`
-    stays null until a teacher uploads one through the existing image flow),
-  - `level`: 1–3,
-  - `tags`: string array.
-- **Chunking and failures:** new words are sent in chunks of about **5 words per LLM request**; the
-  Worker parses and validates each returned record. A failed chunk or invalid record marks those
-  rows as failed (with the reason) while other chunks continue. The preview offers a **Retry**
-  action per failed row (re-requests only the failed words).
-- **Preview:** a table/cards showing every draft with all fields editable (including emoji, level,
-  tags and example pairs), a Remove action, and failed rows with Retry. **Nothing is saved until the
-  teacher confirms.** The preview shows word records, not raw SQL.
+- A draft topic has a **Download UPDATE script** action (teacher/admin only). The Worker generates
+  the SQL from the current draft topic's incomplete words and returns it as an attachment:
+  `Content-Type: application/sql` (or `text/plain`), `Content-Disposition: attachment;
+  filename="draft-<topicId>-words.sql"`, `Cache-Control: no-store`. The portal fetches it with the
+  bearer token as a blob and triggers the browser download (a plain link cannot send the token).
+- **Content:** one `UPDATE words` statement per incomplete word belonging to the draft topic's
+  packs, in pack/position order, with a `-- word: <text>` comment above each statement and a
+  header containing the command hint (for example `wrangler d1 execute words-wizard-prd --remote
+  --file=draft-<topicId>-words.sql`).
+- **Only missing columns:** each statement sets only the fillable columns that are currently
+  `NULL`/missing for that word:
+  - text fields (`phonetic`, `part_of_speech`, `meaning_en`, `meaning_zh`, `definition_en`,
+    `definition_zh`) and `emoji` → empty string literal `''`;
+  - `examples` and `tags` → `'[]'` (valid JSON so the existing JSON CHECK constraints pass;
+    `tags = '[]'` is acceptable at activation, `examples = '[]'` is rejected until replaced with a
+    real example);
+  - `level` is omitted (inserted as 1; editable later in the draft Word form);
+  - each statement also sets `updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000`.
+  Complete fields/words are omitted, so filled data is never overwritten.
+- **Snapshot rule:** the header notes that the script reflects the draft rows at download time and
+  should be re-downloaded if the draft was edited in the portal afterwards. The script does not
+  change `topics.status` or `content_version`; the admin replaces the empty values with real
+  words and runs it directly against D1.
 
-### Saving and API
+### Active validation and activation
 
-All routes sit under the existing teacher/admin `/v1/admin` gate (`401` anonymous, `403` signed-in
-`user`; role is not reapplied per word). Saving reuses the shared word parsing/content validation
-(`parseWordCreate`, proposal validation, warnings/errors) and checks duplicates again server-side
-across live and archived headwords; duplicates found at save are skipped, not fatal.
+- A draft topic has an **Active** button in the portal; it calls the activation endpoint. The
+  Worker **re-reads current D1 rows** and validates every word in the draft topic's packs, plus
+  the topic structure:
+  - non-empty `text`, `phonetic`, `partOfSpeech`, `meaningEn`, `meaningZh`, `definitionEn`,
+    `definitionZh`;
+  - at least one example, each with non-empty `en` and `zh`;
+  - one non-empty `emoji`;
+  - `level` is 1, 2 or 3 (the default 1 is valid);
+  - `tags` is a valid JSON string array (empty `[]` allowed);
+  - `image` stays optional/null;
+  - the topic has **at least one pack**, and **every pack has at least one word**.
+- Structural failures reject with `422 validation_failed` and per-word/field details; nothing is
+  written and the topic stays draft. Editorial validator warnings (Cambridge allowlist, abstract
+  coverage, first example containing the word, forbidden terms) are shown but do not block
+  activation.
+- On success the Worker sets `topics.status = 'active'` and bumps `content_version` once in one
+  D1 batch. No records are copied or deleted. The topic is now in `/v1/content` and visible to
+  children. Activating an already-active topic returns a conflict/no-op and changes nothing.
+- An empty draft (no packs/words) cannot be activated until it has at least one pack with words.
 
-- `POST /v1/admin/words/import/drafts` — body `{ words: string[] }` (the parsed new headwords,
-  ≤ 30). Rechecks duplicates against current content, calls DeepSeek in chunks, returns validated
-  drafts and per-word failures (skipped existing words included). Writes nothing.
-- `POST /v1/admin/words/import` — body `{ words: WordDraft[] }` (the confirmed/edited drafts).
-  Validates every word with the word-create rules and content validator, skips duplicates, and
-  inserts the words with the existing `INSERT INTO words …` shape, id generation
-  (`wordIdFor`), timestamps and one content-version bump in one D1 batch. Returns the created
-  words, skipped duplicates, validator warnings and the new content version. Library-only (no pack
-  membership).
-- `POST /v1/admin/topics/import` — body `{ topic: TopicCreatePayload, words: WordDraft[] }`.
-  Validates the topic as the existing topic-create route does and the words as above; splits the
-  new words in order into packs of 5, generates topic/pack/word ids and numbered pack titles,
-  validates the complete proposed content (structural rules/warnings), and writes topic, packs,
-  words, ordered `pack_words` and one content-version bump in one D1 batch. Returns the created
-  topic/packs/words and content version.
-- The Worker builds the validated INSERT statements itself and applies them with `db.batch`;
-  no SQL is copied by the teacher. All writes are live immediately (same rule and toast as other
-  portal saves).
+### API and portal summary
 
-### Portal UI
+All routes remain under the existing teacher/admin `/v1/admin` gate (`401` anonymous, `403`
+signed-in `user`). Existing topic/pack/word/membership read/write routes are draft-aware as above.
 
-- New shared import components (textarea + Parse & Generate, draft preview table/editor with
-  fields and Retry/Remove, skipped/invalid summary, Save) used by both the New topic form's
-  optional section and the standalone Import words screen.
-- Add the Import words button/action on `Words.tsx`, the optional section on `TopicForm.tsx`, API
-  client methods in `src/portal/api.ts`, and state/error handling matching existing admin screens
-  (loading, empty input, generation in progress, per-row failures, validation warnings, success
-  toast + snapshot refresh).
-- Copy is English admin-portal copy consistent with the existing portal; new i18n is not required
-  unless the portal already localises its strings.
+- `POST /v1/admin/topics` — creates a draft topic; optional `words` headwords trigger the parse/
+  duplicate/cap rules and create packs of 5 + empty words + membership atomically. Returns the
+  draft topic/packs/words, warnings and unchanged content version.
+- Existing `PATCH /v1/admin/topics/:id`, pack routes, word routes, membership route, topic/pack
+  ordering and image upload continue to work for active and draft rows; draft edits do not bump
+  `content_version`; image upload for draft words is optional and only after activation is it
+  required/visible to children.
+- `GET /v1/admin/topics/:id/words-update.sql` — authenticated attachment script for the draft
+  topic.
+- `POST /v1/admin/topics/:id/activate` — Active action: validate current rows and set active +
+  bump content version once.
+- `POST /v1/admin/topics/:id/discard` — delete draft topic/packs/membership and orphaned
+  draft-only words; reject active topics.
+- The admin snapshot includes draft topics with their status; portal copy stays English like the
+  rest of the admin portal, with **Draft** chips and **Active** / **Discard draft** / **Download
+  UPDATE script** actions. No LLM settings, adapter, chunking, retries or external-service tier
+  exist.
 
 ## Acceptance criteria
 
-- [ ] The Words screen offers Import words (library-only save) and the New topic form offers an
-      optional Import words step (packs of 5, numbered bilingual titles, atomic with the topic).
-- [ ] Plain-text input splits on spaces, commas and `/`; tokens are trimmed/lowercased; repeated
-      tokens and headwords already in the library (live or archived) are ignored and reported;
-      invalid tokens are reported; at most 30 new words go to AI.
-- [ ] The Worker calls DeepSeek using `LLM_API_ENDPOINT` and secret `LLM_API_KEY`, in chunks of
-      about 5 words, and generates all required word fields plus one emoji icon; no image is
-      generated; the API key never reaches the browser.
-- [ ] A failed chunk/record is reported per row and can be retried; drafts are editable and
-      removable; nothing is written until the teacher confirms.
-- [ ] Confirmed saves use the shared word/content validation, skip duplicates case-insensitively,
-      write INSERT statements in one atomic batch with one content-version bump, and are gated to
-      teachers/admins.
-- [ ] Topic import creates topic, packs of 5 (last pack the remainder), ordered words and
-      membership atomically; standalone import leaves words unassigned (hidden from children).
-- [ ] Existing admin portal features and word image uploads are unchanged; no new D1 table or
-      migration is added.
-- [ ] Worker/operations docs record the two new settings and the DeepSeek contract.
+- [ ] New topic has an optional Import words section; all new topics (with or without words) are
+      created as drafts, hidden from children, and do not bump the public content version.
+- [ ] Plain-text parsing splits on spaces, commas and `/`, lowercases/trims, removes input
+      duplicates, skips existing live/archived/draft headwords, reports invalid tokens and cap
+      overflow, and allows at most 30 new words.
+- [ ] The parse preview lists new words in order with Remove, skipped/invalid/overflow reports,
+      and the packs of 5 and numbered bilingual titles to be created.
+- [ ] Confirming creates the draft topic, packs of 5 (last pack remainder), empty draft words
+      (fillable fields NULL, level 1) and ordered membership atomically with no content-version
+      bump; the existing id generators cover live, archived and draft ids/headwords.
+- [ ] Migration `0009_topic_drafts` adds `topics.status` (`draft`/`active`, default active) and
+      makes the fillable `words` columns nullable with level default 1; public content includes
+      active topics only and draft-only words are hidden from the normal Words library.
+- [ ] Draft topics show a Draft chip and reuse the existing topic/pack/word/membership editors;
+      draft edits do not bump the content version or block live edits; Discard draft removes only
+      the draft's topic/packs/membership and draft-only words.
+- [ ] Download UPDATE script returns an authenticated no-store SQL attachment targeting `words`
+      with only missing fields per incomplete word: text/emoji as `''`, examples/tags as `'[]'`,
+      level omitted, `updated_at` set, `-- word:` labels and command hint; no status/version
+      changes.
+- [ ] Active re-reads D1, requires every topic word complete (text fields, paired non-empty
+      example, emoji, level 1–3, valid tags array) and at least one pack with every pack non-empty;
+      rejects with 422 per-word/field issues and writes nothing on failure; on success activates
+      and bumps content version once; already-active returns conflict.
+- [ ] No AI/DeepSeek/LLM adapter, settings or external-service tier; the standalone Words library
+      Import words action is removed.
+- [ ] Worker/portal developer docs, PRD 60, Portal doc and operations notes are updated; tests
+      cover parser, script generation, migration, draft isolation, edits, discard and activation.
 
 ## Test plan
 
-- **Unit** — input parser: separators (space/comma/slash/newlines), trimming/lowercasing, input
-  duplicates, existing-word exclusion, invalid tokens, 30-word cap; LLM response parser/validator:
-  complete drafts accepted, malformed/missing fields rejected per row; draft validation via
-  `parseWordCreate`/content validator; chunk splitter (5 per chunk).
-- **External service / LLM adapter** — a local stub HTTP server set as `LLM_API_ENDPOINT` checks
-  the Bearer header, model `deepseek-chat`, JSON body and chunk contents, returns success and
-  malformed/failed responses, and confirms missing settings give a configuration error without
-  calling out.
-- **Host / admin API** — teacher/admin allowed, signed-in `user` 403, anonymous 401; draft endpoint
-  writes nothing and skips existing words; import saves words atomically, bumps the content
-  version once, skips duplicates, and rolls back on invalid rows; topic import creates packs of 5
-  with numbered bilingual titles/positions/remainder and topic/pack/word/membership rows in one
-  batch; standalone import leaves no pack membership; concurrent duplicate headword is skipped.
-- **Portal** — `src/portal/test/api.test.ts` for the new endpoints; component/typecheck; manual
-  check of both entry points, preview editing/retry and the live-save toast.
-- **Docs/operations** — worker/config tests for optional settings; docs assertions for the new
-  settings.
+- **Unit** — parser (separators, trim/lowercase, input duplicates, existing live/archived/draft
+  exclusions, invalid tokens, 30-word cap, pack splitting/titles); UPDATE-script generator
+  (missing-column selection, text/emoji `''`, JSON `'[]'`, level omitted, `updated_at`, comments,
+  complete words omitted, SQL escaping); activation validation (each required field, paired
+  examples, emoji, level, tags, image optional, pack/word structure, 422 issue details, editorial
+  warnings).
+- **Model** — migration `0009_topic_drafts`: `topics.status` column/default/CHECK, nullable word
+  columns, level default 1, unchanged unique headword/JSON checks/foreign keys.
+- **Database** — migration applies on a scratch DB from head; existing topics active, existing
+  words unchanged; draft words can hold NULL fields; admin draft edits/version behavior; discard
+  removes draft rows and orphaned words while keeping shared words; activation flips status once.
+- **Host / admin API** — teacher/admin allowed, signed-in `user` 403, anonymous 401; New topic
+  import creates draft rows/packs/membership/empty words atomically; public `/v1/content` excludes
+  drafts and includes topic only after Active; existing admin writes ignore drafts/no version
+  bump; draft edit/word edit/membership works; UPDATE-script response headers/content; Active
+  rejects incomplete words/empty packs with 422 and writes nothing; Active promotes and bumps
+  version once; already-active conflict; Discard deletes draft-only rows only; concurrent
+  duplicate headword handled by the unique index/id generation.
+- **Portal** — API tests for draft-aware snapshot/fields, import preview/create, blob script
+  download, Active/Discard actions; typecheck; manual check of New topic with and without words,
+  draft editing, downloading/running script against local D1, Active failure/success, hidden
+  drafts in child app and Words library behavior.
+- **Docs/operations** — docs assertions that no LLM/DeepSeek/settings remain in active docs;
+  migration and D1-script run notes.
 
 ## Documentation impact
 
-- PRD [60-PRD-Content.md](../prd/60-PRD-Content.md) (admin import path), the Mission 3 portal doc
-  [docs/Portal.md](../Portal.md) (new Import words screen and New topic section), and
-  `docs/develop/portal.md`/`docs/develop/worker.md` (endpoints, env settings, DeepSeek adapter).
-- [docs/operations.md](../operations.md): `LLM_API_ENDPOINT` var, `LLM_API_KEY` Worker secret,
-  DeepSeek endpoint/model/contract, configuration-before-use note.
-- README env/config tables; no new D1 table or migration.
+- PRD [60-PRD-Content.md](../prd/60-PRD-Content.md) (draft import path, `topics.status`, nullable
+  draft word fields, live isolation, Active validation), PRD [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md)
+  decision log if needed.
+- [docs/Portal.md](../Portal.md) (New topic import/preview, Draft chip/actions, draft editing,
+  Active/Discard/script download, remove drafts/bulk import from out-of-scope, copy guidelines).
+- `docs/develop/portal.md` (routes/API/snapshot), `docs/develop/worker.md` (migration 0009,
+  admin draft routes, script generation, Active/Discard, content isolation; no LLM settings),
+  `docs/operations.md` (migration 0009 and running the downloaded SQL against D1).
+- README/feature/sprint status lines; portal copy remains English. No LLM settings or Worker
+  secrets are added.
 
 ## Risks
 
-- **LLM cost/latency.** Up to 30 words with chunks of 5 means several DeepSeek calls; limit the
-  cap, show progress and allow per-row retry so a slow/failed chunk does not lose the whole batch.
-- **Model output shape.** DeepSeek can return invalid or incomplete JSON; validate every field
-  server-side, mark bad rows failed, and never save without teacher confirmation.
-- **Secret handling.** `LLM_API_KEY` must live only in Worker secrets/env and never be sent to the
-  portal, logged, or committed; tests use a local stub and fake key.
-- **Validation parity.** Imported words must pass the same word-create/content rules and
-  Cambridge/editorial warnings as manual creation; warnings stay visible for review.
-- **Duplicate races.** Two admins importing the same headword could race; server-side recheck skips
-  duplicates at save while keeping the batch atomic.
-- **Allowlist warnings.** If the content validator reports editorial warnings (Cambridge allowlist,
-  abstract words), they are shown as warnings as in manual creation; the teacher decides whether
-  to save.
+- **Direct SQL edits.** The admin runs the UPDATE script directly against D1; syntax/value errors
+  are caught only at Active validation (or by SQLite constraints), and direct edits do not bump
+  `content_version` until Active. The script targets fixed word ids and only missing columns.
+- **Stale scripts.** A script downloaded before portal edits is a snapshot; re-download after
+  edits. Empty text values/`'[]'` intentionally fail Active until replaced with real data.
+- **Draft visibility leaks.** Public content reads must filter `topics.status = 'active'`;
+  forgetting a read path would expose incomplete draft words. Admin-only draft words must stay
+  filtered from the child-app content bundle and the normal Words library.
+- **Live validator contamination.** Existing admin write validation must ignore draft-only
+  words/topics; otherwise one incomplete draft could block every live save.
+- **Migration constraints.** Making word columns nullable changes the live SQL model; every
+  read/writer/validator must continue to require complete active words while allowing NULL draft
+  words.
+- **Discard data loss.** Discarding a draft permanently removes its packs and draft-only words;
+  shared words must never be deleted. This is intended for abandoned drafts only.
+- **Concurrency.** Two topics/drafts importing the same headword share the global unique headword
+  index; the server rechecks/skips duplicates and reports conflicts per row.
 
 ## Out of scope
 
-AI-generated word images (only emoji icons); CSV/Excel/JSON templates or file uploads; phrases or
-multi-word headwords (the separator split makes every token a single word); automatic pack
-membership for standalone imports; deleting/archiving words; translations of the admin portal UI;
-changing the existing word/topic/pack validation rules; changing the content version scheme;
-retrying automatically in the background across requests.
+AI drafting or any DeepSeek/LLM integration, endpoint settings or secrets; standalone Import words
+on the Words library screen or library-only imports; CSV/Excel/JSON uploads or multi-word phrases;
+generating word images (only the emoji is filled); automatic filling or validation bypass for the
+UPDATE script; background retries; changing live word/topic/pack validation rules beyond draft
+NULL allowance/Active validation; deleting or archiving live words; changing the content-version
+scheme; translations of the admin portal UI.
