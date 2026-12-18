@@ -139,24 +139,36 @@ for a missing or malformed key, so a bad value degrades to initials instead of a
 
 **Profile photo.** The photo field accepts JPEG, PNG, or WebP. The browser preview comes from
 `URL.createObjectURL` and is revoked when the file changes or the screen unmounts. Choosing a
-new file replaces the pending preview; **Remove** marks the stored photo for deletion. Neither
-action calls the API on its own.
+new file replaces the pending preview; **Remove** marks the stored photo for deletion. The photo
+has its own Save button and saves only the photo (`uploadAvatar` or `removeAvatar`), then
+`onProfileUpdated(...)` and `navigate("#/home")`; a refused upload leaves the stored profile
+untouched.
 
-**Save order.** A single save runs photo first, then name:
-
-1. `uploadAvatar(file)` (multipart `POST /v1/me/avatar`) or `removeAvatar()`
-   (`DELETE /v1/me/avatar`) when the photo changed;
-2. `updateProfile(profile.id, patch)` for the display name;
-3. `onProfileUpdated(...)` and `navigate("#/home")`.
-
-If the photo step fails, the name is not sent and the screen stays put. If the name step fails
-after a successful photo step, the photo change is already stored, so the message says the photo
-saved and the name did not (`settings.photoSavedNameFailed`) rather than asking for the photo
-again. A refused upload (for example a type or size rejected by the Worker) leaves the stored
-profile untouched.
+Feature 57 removed the buddy name and avatar controls from Profile: the buddy can only change
+through reaching Legendary and selecting an uncollected avatar on My Buddy. `PATCH /v1/me/profile`
+accepts only `currentTopicId` and `locale`; `characterName` and `avatar` are unknown fields.
 
 Multipart requests deliberately omit `Content-Type`: the browser sets the boundary. The API
 client's one `401` refresh-retry applies to them like any other request.
+
+## My Buddy: feeding and collection (feature 57)
+
+`GET /v1/me` carries `profile.buddyFedXp` and `profile.buddies` (`avatarId`, optional custom
+`name`, `fedXp`, `createdAt`, `legendaryAt`); `profile.xp` is the unspent wallet and `avatar` is
+the current buddy. Stage and progress on Home/My Buddy derive from the current buddy's fed XP
+with the existing `config.stages` thresholds (`buddyGrowth` in `src/shared/buddy.ts`).
+
+- **Feeding:** My Buddy shows `feedXp / target` (Egg x/50, Hatchling x/300, Juvenile x/900, Adult
+  x/2000, Legendary 2000/2000), the wallet and a **Feed** button. One click calls
+  `progressProvider.feedBuddy()` → `POST /v1/me/buddy/feed`, moving
+  `min(target − fedXp, wallet)`; the button is disabled when the wallet is empty or Legendary.
+  The server sets `legendary_at` at 2,000 and records `stage.up`.
+- **Collection:** `collectionBuddies(profile.buddies)` lists Legendary buddies view-only with
+  their names (custom name or built-in avatar name) out of 8.
+- **Select new buddy:** when the current buddy is Legendary and `uncollectedAvatarIds(...)` is
+  non-empty, the picker offers only avatars with no buddy row. Choosing one calls
+  `progressProvider.selectBuddy(avatarId)` → `POST /v1/me/buddy/select`; the new buddy starts at
+  Egg with `name: null` (built-in name), fresh dormancy clock and becomes current.
 
 ## Paper dictation
 

@@ -30,6 +30,7 @@ The schema is defined in `src/worker/db/schema.ts` and applied by the forward-on
 ```
 users (oid)
  ├─1 profiles (user_id)                              → topics (current_topic_id)
+ ├─* buddies (user_id, avatar_id)
  ├─* progress (user_id, word_id)                     → words
  ├─* pack_introductions (user_id, pack_id, word_id)  → packs, words
  ├─* sessions (user_id, id)
@@ -40,7 +41,7 @@ users (oid)
  └─* exam_attempts (user_id, attempt_id)             → topics, words
 ```
 
-Ten tables, all keyed by `oid` either directly or through `profiles`/`sessions`. Badges add no
+Eleven tables, all keyed by `oid` either directly or through `profiles`/`sessions`. Badges add no
 table: they are derived from `metrics`, `progress`, `sessions`, and the exam rows.
 
 ## `users`
@@ -67,7 +68,7 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 | `character_name` | `TEXT` | Display name; 1–16 code points, trimmed, no control characters |
 | `avatar` | `TEXT` | Buddy avatar id; validated against `avatars`, not a D1 foreign key |
 | `current_topic_id` | `TEXT NULL` | FK `topics.id`; null until the topic picker completes |
-| `xp` | `INTEGER` | Cumulative XP; stage is derived, never stored |
+| `xp` | `INTEGER` | The child's unspent XP wallet (feature 57); the buddy's stage derives from `buddies.fed_xp` |
 | `created_at` | `INTEGER` | Profile creation |
 | `last_practice_at` | `INTEGER` | Seeded with `created_at`; moved by a session commit |
 | `last_wake_at` | `INTEGER NULL` | Last quick wake |
@@ -87,11 +88,31 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
   request and authorization reads the token, never this column, so a stale or tampered row cannot
   grant access. Only a token from the home tenant can carry `teacher` or `admin`; every other tenant
   maps to `user`.
-- **`avatar` is the buddy**, `user_avatar_key` is the child's own photo. The key is shaped
+- **`avatar` is the current buddy**, `user_avatar_key` is the child's own photo. The key is shaped
   `avatars/<oid>/<uuid>.<png|jpg|webp>` and points at R2, not at a URL. The object is outside D1 and
   is therefore **not** removed by the database cascade; the deletion procedure removes it separately.
 - `masteryXpAwarded` lives on `progress`, not here. `vitality` and `characterStage` are derived on
-  every render.
+  every render. The buddy's stage derives from the current buddy row's `fed_xp`; `profile.xp` is
+  the wallet.
+
+## `buddies`
+
+One row per buddy the child has started (feature 57, migration `0007_buddy_collection`); the
+current buddy is `profiles.avatar`. Reaching 2,000 fed XP sets `legendary_at` and makes the row
+part of the derived collection; selecting an uncollected avatar inserts a row and moves
+`profiles.avatar`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | `TEXT` | Part of PK; FK `users.oid`, cascade |
+| `avatar_id` | `TEXT` | Part of PK; a bundled avatar id (validated, no D1 FK) |
+| `name` | `TEXT NULL` | Custom name for the first/legacy buddy; null = avatar's built-in name |
+| `fed_xp` | `INTEGER` | XP fed to this buddy, `>= 0` CHECK; stage derives from it |
+| `created_at` | `INTEGER` | When the buddy row was created |
+| `legendary_at` | `INTEGER NULL` | When it reached 2,000 fed XP |
+
+Migration `0007` backfills one row per existing profile from `avatar`, `character_name` and `xp`
+(setting `legendary_at` when that XP is already ≥ 2,000) and then resets `profiles.xp` to 0.
 
 ## `progress`
 

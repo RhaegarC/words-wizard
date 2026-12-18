@@ -34,6 +34,8 @@ function profile(overrides: Partial<Profile> = {}): Profile {
     locale: "en",
     role: "user",
     userAvatarKey: null,
+    buddyFedXp: 0,
+    buddies: [],
     ...overrides,
   }
 }

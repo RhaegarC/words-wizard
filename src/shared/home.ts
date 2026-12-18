@@ -99,7 +99,7 @@ export function buildHomeView(input: BuildHomeViewInput): HomeView {
     needsTopic: profile.currentTopicId === null,
     avatar: content.avatars.find((avatar) => avatar.id === profile.avatar),
     character: deriveCharacterState(profile, now),
-    stage: stageProgress(profile.xp),
+    stage: stageProgress(profile.buddyFedXp),
     reviewsDue: plan.words.filter((word) => word.kind === "review").length,
     newWords: plan.words.filter((word) => word.kind === "new").length,
     practiceAgain: plan.words.filter((word) => word.kind === "repeat").length,

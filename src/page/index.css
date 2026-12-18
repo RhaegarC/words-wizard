@@ -3415,6 +3415,61 @@ img.buddy-stage {
   font-size: 10px;
 }
 
+.buddy-wallet {
+  margin: 10px 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.buddy-feed-button {
+  width: 100%;
+}
+
+.buddy-collection {
+  margin-top: 14px;
+}
+
+.buddy-collection-list {
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  list-style: none;
+}
+
+.buddy-collection-list li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.buddy-picker {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.buddy-picker-option {
+  padding: 8px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.buddy-picker-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .vitality {
   margin-top: 13px;
   padding: 14px 17px;

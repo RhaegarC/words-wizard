@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest"
 import {
   avatarStages,
   avatars,
+  buddies,
   challengeSessions,
   contentMeta,
   examAttempts,
@@ -163,6 +164,7 @@ describe("user model", () => {
   const userTables = [
     users,
     profiles,
+    buddies,
     progress,
     packIntroductions,
     metrics,
@@ -199,10 +201,11 @@ describe("user model", () => {
     }))
   }
 
-  it("declares the ten user tables", () => {
+  it("declares the eleven user tables", () => {
     expect(userTables.map((table) => getTableConfig(table).name)).toEqual([
       "users",
       "profiles",
+      "buddies",
       "progress",
       "pack_introductions",
       "metrics",
@@ -217,6 +220,7 @@ describe("user model", () => {
   it("keys every user row by the identity it belongs to", () => {
     expect(primaryKey(users)).toEqual(["oid"])
     expect(primaryKey(profiles)).toEqual(["user_id"])
+    expect(primaryKey(buddies)).toEqual(["user_id", "avatar_id"])
     expect(primaryKey(progress)).toEqual(["user_id", "word_id"])
     expect(primaryKey(packIntroductions)).toEqual([
       "user_id",
@@ -290,6 +294,12 @@ describe("user model", () => {
     ).toEqual([
       { target: "topics", onDelete: undefined },
       { target: "users", onDelete: "cascade" },
+    ])
+    expect(foreignKeys(buddies)).toEqual([
+      { target: "users", onDelete: "cascade" },
+    ])
+    expect(getTableConfig(buddies).checks.map((check) => check.name)).toEqual([
+      "buddies_fed_xp",
     ])
     expect(foreignKeys(metrics)).toEqual([
       { target: "users", onDelete: "cascade" },
@@ -478,6 +488,21 @@ describe("committed migrations", () => {
     expect(migration).toContain('CONSTRAINT "challenge_incorrect"')
     expect(migration).toContain('CONSTRAINT "challenge_duration"')
     expect(migration).toMatch(/ON DELETE cascade/i)
+  })
+
+  it("writes the buddy migration's table, check, backfill and wallet reset", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0007_buddy_collection.sql"),
+      "utf8",
+    )
+
+    expect(migration).toMatch(/CREATE TABLE `buddies`/)
+    expect(migration).toContain('CONSTRAINT "buddies_fed_xp"')
+    expect(migration).toMatch(/PRIMARY KEY\(`user_id`, `avatar_id`\)/)
+    expect(migration).toMatch(/ON DELETE cascade/i)
+    expect(migration).toMatch(/INSERT INTO `buddies`/)
+    expect(migration).toContain("CASE WHEN `xp` >= 2000")
+    expect(migration).toMatch(/UPDATE `profiles` SET `xp` = 0/)
   })
 
   it("has a migration file for every journal entry", () => {

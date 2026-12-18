@@ -81,6 +81,16 @@ export interface Pack {
   order: number
 }
 
+/** Feature 57: one buddy the child has started; the current one is `profile.avatar`. */
+export interface BuddyRecord {
+  avatarId: string
+  /** Custom name; null means the avatar's built-in name. */
+  name: string | null
+  fedXp: number
+  createdAt: number
+  legendaryAt: number | null
+}
+
 /** PRD §8.3, Mission 2: the id is the Entra `oid`. */
 export interface Profile {
   id: string
@@ -89,6 +99,7 @@ export interface Profile {
   avatar: string
   /** Null until the topic picker completes (feature 06). */
   currentTopicId: string | null
+  /** Feature 57: the child's unspent XP wallet. */
   xp: number
   createdAt: number
   lastPracticeAt: number
@@ -106,6 +117,10 @@ export interface Profile {
   role?: Role
   /** R2 object key of the uploaded photo; null or absent when there is none. */
   userAvatarKey?: string | null
+  /** Feature 57: the current buddy's fed XP (drives its stage). */
+  buddyFedXp: number
+  /** Feature 57: every buddy row this child has, current included. */
+  buddies: BuddyRecord[]
 }
 
 export type ProgressStatus = "new" | "learning" | "mastered"
