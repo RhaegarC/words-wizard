@@ -1,6 +1,6 @@
 # Feature 63 — Words import enhancements
 
-> Priority: High · Mission 10 · **Status: Specced**
+> Priority: High · Mission 10 · **Status: In review**
 > Depends on: 28–31 (admin portal, word library, word writes and images), 61 (draft topics and
 > words import).
 > Blocks: none.
@@ -81,24 +81,24 @@ generated script text change.
 
 ## Acceptance criteria
 
-- [ ] New topic import accepts up to **200** new valid headwords in one run; existing, duplicate
+- [x] New topic import accepts up to **200** new valid headwords in one run; existing, duplicate
       and invalid tokens do not count; overflow beyond 200 is reported and not imported; the
       Worker rejects direct payloads with overflow/new words above 200 with `422`.
-- [ ] The Import words section shows a **Words per pack** number input defaulting to **5**,
+- [x] The Import words section shows a **Words per pack** number input defaulting to **5**,
       accepting whole numbers **5–20**; invalid values show an inline validation message and
       block Create; changing the value immediately updates the pack preview and bilingual
       numbered pack titles.
-- [ ] The create-topic request carries the chosen pack size; the Worker defaults an omitted size
+- [x] The create-topic request carries the chosen pack size; the Worker defaults an omitted size
       to 5, rejects invalid sizes with `422`, and creates packs split by that size with the last
       pack holding the remainder and empty draft words/membership atomically.
-- [ ] The downloaded UPDATE script contains only one `UPDATE words ...;` statement per line for
+- [x] The downloaded UPDATE script contains only one `UPDATE words ...;` statement per line for
       incomplete words, with no comment lines and no blank lines; a draft with no incomplete
       words downloads an empty file; the missing-column rules, `updated_at`, attachment headers
       and no-status/version behavior remain unchanged.
-- [ ] Existing import preview, duplicate/Remove/overflow behavior, draft editing, Active
+- [x] Existing import preview, duplicate/Remove/overflow behavior, draft editing, Active
       validation, Discard and topic-only creation remain working; no migration or settings are
       added.
-- [ ] Worker/portal docs (`docs/Portal.md`, `docs/develop/portal.md`,
+- [x] Worker/portal docs (`docs/Portal.md`, `docs/develop/portal.md`,
       `docs/develop/worker.md`, `docs/operations.md`) and relevant PRD wording describe the 200
       limit, pack-size option and statements-only script.
 
@@ -157,3 +157,34 @@ Multi-word phrase support; changing the missing-column rule, JSON `'[]'`/empty-s
 `level` handling; changing Active validation or draft lifecycle; importing into an existing
 draft/topic; CSV/Excel/JSON upload; re-splitting existing packs after creation; persisting a
 preferred pack size; changing the 200 cap; AI/LLM drafting.
+
+## Verification
+
+**Unit.** `src/shared/test/wordImport.test.ts` covers the 200-new-word cap with
+existing/duplicate/invalid tokens not counting and 201st+ overflow, preview packs with a chosen
+size, default/chosen pack splitting (5, 6, 20 and remainder) with bilingual numbered titles, and
+statements-only UPDATE generation (exact one-line-per-incomplete-word output, no `--` or blank
+lines, escaping, `''`/`'[]'`, `updated_at`, complete columns/words omitted, empty string for a
+complete draft). `src/shared/test/adminWrite.test.ts` covers optional `packSize` acceptance and
+rejection of 4, 21, 5.5, strings, null and booleans with `invalid-pack-size`.
+`src/portal/test/api.test.ts` covers the create-topic body carrying `words` and `packSize`.
+Targeted run: `shared/test/wordImport.test.ts`, `shared/test/adminWrite.test.ts`,
+`portal/test/api.test.ts` — 3 files, 87 tests passed.
+
+**Host.** `src/worker/test/adminDrafts.test.ts` (10 tests) and
+`src/worker/test/admin.test.ts` (47 tests) passed against the real Worker/local D1:
+`adminDrafts` imports 200 new words in 10 packs of 20 with no version bump, splits a custom pack
+size 6 into 6+1 (last remainder), rejects invalid sizes (`4`, `21`, `6.5`, `"8"`) with `422` and
+no rows/version change, rejects 201 new words with `422`, and downloads a statements-only UPDATE
+script with two lines for two incomplete words (no comments/blank lines, missing-column rules
+unchanged) and an empty body once both words are completed. Targeted run: 2 files, 57 tests
+passed.
+
+**Portal/build.** `pnpm typecheck` (all four projects) and `pnpm build:portal` pass; the portal
+typecheck/build guards the Words per pack number input, inline validation/disabled Create and
+preview rebuilding. The manual browser check (paste a large list, change pack size, create draft,
+download/run the statements-only script against local D1) was not run in this environment.
+
+**Docs.** `docs/Portal.md`, `docs/develop/portal.md`, `docs/develop/worker.md`,
+`docs/operations.md` and `docs/prd/60-PRD-Content.md` describe the 200 cap, pack-size option and
+statements-only script; `pnpm exec vitest run page/test/scripts` and link/diff checks passed.

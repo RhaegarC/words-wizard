@@ -97,11 +97,15 @@ describe("creating and editing", () => {
       }),
     )
 
-    await api.createTopic({ ...TOPIC, words: ["apple", "banana"] }, "0.3.0")
+    await api.createTopic(
+      { ...TOPIC, words: ["apple", "banana"], packSize: 10 },
+      "0.3.0",
+    )
 
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
       ...TOPIC,
       words: ["apple", "banana"],
+      packSize: 10,
     })
   })
 
@@ -124,7 +128,7 @@ describe("creating and editing", () => {
   it("downloads the draft UPDATE script as an authenticated blob", async () => {
     const { api, calls } = apiWith(
       () =>
-        new Response("-- word: apple\nUPDATE words SET emoji = '';\n", {
+        new Response("UPDATE words SET emoji = '' WHERE id = 'w-apple';", {
           status: 200,
           headers: { "content-type": "application/sql; charset=utf-8" },
         }),

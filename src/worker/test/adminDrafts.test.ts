@@ -101,6 +101,7 @@ interface WriteResult {
 async function createDraft(
   title: string,
   words?: string[],
+  packSize?: number,
 ): Promise<WriteResult> {
   const version = await currentVersion()
   const response = await call("/v1/admin/topics", {
@@ -114,10 +115,23 @@ async function createDraft(
       description: "d",
       descriptionZh: "d",
       ...(words === undefined ? {} : { words }),
+      ...(packSize === undefined ? {} : { packSize }),
     },
   })
   expect(response.status).toBe(201)
   return response.json() as Promise<WriteResult>
+}
+
+function tokens(count: number, prefix = "cap"): string[] {
+  return Array.from({ length: count }, (_, index) => {
+    let n = index
+    let suffix = ""
+    do {
+      suffix = String.fromCharCode(97 + (n % 26)) + suffix
+      n = Math.floor(n / 26) - 1
+    } while (n >= 0)
+    return `${prefix}${suffix}`
+  })
 }
 
 function sql(value: string): string {
@@ -250,6 +264,69 @@ describe("New topic import creates drafts", () => {
     expect(await currentVersion()).toBe(before)
   })
 
+  it("imports 200 new words and splits them by the chosen pack size", async () => {
+    const before = await currentVersion()
+    const large = await createDraft("Large Import", tokens(200, "large"), 20)
+    expect(large.contentVersion).toBe(before)
+    expect(large.topic?.status).toBe("draft")
+    expect(large.packs).toHaveLength(10)
+    expect(large.words).toHaveLength(200)
+
+    const snap = await snapshot()
+    const packIds = snap.packs
+      .filter((pack) => pack.topicId === large.topic!.id)
+      .map((pack) => pack.id)
+    expect(packIds).toHaveLength(10)
+    const counts = packIds.map(
+      (packId) =>
+        snap.memberships.find((membership) => membership.packId === packId)
+          ?.wordIds.length ?? 0,
+    )
+    expect(counts.every((count) => count === 20)).toBe(true)
+    expect(await currentVersion()).toBe(before)
+  })
+
+  it("uses a custom pack size with a remainder and rejects invalid sizes", async () => {
+    const before = await currentVersion()
+    const custom = await createDraft(
+      "Custom Pack Size",
+      ["one", "two", "three", "four", "five", "six", "seven"],
+      6,
+    )
+    expect(custom.packs?.map((pack) => [pack.title, pack.titleZh])).toEqual([
+      ["Pack 1", "第 1 包"],
+      ["Pack 2", "第 2 包"],
+    ])
+    const snap = await snapshot()
+    const packs = snap.packs.filter((pack) => pack.topicId === custom.topic!.id)
+    expect(
+      packs.map(
+        (pack) =>
+          snap.memberships.find((membership) => membership.packId === pack.id)
+            ?.wordIds.length ?? 0,
+      ),
+    ).toEqual([6, 1])
+
+    for (const packSize of [4, 21, 6.5, "8"]) {
+      const invalid = await call("/v1/admin/topics", {
+        token: teacherToken,
+        method: "POST",
+        ifMatch: before,
+        body: {
+          title: `Bad Size ${String(packSize)}`,
+          titleZh: "错误包大小",
+          icon: "🔤",
+          description: "d",
+          descriptionZh: "d",
+          words: ["valid"],
+          packSize,
+        },
+      })
+      expect(invalid.status, String(packSize)).toBe(422)
+    }
+    expect(await currentVersion()).toBe(before)
+  })
+
   it("creates an empty draft and rejects invalid or over-cap import tokens", async () => {
     const before = await currentVersion()
     const empty = await createDraft("Empty Draft")
@@ -272,15 +349,7 @@ describe("New topic import creates drafts", () => {
     })
     expect(invalid.status).toBe(422)
 
-    const many = Array.from({ length: 31 }, (_, index) => {
-      let n = index + 1
-      let token = ""
-      while (n > 0) {
-        token = String.fromCharCode(97 + ((n - 1) % 26)) + token
-        n = Math.floor((n - 1) / 26)
-      }
-      return `cap${token}`
-    })
+    const many = tokens(201, "over")
     const overflow = await call("/v1/admin/topics", {
       token: teacherToken,
       method: "POST",
@@ -385,26 +454,30 @@ describe("UPDATE script and Active validation", () => {
       `attachment; filename="draft-${topicId}-words.sql"`,
     )
     expect(response.headers.get("cache-control")).toBe("no-store")
-    expect(body).toContain(`-- Draft words UPDATE script for topic ${topicId}`)
-    expect(body).toContain("re-download after portal edits")
-    expect(body).toContain("wrangler d1 execute words-wizard-prd --remote")
-    expect(body).toContain("-- word: plum")
-    expect(body).toContain("-- word: peach")
-    expect(body).toContain("examples = '[]'")
-    expect(body).toContain("tags = '[]'")
-    expect(body).toContain("emoji = ''")
-    expect(body).toContain("updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000")
+    expect(body).not.toContain("--")
+    expect(body).not.toMatch(/^\s*$/m)
+    const lines = body.split("\n")
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain("UPDATE words SET")
+    expect(lines[0]).not.toContain("phonetic =")
+    expect(lines[0]).toContain("examples = '[]'")
+    expect(lines[0]).toContain("tags = '[]'")
+    expect(lines[0]).toContain("emoji = ''")
+    expect(lines[0]).toContain("updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000")
+    expect(lines[0]).toContain("WHERE id = 'w-plum';")
+    expect(lines[1]).toContain("phonetic = ''")
+    expect(lines[1]).toContain("WHERE id = 'w-peach';")
     expect(body).not.toContain("level =")
     expect(body).not.toContain("UPDATE topics")
     expect(body).not.toContain("content_version")
-    const appleStatement = body.slice(
-      body.indexOf("-- word: plum"),
-      body.indexOf("-- word: peach"),
-    )
-    expect(appleStatement).not.toContain("phonetic =")
-    expect(body.slice(body.indexOf("-- word: peach"))).toContain(
-      "phonetic = ''",
-    )
+
+    fillWord("w-plum")
+    fillWord("w-peach")
+    const complete = await call(`/v1/admin/topics/${topicId}/words-update.sql`, {
+      token: teacherToken,
+    })
+    expect(complete.status).toBe(200)
+    expect(await complete.text()).toBe("")
   })
 
   it("Active rejects incomplete words, missing packs and empty packs without writing", async () => {

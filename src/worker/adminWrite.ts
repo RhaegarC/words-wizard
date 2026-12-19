@@ -27,6 +27,8 @@ import type { ParsedWrite } from "../shared/adminWrite"
 import { validateContent } from "../shared/content/validate"
 import type { ContentIssue } from "../shared/content/types"
 import {
+  WORD_IMPORT_MAX_WORDS,
+  WORD_IMPORT_PACK_SIZE,
   activationIssues,
   generateWordsUpdateScript,
   previewWordImportTokens,
@@ -435,7 +437,11 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
     const preview =
       input.words === undefined
         ? null
-        : previewWordImportTokens(input.words, existingHeadwords)
+        : previewWordImportTokens(
+            input.words,
+            existingHeadwords,
+            input.packSize ?? WORD_IMPORT_PACK_SIZE,
+          )
 
     if (preview !== null) {
       if (preview.invalidTokens.length > 0) {
@@ -445,7 +451,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       }
       if (preview.overflow.length > 0) {
         throw new ValidationFailedError(
-          "At most 30 new words can be imported at once.",
+          `At most ${WORD_IMPORT_MAX_WORDS} new words can be imported at once.`,
         )
       }
     }
