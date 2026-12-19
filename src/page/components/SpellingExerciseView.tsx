@@ -9,24 +9,29 @@ import type { Word } from "@shared/types"
 import { wordMeaning } from "../i18n/content"
 import { useLocale } from "../i18n/LocaleProvider"
 import type { ExerciseAnswer, SpellingExercise } from "../modes"
+import type { ExerciseFeedback } from "./exerciseFeedback"
 import { SpellingKeyboard } from "./SpellingKeyboard"
 import { useSpellingKeys } from "./useSpellingKeys"
 import { WordArtwork } from "./WordArtwork"
 
 /**
- * Feature 65: the typed spelling exercise used by every session context. The
- * read-only answer field and shared in-app keyboard avoid the system keyboard;
- * retry clears the typed answer while feedback is disabled.
+ * Feature 65/69: the typed spelling exercise used by every session context.
+ * The read-only answer field and shared in-app keyboard avoid the system
+ * keyboard; retry clears the typed answer while feedback is disabled. Feature
+ * 69 keeps the feedback message above the keyboard and puts its action beside
+ * Check in the keyboard's bottom row.
  */
 export function SpellingExerciseView({
   exercise,
   word,
   disabled,
+  feedback = null,
   onAnswer,
 }: {
   exercise: SpellingExercise
   word: Word
   disabled: boolean
+  feedback?: ExerciseFeedback | null
   onAnswer: (answer: ExerciseAnswer) => void
 }) {
   const { locale, t } = useLocale()
@@ -92,6 +97,16 @@ export function SpellingExerciseView({
           autoFocus
         />
       </form>
+      {feedback === null ? null : (
+        <div
+          className={`exercise-feedback ${feedback.kind === "correct" ? "success" : ""}`}
+          role="status"
+          aria-live="polite"
+        >
+          <b>{feedback.title}</b>
+          {feedback.detail === null ? null : <small>{feedback.detail}</small>}
+        </div>
+      )}
       <SpellingKeyboard
         onLetter={(letter) =>
           setValue((current) => appendSpellingLetter(current, letter))
@@ -103,6 +118,7 @@ export function SpellingExerciseView({
         submitLabel={t("exercise.spellSubmit")}
         disabled={disabled}
         submitDisabled={!canSubmit}
+        action={feedback === null ? null : feedback.action}
       />
     </div>
   )

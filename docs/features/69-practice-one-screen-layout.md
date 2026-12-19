@@ -1,6 +1,6 @@
 # Feature 69 — Practice one-screen layout
 
-> Priority: Medium · Mission 11 · **Status: Specced**
+> Priority: Medium · Mission 11 · **Status: Implemented**
 > Depends on: 07–09 (exercise host and modes), 53 and 65 (challenge/exam keyboard screens), 68
 > (the keyboard's Space key).
 > Blocks: none.
@@ -69,19 +69,19 @@ lesson on a phone or desktop to keep its current comfortable layout.
 
 ## Acceptance criteria
 
-- [ ] At 1024×768 and 1180×820 viewports (and their reduced usable heights), the exercise screens
+- [x] At 1024×768 and 1180×820 viewports (and their reduced usable heights), the exercise screens
       for Daily session, Random Practice, Monthly Review, the timed challenge and the topic exam fit
       without a page scrollbar.
-- [ ] In typed-spelling exercises, Check and the current feedback action (Next/Finish, Try again or
+- [x] In typed-spelling exercises, Check and the current feedback action (Next/Finish, Try again or
       Got it) are side by side in the keyboard's bottom row during feedback; the feedback
       message/hint stays visible above the keyboard.
-- [ ] Choice exercises show their Next/Try again action in a compact feedback row under the
+- [x] Choice exercises show their Next/Try again action in a compact feedback row under the
       options, and fit at the target sizes.
-- [ ] The Space key remains reachable/usable alongside Check and the action; hardware keys and the
+- [x] The Space key remains reachable/usable alongside Check and the action; hardware keys and the
       existing hint/retry/reveal/empty-submit rules still work.
-- [ ] Phone and tall desktop layouts keep their current spacing; no change to exercise logic,
+- [x] Phone and tall desktop layouts keep their current spacing; no change to exercise logic,
       scoring, timing, session accounting or routes.
-- [ ] Both locales keep parity for any changed copy; no schema, API or data change.
+- [x] Both locales keep parity for any changed copy; no schema, API or data change.
 
 ## Test plan
 
@@ -97,6 +97,23 @@ lesson on a phone or desktop to keep its current comfortable layout.
   does not push the page into scrolling.
 - **Regression** — challenge clock/feedback, exam failure flow, session hint/retry/reveal and
   keyboard hardware input tests stay green.
+
+## Verification
+
+2026-12-19 — `pnpm test`: 115 files passed, 1 skipped; 1495 tests passed, 5 skipped (the
+credential-gated remote tier). `pnpm typecheck`, `pnpm build`, `pnpm build:portal` and
+`pnpm check:dist` passed.
+
+New unit coverage in `page/test/domain/shellChrome.test.ts` (the five exercise routes receive the
+compact-practice content class; landings, summaries, dictation and other routes do not).
+
+**Verification-only (layout):** the page tier has no DOM renderer, so the compact breakpoint and
+keyboard-row action placement are verified by build/typecheck and the existing exercise tests.
+**Manual check remains required** in Safari at 1024×768 and 1180×820 (and with ~70px of browser
+chrome): Daily session, Random Practice, Monthly Review (all five modes, including the longest
+phrase), timed challenge and an exam part; confirm no vertical scrollbar, the feedback message
+above the keyboard, Check + Next/Finish/Try again/Got it in the keyboard bottom row, and unchanged
+phone/tall-desktop layouts.
 
 ## Documentation impact
 

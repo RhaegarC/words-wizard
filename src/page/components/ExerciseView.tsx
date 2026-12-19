@@ -7,6 +7,7 @@ import type {
   ExerciseAnswer,
 } from "../modes"
 
+import type { ExerciseFeedback } from "./exerciseFeedback"
 import { Icon } from "./Icon"
 import { SpellingExerciseView } from "./SpellingExerciseView"
 import { WordArtwork } from "./WordArtwork"
@@ -18,6 +19,8 @@ export interface ExerciseViewProps {
   /** The choice the child picked, highlighted through the feedback panel. */
   selectedOptionId: string | null
   speechAvailable: boolean
+  /** Feedback shown by the typed-spelling keyboard (feature 69). */
+  feedback?: ExerciseFeedback | null
   /** The raw answer; the mode module checks it in the host. */
   onAnswer: (answer: ExerciseAnswer) => void
   onSpeak: () => void
@@ -33,6 +36,7 @@ export function ExerciseView({
   disabled,
   selectedOptionId,
   speechAvailable,
+  feedback = null,
   onAnswer,
   onSpeak,
 }: ExerciseViewProps) {
@@ -85,6 +89,7 @@ export function ExerciseView({
           exercise={exercise}
           word={word}
           disabled={disabled}
+          feedback={feedback}
           onAnswer={onAnswer}
         />
       )

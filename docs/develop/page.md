@@ -368,6 +368,33 @@ is no word-slice cap and no pack title on Home or the landing; `newWords`, `prac
 `screenCount` and `estimatedMinutes` derive from the whole-pack plan. Home's existing daily-task
 card and `taskOneRoute` are unchanged by this feature.
 
+## Practice one-screen layout (feature 69)
+
+Feature 69 keeps every exercise screen on one iPad-landscape viewport without a page scrollbar.
+`isCompactPracticeRoute` (`src/page/shell/chrome.ts`) marks the five exercise routes
+(`session-exercise`, `session-free-exercise`, `review-exercise`, `session-challenge-run`,
+`session-exam-part`); `AppShell` adds `content-compact-practice` to the content slot so the
+short-landscape media query can tighten the page padding while leaving landings, summaries,
+dictation and other routes alone.
+
+The compact breakpoint is `(orientation: landscape) and (min-width: 1000px) and (max-height: 820px)`
+in `src/page/index.css`, targeting 1024×768 and 1180×820 including Safari's reduced usable height,
+while phone portrait/landscape and tall desktop keep the default spacing. It reduces practice
+header/exercise margins, artwork, prompt/option spacing, challenge/exam vertical padding, feedback
+panel padding and keyboard key height (44px touch target) while preserving the four-option layout.
+
+For typed-spelling modes, `ExerciseFeedback`
+(`src/page/components/exerciseFeedback.ts`) carries the title, detail and current action
+(Next/Finish, Try again, Got it) from `SessionExerciseScreen`. `SpellingExerciseView` renders the
+feedback line above the keyboard and passes the action to `SpellingKeyboard`, whose bottom row
+keeps Space and Check and adds the `spelling-key-action` key beside them; the keyboard stays
+disabled during feedback except for that action, so the existing hint ladder, retry clearing and
+submit rules are unchanged. Choice modes keep the existing `.feedback` panel under the options;
+the compact query reduces its padding and margin, and the action button remains in the same panel.
+Exam part sections carry `exam-part` (and the challenge loading/run sections carry `challenge-run`)
+so the compact rules target only those screens. This is a layout-only change: no exercise logic,
+scoring, timing, session accounting, route, copy, locale or API change.
+
 ## Random Practice runs
 
 `SessionProvider` builds a Random Practice plan from
