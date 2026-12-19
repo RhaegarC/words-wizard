@@ -600,7 +600,7 @@
   "settings.photoSavedNameFailed": "Your photo was saved, but the name could not be. Please try again.",
   "settings.save": "Save",
   "settings.saveError": "We couldn't save my buddy. Please try again.",
-  "settings.changeTopic": "Change topic",
+  "settings.changeTopic": "Change",
   "settings.topic": "Topic",
   "settings.currentTopic": "Current topic: {topic}",
   "settings.noTopic": "No topic chosen yet",

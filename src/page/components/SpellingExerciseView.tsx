@@ -69,11 +69,12 @@ export function SpellingExerciseView({
       </div>
       <p className="meaning-clue">{wordMeaning(word, locale)}</p>
       <p className="exercise-prompt">{t("exercise.spellingPrompt")}</p>
-      {exercise.firstLetter ? (
-        <p className="spelling-hint">
-          {t("exercise.firstLetter", { letter: exercise.firstLetter })}
-        </p>
-      ) : null}
+      {/* Reserve the first-letter hint slot too, so the keyboard never moves. */}
+      <p className="spelling-hint">
+        {exercise.firstLetter === null
+          ? null
+          : t("exercise.firstLetter", { letter: exercise.firstLetter })}
+      </p>
       <form
         className="challenge-form"
         onSubmit={(event) => {
@@ -97,16 +98,19 @@ export function SpellingExerciseView({
           autoFocus
         />
       </form>
-      {feedback === null ? null : (
-        <div
-          className={`exercise-feedback ${feedback.kind === "correct" ? "success" : ""}`}
-          role="status"
-          aria-live="polite"
-        >
-          <b>{feedback.title}</b>
-          {feedback.detail === null ? null : <small>{feedback.detail}</small>}
-        </div>
-      )}
+      {/* Always reserve the feedback slot so the keyboard never moves. */}
+      <div
+        className={`exercise-feedback ${feedback?.kind === "correct" ? "success" : ""}`}
+        role="status"
+        aria-live="polite"
+      >
+        {feedback === null ? null : (
+          <>
+            <b>{feedback.title}</b>
+            {feedback.detail === null ? null : <small>{feedback.detail}</small>}
+          </>
+        )}
+      </div>
       <SpellingKeyboard
         onLetter={(letter) =>
           setValue((current) => appendSpellingLetter(current, letter))

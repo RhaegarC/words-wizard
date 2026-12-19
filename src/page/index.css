@@ -2205,10 +2205,15 @@ a:focus-visible,
 }
 
 .challenge-feedback {
-  min-height: 22px;
+  height: 44px;
   margin: 6px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   color: var(--muted);
   font-weight: 800;
+  line-height: 1.3;
 }
 
 .spelling-keyboard {
@@ -2897,10 +2902,12 @@ a:focus-visible,
 /* Spelling exercise ------------------------------------------------------- */
 
 .spelling-exercise .spelling-hint {
+  height: 18px;
   margin: 6px 0 0;
   text-align: center;
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.3;
 }
 
 .spelling-exercise .challenge-form {
@@ -2917,13 +2924,15 @@ a:focus-visible,
 
 /* Feature 69: typed-spelling feedback sits as a compact line above the keyboard. */
 .exercise-feedback {
-  min-height: 22px;
+  height: 60px;
   margin: 8px 0 0;
   display: flex;
   flex-wrap: wrap;
+  align-content: center;
   align-items: baseline;
   justify-content: center;
   gap: 4px 8px;
+  overflow: hidden;
   color: #93602f;
   font-size: 13px;
   line-height: 1.3;
@@ -3790,18 +3799,37 @@ img.buddy-stage {
 /* Settings ---------------------------------------------------------------- */
 
 /* Feature 71: the Profile title, update slot and tab strip stay pinned while
-   the active tab panel scrolls under them. */
+   the active tab panel scrolls under them. The settings content starts at the
+   top of the viewport (no grid-auto vertical centring, padding or mobile brand
+   row above it), so the sticky block never changes position between tabs. */
+.content.content-settings {
+  margin: 0 auto;
+  padding-top: 0;
+}
+
+.content-settings .shell-topbar {
+  display: none;
+}
+
+.content.content-settings > * {
+  animation: none;
+}
+
 .settings-sticky {
   position: sticky;
   top: 0;
   z-index: 15;
-  margin: 0 0 4px;
-  padding-top: 6px;
+  margin: 0 0 8px;
+  padding: 12px 0 10px;
   background: #fbfaf7;
 }
 
 .settings-sticky .settings-head {
   margin: 0 0 14px;
+}
+
+.settings-sticky .settings-tabs {
+  margin-bottom: 0;
 }
 
 .settings-head {
@@ -3867,8 +3895,10 @@ img.buddy-stage {
 
 .settings-row-label {
   padding: 18px 21px;
+  display: flex;
+  align-items: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 850;
   line-height: 1.4;
 }
@@ -3923,6 +3953,19 @@ img.buddy-stage {
 
 .settings-row .form-error {
   margin: 0;
+}
+
+.settings-inline-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.settings-row .settings-inline-button {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 11px;
 }
 
 .settings-grid {
@@ -5137,6 +5180,7 @@ img.buddy-stage {
   }
 
   .spelling-exercise .spelling-hint {
+    height: 16px;
     margin: 2px 0 0;
     font-size: 11px;
   }
@@ -5152,7 +5196,7 @@ img.buddy-stage {
   }
 
   .exercise-feedback {
-    min-height: 18px;
+    height: 36px;
     margin: 4px 0 0;
     gap: 2px 6px;
     font-size: 12px;
@@ -5236,7 +5280,7 @@ img.buddy-stage {
   }
 
   .challenge-run .challenge-feedback {
-    min-height: 18px;
+    height: 36px;
     margin-top: 3px;
     font-size: 13px;
   }

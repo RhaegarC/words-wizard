@@ -7,7 +7,6 @@ import {
 
 import { progressProvider } from "../api/provider"
 import { useLocale } from "../i18n/LocaleProvider"
-import { useRouter } from "../router/RouterContext"
 import { useHistoryList } from "./useHistoryList"
 
 /**
@@ -17,7 +16,6 @@ import { useHistoryList } from "./useHistoryList"
  */
 export function ChallengeHistory({ profileId }: { profileId: string }) {
   const { t, locale } = useLocale()
-  const { navigate } = useRouter()
   const { items, cursor, ready, error, loadingMore, loadMore, retry } =
     useHistoryList<ChallengeHistoryItem>(
       "challenges",
@@ -49,16 +47,7 @@ export function ChallengeHistory({ profileId }: { profileId: string }) {
   return (
     <div className="settings-history">
       {items.length === 0 ? (
-        <>
-          <p className="session-lead">{t("challenge.empty")}</p>
-          <button
-            type="button"
-            className="button secondary"
-            onClick={() => navigate({ id: "session-hub" })}
-          >
-            {t("challenge.backHome")}
-          </button>
-        </>
+        <p className="session-lead">{t("challenge.empty")}</p>
       ) : (
         <ul className="dictation-list">
           {items.map((item) => (

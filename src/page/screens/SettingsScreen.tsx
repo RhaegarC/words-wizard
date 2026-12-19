@@ -83,8 +83,6 @@ export function SettingsScreen({
       ? null
       : avatarUrl(auth.config.avatarBaseUrl, profile.userAvatarKey)
   const photo = photoPreview ?? (removePhoto ? null : storedPhoto)
-  const hasStoredPhoto =
-    profile.userAvatarKey !== null && profile.userAvatarKey !== undefined
 
   useEffect(() => {
     if (photoFile === null) {
@@ -102,15 +100,54 @@ export function SettingsScreen({
       setPhotoPreview(null)
       return
     }
+    if (photoSaving) {
+      return
+    }
+
     setRemovePhoto(false)
     setPhotoFile(file)
+    setPhotoSaving(true)
+
+    void progressProvider
+      .uploadAvatar(file)
+      .then((updated) => {
+        onProfileUpdated({ ...profile, ...updated })
+        setPhotoFile(null)
+        setPhotoPreview(null)
+        setRemovePhoto(false)
+      })
+      .catch((reason: unknown) => {
+        console.error("[settings] Could not save the photo", reason)
+        setPhotoError("photo")
+        setPhotoFile(null)
+        setPhotoPreview(null)
+      })
+      .finally(() => setPhotoSaving(false))
   }
 
   const requestRemovePhoto = () => {
+    if (photoSaving) {
+      return
+    }
+
     setPhotoError(null)
     setPhotoFile(null)
     setPhotoPreview(null)
     setRemovePhoto(true)
+    setPhotoSaving(true)
+
+    void progressProvider
+      .removeAvatar()
+      .then((updated) => {
+        onProfileUpdated({ ...profile, ...updated })
+        setRemovePhoto(false)
+      })
+      .catch((reason: unknown) => {
+        console.error("[settings] Could not save the photo", reason)
+        setPhotoError("photo")
+        setRemovePhoto(false)
+      })
+      .finally(() => setPhotoSaving(false))
   }
 
   const chooseLocale = (next: Locale) => {
@@ -133,38 +170,6 @@ export function SettingsScreen({
         setLocaleFailed(true)
       })
       .finally(() => setLocaleSaving(false))
-  }
-
-  const savePhoto = () => {
-    if (photoSaving) {
-      return
-    }
-
-    const wantsPhoto = photoFile !== null || (removePhoto && hasStoredPhoto)
-    if (!wantsPhoto) {
-      return
-    }
-
-    setPhotoError(null)
-    setPhotoSaving(true)
-
-    const action =
-      photoFile !== null
-        ? progressProvider.uploadAvatar(photoFile)
-        : progressProvider.removeAvatar()
-
-    void action
-      .then((updated) => {
-        onProfileUpdated({ ...profile, ...updated })
-        setPhotoFile(null)
-        setPhotoPreview(null)
-        setRemovePhoto(false)
-      })
-      .catch((reason: unknown) => {
-        console.error("[settings] Could not save the photo", reason)
-        setPhotoError("photo")
-      })
-      .finally(() => setPhotoSaving(false))
   }
 
   const requestSignOut = () => {
@@ -191,14 +196,7 @@ export function SettingsScreen({
           {t("settings.photo")}
         </div>
         <div className="settings-row-value" role="cell">
-          <form
-            className="settings-row-form"
-            onSubmit={(event) => {
-              event.preventDefault()
-              savePhoto()
-            }}
-            noValidate
-          >
+          <div className="settings-row-form">
             <p className="settings-hint">{t("settings.photoHint")}</p>
             <div className="setting-photo">
               {photo !== null ? (
@@ -210,13 +208,16 @@ export function SettingsScreen({
               )}
               <div className="setting-photo-actions">
                 <label className="button secondary">
-                  {photo !== null
-                    ? t("settings.changePhoto")
-                    : t("settings.choosePhoto")}
+                  {photoSaving
+                    ? t("create.saving")
+                    : photo !== null
+                      ? t("settings.changePhoto")
+                      : t("settings.choosePhoto")}
                   <input
                     type="file"
                     className="sr-only"
                     accept="image/jpeg,image/png,image/webp"
+                    disabled={photoSaving}
                     onChange={(event) => {
                       choosePhoto(event.target.files?.[0] ?? null)
                       event.target.value = ""
@@ -227,6 +228,7 @@ export function SettingsScreen({
                   <button
                     type="button"
                     className="button secondary"
+                    disabled={photoSaving}
                     onClick={requestRemovePhoto}
                   >
                     {t("settings.removePhoto")}
@@ -234,15 +236,6 @@ export function SettingsScreen({
                 ) : null}
               </div>
             </div>
-            <button
-              type="submit"
-              className="button primary"
-              disabled={
-                photoSaving || (!photoFile && !(removePhoto && hasStoredPhoto))
-              }
-            >
-              {photoSaving ? t("create.saving") : t("settings.save")}
-            </button>
             {photoError !== null ? (
               <p className="form-error" role="alert">
                 {photoError === "photo"
@@ -250,7 +243,7 @@ export function SettingsScreen({
                   : t("settings.saveError")}
               </p>
             ) : null}
-          </form>
+          </div>
         </div>
       </div>
 
@@ -299,17 +292,19 @@ export function SettingsScreen({
           {t("settings.topic")}
         </div>
         <div className="settings-row-value" role="cell">
-          <p className="settings-row-main">
-            {t("settings.currentTopic", { topic: topicTitle })}
-          </p>
+          <div className="settings-inline-action">
+            <p className="settings-row-main">
+              {t("settings.currentTopic", { topic: topicTitle })}
+            </p>
+            <button
+              type="button"
+              className="button secondary settings-inline-button"
+              onClick={() => navigate({ id: "topics", from: "settings" })}
+            >
+              {t("settings.changeTopic")}
+            </button>
+          </div>
           <p className="settings-hint">{t("settings.changeTopicHint")}</p>
-          <button
-            type="button"
-            className="button secondary"
-            onClick={() => navigate({ id: "topics", from: "settings" })}
-          >
-            {t("settings.changeTopic")}
-          </button>
         </div>
       </div>
 
