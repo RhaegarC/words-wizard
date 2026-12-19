@@ -25,11 +25,9 @@ import { resolveRoute, type RouteState } from "./router/guard"
 import { RouterProvider } from "./router/RouterContext"
 import { buildHash, titleKeyFor, type Route } from "./router/routes"
 import { useHashRoute } from "./router/useHashRoute"
-import { BadgesScreen } from "./screens/BadgesScreen"
 import { ChallengeLandingScreen } from "./screens/ChallengeLandingScreen"
 import { ChallengeRunScreen } from "./screens/ChallengeRunScreen"
 import { ChallengeSummaryScreen } from "./screens/ChallengeSummaryScreen"
-import { ChallengesScreen } from "./screens/ChallengesScreen"
 import { CharacterScreen } from "./screens/CharacterScreen"
 import { CreateScreen } from "./screens/CreateScreen"
 import { ExamLandingScreen } from "./screens/ExamLandingScreen"
@@ -39,7 +37,6 @@ import { DictationDetailScreen } from "./screens/DictationDetailScreen"
 import { DictationLandingScreen } from "./screens/DictationLandingScreen"
 import { DictationRunScreen } from "./screens/DictationRunScreen"
 import { DictationSummaryScreen } from "./screens/DictationSummaryScreen"
-import { DictationsScreen } from "./screens/DictationsScreen"
 import { HomeScreen } from "./screens/HomeScreen"
 import { InstallScreen } from "./screens/InstallScreen"
 import { PracticeHubScreen } from "./screens/PracticeHubScreen"
@@ -342,14 +339,18 @@ export default function App() {
         onChosen={(next) => {
           setBoot({ status: "present", profile: next })
           navigate(
-            route.from === "settings" ? { id: "settings" } : { id: "home" },
+            route.from === "settings"
+              ? { id: "settings", tab: "user" }
+              : { id: "home" },
           )
         }}
       />
-    ) : route.id === "badges" && profile ? (
-      <BadgesScreen profile={profile} />
     ) : route.id === "settings" && profile ? (
-      <SettingsScreen profile={profile} onProfileUpdated={updateProfile} />
+      <SettingsScreen
+        profile={profile}
+        tab={route.tab}
+        onProfileUpdated={updateProfile}
+      />
     ) : route.id === "words" && profile ? (
       <WordsScreen profile={profile} tab={route.tab} />
     ) : route.id === "word-detail" && profile ? (
@@ -382,8 +383,6 @@ export default function App() {
       <DictationRunScreen />
     ) : route.id === "session-dictation-summary" ? (
       <DictationSummaryScreen />
-    ) : route.id === "dictations" ? (
-      <DictationsScreen />
     ) : route.id === "dictation-detail" ? (
       <DictationDetailScreen dictationId={route.dictationId} />
     ) : route.id === "session-challenge" ? (
@@ -392,8 +391,6 @@ export default function App() {
       <ChallengeRunScreen />
     ) : route.id === "session-challenge-summary" ? (
       <ChallengeSummaryScreen />
-    ) : route.id === "challenges" ? (
-      <ChallengesScreen />
     ) : route.id === "review" ? (
       <ReviewLandingScreen />
     ) : route.id === "review-exercise" ? (

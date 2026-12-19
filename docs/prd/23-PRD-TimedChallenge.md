@@ -8,8 +8,8 @@
 - **Entry:** a fifth Practice hub card directly after Dictation, before Random Practice. It is
   disabled with a reason when the profile has no learned word across any topic or the device has no
   English speech voice. Routes: `#/session/challenge` (rules and Start), `/run` (the timed run),
-  `/summary` (result, save state and Done), and `#/challenges` (the history, opened from a
-  **Challenges** card on Profile).
+  `/summary` (result, save state and Done), and the Profile **Challenges** tab
+  (`#/settings?tab=challenges`; the embedded history).
 - **Pool:** every learned word across all topics (a progress row), joined to live content,
   de-duplicated by id. The queue serves a shuffled cycle without repeats until exhausted, then
   reshuffles; a one-word pool repeats that word.
@@ -31,10 +31,11 @@
   with at least one submitted answer counts fully, with no daily limit. A timeout with zero
   submitted answers saves a history row only — no profile, progress or metric change. Leaving
   mid-run discards the run.
-- **History:** the owner's `challenge_sessions` rows, newest first, 20 per page with **Load more**:
-  date, correct count, incorrect count, time played and XP earned. Only counts and times are
-  stored — no words or typed answers. History cascades with the account; there is no staff read
-  and no per-record delete.
+- **History:** the owner's `challenge_sessions` rows, newest first, 10 per page with **Load more**,
+  embedded in the Profile **Challenges** tab and loaded lazily when the tab opens: date, correct
+  count, incorrect count, time played and XP earned. Only counts and times are stored — no words
+  or typed answers. History cascades with the account; there is no staff read and no per-record
+  delete.
 
 ## Daily task
 

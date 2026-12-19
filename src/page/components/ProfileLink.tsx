@@ -35,7 +35,7 @@ export function ProfileLink({
       className={chip ? "profile-link user-chip" : "profile-link"}
       aria-label={label}
       aria-current={active ? "page" : undefined}
-      onClick={() => navigate({ id: "settings" })}
+      onClick={() => navigate({ id: "settings", tab: "user" })}
     >
       {photo !== null ? (
         <img

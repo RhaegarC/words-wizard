@@ -1,6 +1,6 @@
 # Feature 63 — Words import enhancements
 
-> Priority: High · Mission 10 · **Status: In review — [PR #198](https://github.com/RhaegarC/words-wizard/pull/198)**
+> Priority: High · Mission 10 · **Status: Done — merged in [PR #198](https://github.com/RhaegarC/words-wizard/pull/198)**
 > Depends on: 28–31 (admin portal, word library, word writes and images), 61 (draft topics and
 > words import).
 > Blocks: none.

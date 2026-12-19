@@ -573,6 +573,12 @@
 
   "settings.eyebrow": "Your profile",
   "settings.heading": "Profile",
+  "settings.tabsLabel": "Profile sections",
+  "settings.tab.user": "User Info",
+  "settings.tab.dictations": "Dictations",
+  "settings.tab.challenges": "Challenges",
+  "settings.tab.badges": "Badges",
+  "settings.tab.about": "About",
   "settings.customiseHint": "Change their name or look",
   "settings.language": "Language",
   "settings.languageHint": "Choose the language for the app.",

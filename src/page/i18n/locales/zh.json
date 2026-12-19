@@ -573,6 +573,12 @@
 
   "settings.eyebrow": "你的资料",
   "settings.heading": "个人资料",
+  "settings.tabsLabel": "个人资料栏目",
+  "settings.tab.user": "用户信息",
+  "settings.tab.dictations": "听写",
+  "settings.tab.challenges": "挑战",
+  "settings.tab.badges": "徽章",
+  "settings.tab.about": "关于",
   "settings.customiseHint": "更改名字或外观",
   "settings.language": "语言",
   "settings.languageHint": "选择应用使用的语言。",

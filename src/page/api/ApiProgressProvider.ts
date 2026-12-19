@@ -55,6 +55,17 @@ export interface ApiProgressProviderOptions {
   readonly now?: () => number
 }
 
+/** Feature 64: the Profile history tabs load ten records per page. */
+const HISTORY_PAGE_LIMIT = 10
+
+function historyQuery(before: string | null): string {
+  const params = new URLSearchParams({ limit: String(HISTORY_PAGE_LIMIT) })
+
+  if (before !== null) params.set("before", before)
+
+  return params.toString()
+}
+
 export class ApiProgressProvider implements ProgressProvider {
   private readonly client: ApiClient
   private readonly identity: () => string | null
@@ -262,10 +273,9 @@ export class ApiProgressProvider implements ProgressProvider {
   ): Promise<ChallengePage> {
     this.requireIdentity()
 
-    const query =
-      before === null ? "" : `?before=${encodeURIComponent(before)}`
+    const query = historyQuery(before)
 
-    return this.client.request<ChallengePage>(`/v1/me/challenges${query}`)
+    return this.client.request<ChallengePage>(`/v1/me/challenges?${query}`)
   }
 
   async sendCommit(payload: SessionCommitPayload): Promise<MeResponse> {
@@ -380,10 +390,9 @@ export class ApiProgressProvider implements ProgressProvider {
   async listDictations(
     before: string | null = null,
   ): Promise<DictationPage> {
-    const query =
-      before === null ? "" : `?before=${encodeURIComponent(before)}`
+    const query = historyQuery(before)
 
-    return this.client.request<DictationPage>(`/v1/me/dictations${query}`)
+    return this.client.request<DictationPage>(`/v1/me/dictations?${query}`)
   }
 
   async getDictation(id: string): Promise<DictationDetail> {

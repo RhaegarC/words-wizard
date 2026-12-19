@@ -7,6 +7,30 @@ import type { MessageKey } from "../i18n/messages"
 
 export type WordsTab = "collection" | "wordbook"
 
+export type SettingsTab =
+  | "user"
+  | "dictations"
+  | "challenges"
+  | "badges"
+  | "about"
+
+export const SETTINGS_TABS: readonly SettingsTab[] = [
+  "user",
+  "dictations",
+  "challenges",
+  "badges",
+  "about",
+]
+
+export function isSettingsTab(value: string | null): value is SettingsTab {
+  return value !== null && (SETTINGS_TABS as readonly string[]).includes(value)
+}
+
+export type SettingsRoute = {
+  id: "settings"
+  tab: SettingsTab
+}
+
 export type WordsRoute = {
   id: "words"
   tab: WordsTab
@@ -42,20 +66,17 @@ export type Route =
   | { id: "session-dictation" }
   | { id: "session-dictation-run" }
   | { id: "session-dictation-summary" }
-  | { id: "dictations" }
   | { id: "dictation-detail"; dictationId: string }
   | { id: "session-challenge" }
   | { id: "session-challenge-run" }
   | { id: "session-challenge-summary" }
-  | { id: "challenges" }
+  | SettingsRoute
   | WordsRoute
   | WordDetailRoute
   | { id: "character" }
   | { id: "review" }
   | { id: "review-exercise" }
   | { id: "review-summary" }
-  | { id: "badges" }
-  | { id: "settings" }
   | { id: "create" }
   | { id: "install" }
   | { id: "signin" }
@@ -81,12 +102,10 @@ export const ROUTE_SAMPLES: readonly Route[] = [
   { id: "session-dictation" },
   { id: "session-dictation-run" },
   { id: "session-dictation-summary" },
-  { id: "dictations" },
   { id: "dictation-detail", dictationId: "dictation-1" },
   { id: "session-challenge" },
   { id: "session-challenge-run" },
   { id: "session-challenge-summary" },
-  { id: "challenges" },
   { id: "words", tab: "collection" },
   { id: "words", tab: "wordbook" },
   { id: "word-detail", wordId: "w-build" },
@@ -94,8 +113,11 @@ export const ROUTE_SAMPLES: readonly Route[] = [
   { id: "review" },
   { id: "review-exercise" },
   { id: "review-summary" },
-  { id: "badges" },
-  { id: "settings" },
+  { id: "settings", tab: "user" },
+  { id: "settings", tab: "dictations" },
+  { id: "settings", tab: "challenges" },
+  { id: "settings", tab: "badges" },
+  { id: "settings", tab: "about" },
   { id: "create" },
   { id: "install" },
   { id: "signin" },
@@ -108,6 +130,7 @@ const SIMPLE_HASHES: Record<
     | "word-detail"
     | "session-exam-part"
     | "dictation-detail"
+    | "settings"
   >,
   string
 > = {
@@ -126,17 +149,13 @@ const SIMPLE_HASHES: Record<
   "session-dictation": "#/session/dictation",
   "session-dictation-run": "#/session/dictation/run",
   "session-dictation-summary": "#/session/dictation/summary",
-  dictations: "#/dictations",
   "session-challenge": "#/session/challenge",
   "session-challenge-run": "#/session/challenge/run",
   "session-challenge-summary": "#/session/challenge/summary",
-  challenges: "#/challenges",
   character: "#/character",
   review: "#/review",
   "review-exercise": "#/review/exercise",
   "review-summary": "#/review/summary",
-  badges: "#/badges",
-  settings: "#/settings",
   create: "#/create",
   install: "#/install",
   signin: "#/signin",
@@ -159,18 +178,15 @@ const TITLE_KEYS: Record<Exclude<RouteId, "words">, MessageKey> = {
   "session-dictation": "common.screen.dictation",
   "session-dictation-run": "common.screen.dictation",
   "session-dictation-summary": "common.screen.dictation",
-  dictations: "common.screen.dictations",
   "dictation-detail": "common.screen.dictations",
   "session-challenge": "common.screen.challenge",
   "session-challenge-run": "common.screen.challenge",
   "session-challenge-summary": "common.screen.challenge",
-  challenges: "common.screen.challenges",
   "word-detail": "common.screen.wordDetail",
   character: "common.screen.character",
   review: "common.screen.review",
   "review-exercise": "common.screen.review",
   "review-summary": "common.screen.reviewSummary",
-  badges: "common.screen.badges",
   settings: "common.screen.settings",
   create: "common.screen.create",
   install: "common.screen.install",
@@ -186,6 +202,10 @@ export function buildHash(route: Route): string {
     const base = `#/words/${encodeURIComponent(route.wordId)}`
 
     return route.tab === undefined ? base : `${base}?tab=${route.tab}`
+  }
+
+  if (route.id === "settings") {
+    return `#/settings?tab=${route.tab}`
   }
 
   if (route.id === "topics") {
@@ -251,10 +271,20 @@ export function parseHash(hash: string): Route | null {
         default:
           return null
       }
-    case "settings":
-      return onlyOneSegment(segments) ? { id: "settings" } : null
+    case "settings": {
+      if (!onlyOneSegment(segments)) return null
+
+      const rawTab = new URLSearchParams(split.query).get("tab")
+
+      return {
+        id: "settings",
+        tab: isSettingsTab(rawTab) ? rawTab : "user",
+      }
+    }
     case "badges":
-      return onlyOneSegment(segments) ? { id: "badges" } : null
+      return onlyOneSegment(segments)
+        ? { id: "settings", tab: "badges" }
+        : null
     case "create":
       return onlyOneSegment(segments) ? { id: "create" } : null
     case "install":
@@ -266,12 +296,16 @@ export function parseHash(hash: string): Route | null {
     case "words":
       return parseWords(segments, split.query)
     case "dictations":
-      if (onlyOneSegment(segments)) return { id: "dictations" }
+      if (onlyOneSegment(segments)) {
+        return { id: "settings", tab: "dictations" }
+      }
       if (segments.length !== 2 || segments[1] === "") return null
 
       return { id: "dictation-detail", dictationId: segments[1] }
     case "challenges":
-      return onlyOneSegment(segments) ? { id: "challenges" } : null
+      return onlyOneSegment(segments)
+        ? { id: "settings", tab: "challenges" }
+        : null
     default:
       return null
   }
@@ -322,22 +356,19 @@ export function parentOf(route: Route): Route | null {
     case "session-free-summary":
       return { id: "session-free" }
     case "dictation-detail":
-      return { id: "dictations" }
+      return { id: "settings", tab: "dictations" }
     case "review-exercise":
       return { id: "review" }
     case "topics":
       return route.from === "settings"
-        ? { id: "settings" }
+        ? { id: "settings", tab: "user" }
         : { id: "home" }
     case "session":
     case "session-summary":
     case "words":
     case "character":
     case "review":
-    case "badges":
-    case "dictations":
-    case "challenges":
-      return { id: "settings" }
+      return { id: "settings", tab: "user" }
     case "review-summary":
     case "settings":
     case "install":
