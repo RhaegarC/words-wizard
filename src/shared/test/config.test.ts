@@ -33,9 +33,8 @@ describe("config", () => {
     })
   })
 
-  it("matches the PRD §5 five-word daily session", () => {
+  it("matches the PRD daily session mode and time estimate", () => {
     expect(config.session).toEqual({
-      newWords: 5,
       newWordModes: ["spellingBuilder"],
       secondsPerScreen: 25,
     })

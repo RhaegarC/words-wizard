@@ -19,8 +19,8 @@ Topic
 - **Topics are the starter word list's categories:** Animals, The body and the face, Clothes, Colours,
   Family & friends, Food & drink, Health, Numbers, The home, Materials, Names, Places &
   directions, and School. The list is open; content may add topics later.
-- **Packs have no fixed size.** A pack is a sub-category of about five words for one day's
-  practice; a longer pack simply spans several days.
+- **Packs have no fixed size.** A pack is a sub-category of a topic; a daily session runs one
+  whole pack, so teachers set session length through pack size and pack order.
 - **A word may belong to packs of several topics.** It is introduced anew in each pack;
   mastery and scheduling stay at word level, keyed by `wordId`.
 - **Within one topic, a word belongs to at most one live pack.** The topic sequence introduces it

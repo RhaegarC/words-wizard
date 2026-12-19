@@ -44,7 +44,6 @@ export const config = {
   dormancy: { sleepyDay: 4, sleepDay: 7, vitalityPerDay: 15 },
   careTokens: { sessionsPerToken: 5, cap: 3 },
   session: {
-    newWords: 5,
     newWordModes: ['spellingBuilder'],
     secondsPerScreen: 25,
   },
@@ -77,6 +76,7 @@ export const config = {
 | **Mission 5** | Session and Home defects (39–40), pack validation (41), paper dictation with its review (42–43), and Free Practice word lists (44) per this amendment. |
 | **Mission 6** | Random Free Practice (45), quiz word images (46), Free Practice word icons (47), and dictation picture/meaning clues (48) per this amendment. |
 | **Mission 9** | Random Practice (62) replaces the Free Practice picker with a landing and a shuffled 40-puzzle (32 without voice) word × mode deck unlocked at two complete packs. |
+| **Mission 11** | One-pack daily sessions (67), phrase support (68), the practice one-screen layout (69), the Home daily-tasks card (70), and the Profile UI enhancement (71) per this amendment. |
 | **Mission 7** | Numbered dictation word lists (49), full-screen dictation photos (50), thirty words and five seconds (51), dictation difficulty levels (52), and the timed challenge (53) per this amendment. |
 | **Phase 2** | Tricky Words; additional topics/packs; richer stage animations; spaced-repetition refinements; notification-free reminders. |
 | **Phase 3** | Facilitator panel (focus list, custom words, import); story mode; timed challenges; speaking practice; phrases and sentences; native packaging. |
@@ -124,6 +124,7 @@ export const config = {
 | 34 | Daily tasks (Mission 9, feature 59) | Home shows three tasks per fixed **UTC+8** day, derived from existing rows with no new table: **New words or Random Practice** (a completed daily session `kind = 'daily'`, or a completed Random Practice run `kind = 'free'` only when every live pack word of the current topic is introduced), **Dictation** (a saved dictation record), and **Timed challenge** (a completed challenge with at least one answer). Each row has a shortcut and mark; the header shows `x/3`, all three done shows a completed state, and no extra reward is granted. `GET /v1/me/daily-tasks` returns `day`, the three booleans, `completedCount`, `done` and `noNewWords`; deleting a dictation stops counting; zero-answer challenges never count. |
 | 35 | Daily-task streak (Mission 9, feature 60) | The streak is now a strict **daily-task streak**: a streak day is a fixed **UTC+8** day with all three daily tasks of feature 59 complete. Current streak is consecutive complete days ending today or yesterday (0 if older); best streak is the longest ever; no 7-day grace and no Care Token freeze cover (freeze changes buddy dormancy `frozenDays` only). Migration `0008_daily_task_streak` drops `profiles.streak_count`/`best_streak`/`last_streak_date` and adds `daily_streak_count`, `daily_best_streak` and `daily_last_complete_date`, starting every profile at 0/0/null with no backfill. Saving the day's third task (daily or Random Practice session commit, dictation save, challenge commit with answers) advances the streak atomically in the same D1 batch using the pure `advanceDailyStreak` helper, checking only that activity's day; same-day saves are idempotent, consecutive days add one, a gap resets to 1. Session commit payloads no longer send or accept streak fields; `GET /v1/me` returns effective `streakCount` and `bestStreak`. The old 3/7/30 streak medals and copy are replaced by six ordered streak tiers at 7/14/30/90/180/365 best-streak days (18 medals total, 23 badges with five topic trophies). |
 | 36 | Profile tabs (Mission 10, feature 64) | Profile (`#/settings`) becomes five URL-synced tabs — User Info, Dictations, Challenges, Badges and About — addressed as `#/settings?tab=user|dictations|challenges|badges|about` (default/unknown `user`). Old `#/dictations`, `#/challenges` and `#/badges` hashes redirect to the matching tab; `#/dictations/:id` stays a detail route returning to the Dictations tab. Dictations and Challenges embed their owner histories, newest first, 10 per page via `limit=10`, loading the first page only when the tab becomes active and more on Load more. User Info holds photo/avatar (saving stays on User Info), language, topic and account; Badges embeds the shelf (no standalone page/title link); About holds versions, licence and legacy import; update status sits above the tabs. No API/schema change. |
+| 37 | One-pack daily sessions (Mission 11, feature 67) | A daily session runs **one whole pack per fixed UTC+8 day** instead of a five-word slice. If a live pack was completed today (latest `pack_introductions.introduced_at` in the UTC+8 day), it repeats whole with no intro cards; otherwise the first live pack in topic order with an unintroduced word runs whole (intro cards only for unintroduced words, typed spelling plus one comprehensive exercise for every word in pack order, comprehensive shuffled). Every pack complete and none completed today → caught up; daily task 1 keeps Random Practice when unlocked. No pack-size cap; daily sessions use UTC+8 for plan day and `sessions.local_date` (other kinds keep `localDateKey`). Worker daily session commits accept up to the 500-word membership cap with a 512 KiB body cap; no schema change. |
 
 **Additional v0.3 decisions:**
 
@@ -253,7 +254,7 @@ Sign-in; it never falls through to Character Creation.
 | Monthly Review | <5 learned | Card hidden | Do not offer |
 | Monthly Review | 5–19 learned | "Time for a monthly check-in!" | Review all, cap 20 |
 | Monthly Review | ≥20 learned | "Time for a monthly check-in!" | 20-word sample per §7.4 |
-| Session | Today's five already learned | "Practice again" | Replay the same five words |
+| Session | Today's pack already completed | "Practice again" | Replay the whole completed pack without intro cards |
 | Session | No new words left in the topic | "You're all caught up!" | CTA → My Words or change topic |
 | Random Practice | Fewer than two completed packs in the current topic | "Complete two packs in this topic to unlock Random Practice." | Card disabled with the reason |
 | Random Practice | No eligible words in completed packs | "Random Practice is not ready for this topic yet." | Landing with Back to practice |

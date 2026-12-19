@@ -160,7 +160,7 @@ describe("buildHomeView", () => {
     expect(view.practiceAgain).toBe(expected.repeatCount)
     expect(view.caughtUp).toBe(expected.caughtUp)
     expect(view.reviewsDue).toBe(0)
-    expect(view.newWords).toBe(config.session.newWords)
+    expect(view.newWords).toBe(WORDS.length)
     expect(view.caughtUp).toBe(false)
   })
 
@@ -178,28 +178,41 @@ describe("buildHomeView", () => {
   })
 
   it("estimates the daily session from the plan it offers", () => {
-    expect(build(makeProfile(), []).estimatedMinutes).toBe(10)
+    // Whole 10-word pack: intro + spelling + comprehensive = 30 screens → 15 min.
+    expect(build(makeProfile(), []).estimatedMinutes).toBe(15)
 
-    const learnedToday = WORDS.slice(0, config.session.newWords).map((word) =>
+    const learnedToday = WORDS.map((word) =>
       makeProgress(word.id, { firstSeenAt: NOW, lastSeenAt: NOW }),
     )
+    const completedToday = WORDS.map((word) => ({
+      packId: "p-1",
+      wordId: word.id,
+      introducedAt: NOW,
+    }))
 
-    expect(build(makeProfile(), learnedToday).estimatedMinutes).toBe(5)
+    expect(
+      build(makeProfile(), learnedToday, completedToday).estimatedMinutes,
+    ).toBe(10)
   })
 
-  it("offers the day's five words for extra practice once they were learned", () => {
-    const learnedToday = WORDS.slice(0, config.session.newWords).map((word) =>
+  it("offers the day's whole pack for extra practice once it was completed", () => {
+    const learnedToday = WORDS.map((word) =>
       makeProgress(word.id, {
         firstSeenAt: NOW,
         lastSeenAt: NOW,
         nextReviewAt: NOW + DAY,
       }),
     )
-    const view = build(makeProfile(), learnedToday)
+    const completedToday = WORDS.map((word) => ({
+      packId: "p-1",
+      wordId: word.id,
+      introducedAt: NOW,
+    }))
+    const view = build(makeProfile(), learnedToday, completedToday)
 
     expect(view.newWords).toBe(0)
     expect(view.reviewsDue).toBe(0)
-    expect(view.practiceAgain).toBe(config.session.newWords)
+    expect(view.practiceAgain).toBe(WORDS.length)
     expect(view.caughtUp).toBe(false)
   })
 

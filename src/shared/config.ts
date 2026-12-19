@@ -21,8 +21,6 @@ export const config = {
     hintWithin: 2,
   },
   session: {
-    /** New words in one daily set; the day is complete after they are learned. */
-    newWords: 5,
     /** The only mode a new word runs while it is being introduced. */
     newWordModes: ["spellingBuilder"],
     /** Used only to turn a session's screen count into a rough time estimate. */

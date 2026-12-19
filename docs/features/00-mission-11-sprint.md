@@ -1,7 +1,8 @@
 # Mission 11 — Sprint Goal: "Whole packs, phrases, and a calmer screen"
 
-> Status: **Specced — features 67–71 are ready for implementation.** Each feature moves to Done as
-> its implementation PR merges, then is archived beside this index.
+> Status: **In progress — feature 67 is implemented and awaiting review; features 68–71 are
+> specced.** Each feature moves to Done as its implementation PR merges, then is archived beside
+> this index.
 > Depends on: Mission 10 (features 63–66) complete; the session engine and progression (07–09), the
 > practice hub and Random Practice (34, 45, 62), daily tasks and their streak (59–60), words import
 > and draft topics (61, 63), the shared spelling keyboard (54, 58, 65), the Profile tabs (64),
@@ -97,7 +98,7 @@ Mission 10 ends at feature 66, so Mission 11 claims **67 onwards**.
 
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
-| 67 | [One-pack daily sessions](67-one-pack-daily-sessions.md) — one whole pack per day, UTC+8 day, no 5-word slicing | Specced | 07–09, 34, 59–63 |
+| 67 | [One-pack daily sessions](67-one-pack-daily-sessions.md) — one whole pack per day, UTC+8 day, no 5-word slicing | Implemented | 07–09, 34, 59–63 |
 | 68 | [Phrase support](68-phrase-support.md) — multi-word headwords end-to-end, import delimiters, phrase validation, keyboard space input | Specced | 07–09, 29–31, 42, 53, 61, 63, 65 |
 | 69 | [Practice one-screen layout](69-practice-one-screen-layout.md) — compact iPad-landscape exercise layout, Check and the feedback action side by side | Specced | 07–09, 53, 65, 68 |
 | 70 | [Home daily-tasks card](70-home-daily-tasks-card.md) — X/3 card left of Streak with a details dropdown, replacing the list | Specced | 11, 59 |

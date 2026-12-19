@@ -8,6 +8,7 @@ import type {
 } from "./provider"
 
 import { deriveCondition, deriveEffectiveDaysIdle } from "./dormancy"
+import { utc8DayKey } from "./dailyTasks"
 import { localDateKey } from "./time"
 import type {
   Profile,
@@ -356,7 +357,8 @@ export function buildSessionCommit(
       session: {
         id: result.id,
         kind: result.kind,
-        localDate: localDateKey(now),
+        localDate:
+          result.kind === "daily" ? utc8DayKey(now) : localDateKey(now),
         contentVersion: options.contentVersion ?? "",
         finishedAt: result.completedAt,
       },

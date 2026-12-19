@@ -166,6 +166,8 @@ export type ServerSessionIssue =
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_COMMIT_ROWS = 40
+/** Feature 67: a whole daily pack may fill the existing 500-word membership cap. */
+export const MAX_DAILY_COMMIT_ROWS = 500
 /**
  * The client composes `<profileId>:<kind>:<localDate>:<startedAt>`; with an
  * Entra oid that is already 67 characters for a daily session and 69 for a
@@ -189,7 +191,7 @@ const SIGNED_METRIC: MetricName = "monthlyReview.strengthDelta"
 export function validateServerSessionPayload(
   payload: unknown,
   serverNow = Date.now(),
-  maxRows = MAX_COMMIT_ROWS,
+  maxRows?: number,
 ): ServerSessionIssue[] {
   const issues: ServerSessionIssue[] = []
   const add = (issue: ServerSessionIssue) => {
@@ -203,6 +205,9 @@ export function validateServerSessionPayload(
   const session = isRecord(payload.session) ? payload.session : {}
   const profile = isRecord(payload.profile) ? payload.profile : {}
   const now = payload.now
+  const rowLimit =
+    maxRows ??
+    (session.kind === "daily" ? MAX_DAILY_COMMIT_ROWS : MAX_COMMIT_ROWS)
 
   const sessionId = session.id
   if (
@@ -270,13 +275,13 @@ export function validateServerSessionPayload(
   if (!Array.isArray(payload.progress)) {
     add("progress-value-invalid")
   } else {
-    validateProgress(payload.progress, now, add, maxRows)
+    validateProgress(payload.progress, now, add, rowLimit)
   }
 
   if (!Array.isArray(payload.introductions)) {
     add("introduction-pair-invalid")
   } else {
-    validateIntroductions(payload.introductions, serverNow, add)
+    validateIntroductions(payload.introductions, serverNow, add, rowLimit)
   }
 
   if (payload.metrics !== undefined) {
@@ -373,8 +378,9 @@ function validateIntroductions(
   rows: readonly unknown[],
   serverNow: number,
   add: (issue: ServerSessionIssue) => void,
+  maxRows: number,
 ): void {
-  if (rows.length > MAX_COMMIT_ROWS) add("introduction-too-many")
+  if (rows.length > maxRows) add("introduction-too-many")
 
   const seen = new Set<string>()
 
