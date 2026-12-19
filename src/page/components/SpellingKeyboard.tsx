@@ -1,4 +1,5 @@
 import { useLocale } from "../i18n/LocaleProvider"
+import type { KeyboardAction } from "./exerciseFeedback"
 
 const LETTER_ROWS = [
   ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
@@ -7,10 +8,12 @@ const LETTER_ROWS = [
 ] as const
 
 /**
- * Features 54/58: the in-app keyboard for every typed-spelling screen (timed
- * challenge and topic exam). Pointer presses keep focus on the answer field
- * so a physical keyboard still types. `disabled` disables the letter and
- * Backspace keys; `submitDisabled` disables only the confirm key.
+ * Features 54/58/69: the in-app keyboard for every typed-spelling screen
+ * (session spelling, timed challenge and topic exam). Pointer presses keep
+ * focus on the answer field so a physical keyboard still types. `disabled`
+ * disables the letter and Backspace keys; `submitDisabled` disables only the
+ * confirm key. `action` adds the feedback action (Next, Try again, Got it)
+ * beside Check while feedback is shown.
  */
 export function SpellingKeyboard({
   onLetter,
@@ -19,6 +22,7 @@ export function SpellingKeyboard({
   submitLabel,
   disabled = false,
   submitDisabled = disabled,
+  action = null,
 }: {
   onLetter: (letter: string) => void
   onBackspace: () => void
@@ -26,6 +30,7 @@ export function SpellingKeyboard({
   submitLabel: string
   disabled?: boolean
   submitDisabled?: boolean
+  action?: KeyboardAction | null
 }) {
   const { t } = useLocale()
 
@@ -86,6 +91,16 @@ export function SpellingKeyboard({
         >
           {submitLabel}
         </button>
+        {action === null ? null : (
+          <button
+            type="button"
+            className="spelling-key spelling-key-action"
+            onMouseDown={keepFocus}
+            onClick={action.onClick}
+          >
+            {action.label}
+          </button>
+        )}
       </div>
     </div>
   )

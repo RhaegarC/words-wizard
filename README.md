@@ -24,8 +24,8 @@ Mission 9 is **complete** — features 57–62 are done and archived, in
 Mission 10 is **complete** — features 63–66 are done and archived, in
 [docs/features/archive/mission-10/00-mission-10-sprint.md](docs/features/archive/mission-10/00-mission-10-sprint.md).
 Mission 11 is **in progress** — features 67 (one-pack daily sessions) and 68 (phrase support) are
-implemented; features 69–71 cover the practice one-screen layout, the Home daily-tasks card and the
-Profile UI enhancement, in
+merged; feature 69 (practice one-screen layout) is implemented; features 70–71 cover the Home
+daily-tasks card and the Profile UI enhancement, in
 [docs/features/00-mission-11-sprint.md](docs/features/00-mission-11-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make

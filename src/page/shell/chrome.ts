@@ -16,3 +16,16 @@ const CHIP_HIDDEN_ROUTES: ReadonlySet<Route["id"]> = new Set<Route["id"]>([
 export function hidesProfileChip(routeId: Route["id"]): boolean {
   return CHIP_HIDDEN_ROUTES.has(routeId)
 }
+
+/** Feature 69: exercise screens that use the short-landscape compact layout. */
+const COMPACT_PRACTICE_ROUTES: ReadonlySet<Route["id"]> = new Set<Route["id"]>([
+  "session-exercise",
+  "session-free-exercise",
+  "review-exercise",
+  "session-challenge-run",
+  "session-exam-part",
+])
+
+export function isCompactPracticeRoute(routeId: Route["id"]): boolean {
+  return COMPACT_PRACTICE_ROUTES.has(routeId)
+}

@@ -1,6 +1,6 @@
 # Feature 68 — Phrase support
 
-> Priority: Medium · Mission 11 · **Status: Implemented**
+> Priority: Medium · Mission 11 · **Status: Done — merged in [PR #208](https://github.com/RhaegarC/words-wizard/pull/208)**
 > Depends on: 07–09 (session engine and modes), 29–31 (admin content writes and validation), 42
 > (dictation/TTS), 53 (timed challenge), 61 and 63 (words import and draft topics), 65 (shared
 > spelling keyboard).

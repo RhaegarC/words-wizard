@@ -10,7 +10,7 @@ import { useLocale } from "../i18n/LocaleProvider"
 import type { MessageKey } from "../i18n/messages"
 import { useRouter } from "../router/RouterContext"
 import type { Route } from "../router/routes"
-import { hidesProfileChip } from "./chrome"
+import { hidesProfileChip, isCompactPracticeRoute } from "./chrome"
 
 type NavId = "home" | "session" | "words" | "character"
 
@@ -102,6 +102,7 @@ export function AppShell({
   const headingRef = useRef<HTMLHeadingElement>(null)
   const active = activeNav(route)
   const hideChip = hidesProfileChip(route.id)
+  const compactPractice = isCompactPracticeRoute(route.id)
   const photo =
     auth.config === null
       ? null
@@ -153,7 +154,10 @@ export function AppShell({
         </button>
       </aside>
 
-      <main key={routeKey} className="content">
+      <main
+        key={routeKey}
+        className={compactPractice ? "content content-compact-practice" : "content"}
+      >
         <div
           className={
             hideChip ? "shell-topbar shell-topbar-quiet" : "shell-topbar"
