@@ -53,11 +53,12 @@ or reward accounting. See §7.7–§7.8.
 **Speech fallback:** if no English voice is available, *Listen & choose* is removed
 from the comprehensive pool and from the monthly rotation. IPA is always visible.
 
-**Daily tasks (feature 59):** Home shows three tasks per fixed **UTC+8** day, derived from
+**Daily tasks (features 59 and 70):** Home shows three tasks per fixed **UTC+8** day, derived from
 existing activity rows with no new table: **New words or Random Practice** (a completed daily
 session, or a Random Practice run when the current topic has no new words left), **Dictation** (a
 saved dictation record) and **Timed challenge** (a completed challenge with at least one answer).
-A day is complete only when all three are done; the card grants no extra reward.
+The top-bar Daily tasks card shows `x/3` left of Streak and opens a dropdown with the three task
+shortcuts; a day is complete only when all three are done, and no extra reward is granted.
 
 ## 5.3 Feedback
 

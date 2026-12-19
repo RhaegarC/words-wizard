@@ -138,6 +138,7 @@ export function HomeScreen({
         </div>
 
         <div className="top-stats">
+          <DailyTasksCard profile={profile} />
           <span className="top-stat top-stat-streak">
             <Icon name="flame" />
             <b>{view.streakCount}</b>
@@ -342,8 +343,6 @@ export function HomeScreen({
           )}
         </article>
       </section>
-
-      <DailyTasksCard profile={profile} />
 
       <section className="feature-grid">
         <button

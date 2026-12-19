@@ -410,17 +410,32 @@ the deck in order while `buildSessionResult` and `buildSessionCommit` aggregate 
 attempts into its one progress row. Daily sessions and monthly reviews pass no nonce and keep their
 deterministic plan for the local day.
 
-## Home Daily tasks card (feature 59)
+## Home Daily tasks card (features 59 and 70)
 
-`DailyTasksCard` (`src/page/components/DailyTasksCard.tsx`) sits on Home between the today's-practice
-section and the feature cards. It calls `progressProvider.getDailyTasks()` on mount (`GET
-/v1/me/daily-tasks`) and shows loading or an error with retry; returning to Home remounts the screen
-and re-reads the endpoint. The Worker derives completion from existing rows on a fixed UTC+8 day; the
-client only renders `x/3`, each row's done mark, and shortcuts: task 1 opens `#/session`, or
-`#/session/free` when `noNewWords` is true and the current topic has at least two live packs
-(`taskOneRoute` in `src/shared/dailyTasks.ts`); Dictation opens `#/session/dictation` and Timed
-challenge opens `#/session/challenge`. All three done shows a completed label with no extra reward
-claim. The card's copy lives under the `dailyTasks.*` locale keys in both languages.
+`DailyTasksCard` (`src/page/components/DailyTasksCard.tsx`) is the compact control in Home's
+top-stats row, immediately before Streak (order: Daily tasks, Streak, Care Tokens, Profile link);
+the old below-practice list section is gone. It calls `progressProvider.getDailyTasks()` on mount
+(`GET /v1/me/daily-tasks`) and re-reads on every Home remount. The trigger button shows a compact
+check icon and `x/3` once loaded, with the accessible name from `dailyTasks.cardLabel`
+(“Daily tasks X of 3”); while the first read is in flight it shows a spinner/placeholder and
+`dailyTasks.loadingLabel`, and on failure an error mark with `dailyTasks.errorLabel`. All three
+done adds the `is-done` accent (and keeps `3/3`). The button carries `aria-expanded` and
+`aria-controls` for the dropdown.
+
+Opening the card shows `.daily-tasks-popover`, absolutely positioned below the `.top-stats` row
+anchored to its right edge (not the card, so it expands safely on narrow screens) and above the
+rest of Home. The dropdown lists the three `DAILY_TASK_IDS` in order with their done/todo mark,
+label, and shortcut button; all three done adds `dailyTasks.complete` inside the dropdown with no
+extra reward claim. A shortcut closes the dropdown and navigates through
+`dailyTaskRoute` (`src/page/domain/dailyTaskRoute.ts`): task 1 uses `taskOneRoute` in
+`src/shared/dailyTasks.ts` (`#/session`, or `#/session/free` when `noNewWords` is true and the
+current topic has at least two live packs), Dictation opens `#/session/dictation`, and Timed
+challenge opens `#/session/challenge`. Loading shows `common.loading` inside the dropdown; a read
+failure shows `dailyTasks.loadError` with Retry inside the dropdown without blocking Home. Document
+listeners close it on outside pointer down or Escape (Escape also returns focus to the trigger).
+The topbar and `.top-stats` wrap so the card, Streak, Care Tokens and Profile link stay reachable
+on phones, and the popover width is capped to the viewport. The copy lives under the `dailyTasks.*`
+locale keys in both languages; the shared daily-task rules and API are unchanged.
 
 ## Daily-task streak and badges (feature 60)
 
