@@ -87,6 +87,10 @@ export function SessionExerciseScreen() {
         setChosenOptionId(response.optionId)
       }
 
+      if (response.kind === "spelling" && response.answer.trim() === "") {
+        return
+      }
+
       dispatch({
         type: "answer",
         correct: checkAnswer(shown.mode, shown, response),

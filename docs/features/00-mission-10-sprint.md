@@ -1,6 +1,6 @@
 # Mission 10 — Sprint Goal: "Refine imports, profile, spelling and challenge scoring"
 
-> Status: **In progress — feature 63 is done; feature 64 is in review; features 65–66 are
+> Status: **In progress — features 63–64 are done; feature 65 is in review; feature 66 is
 > specced.** Each feature moves to Done as its implementation PR merges, then is archived under
 > `archive/mission-10/`.
 > Depends on: Mission 9 (features 57–62) complete; the admin portal and word import (28–31, 61),
@@ -109,8 +109,8 @@ Mission 9 ends at feature 62, so Mission 10 claims **63 onwards**.
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
 | 63 | [Words import enhancements](63-words-import-enhancements.md) — 200-word cap, configurable pack size (5–20), statements-only UPDATE script | Done — [PR #198](https://github.com/RhaegarC/words-wizard/pull/198) merged | 28–31, 61 |
-| 64 | [Profile tabs](64-profile-tabs.md) — URL-synced User Info, Dictations, Challenges, Badges and About tabs with lazy paged lists | In review — [PR #199](https://github.com/RhaegarC/words-wizard/pull/199) | 14, 38, 42, 53, 57 |
-| 65 | [Spelling keyboard everywhere](65-spelling-keyboard-everywhere.md) — replace letter tiles with the shared virtual keyboard in every practice context | Specced | 07–09, 25, 34, 35, 45, 53, 54, 58, 62 |
+| 64 | [Profile tabs](64-profile-tabs.md) — URL-synced User Info, Dictations, Challenges, Badges and About tabs with lazy paged lists | Done — [PR #199](https://github.com/RhaegarC/words-wizard/pull/199) merged | 14, 38, 42, 53, 57 |
+| 65 | [Spelling keyboard everywhere](65-spelling-keyboard-everywhere.md) — replace letter tiles with the shared virtual keyboard in every practice context | In review — [PR #200](https://github.com/RhaegarC/words-wizard/pull/200) | 07–09, 25, 34, 35, 45, 53, 54, 58, 62 |
 | 66 | [Timed-challenge score](66-challenge-score.md) — computed 100-base, +10/−5 score shown live, on summary and in history | Specced | 53, 59, 64 |
 
 ## Sequencing caveats

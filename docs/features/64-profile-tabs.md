@@ -1,6 +1,6 @@
 # Feature 64 — Profile tabs
 
-> Priority: Medium · Mission 10 · **Status: In review — [PR #199](https://github.com/RhaegarC/words-wizard/pull/199)**
+> Priority: Medium · Mission 10 · **Status: Done — merged in [PR #199](https://github.com/RhaegarC/words-wizard/pull/199)**
 > Depends on: 14 (Settings/Profile), 38 (profile link and photo), 42 (dictation history),
 > 53 (challenge history), 57 (badges/Profile cleanup).
 > Blocks: none (feature 66 displays its score in the Profile Challenges tab; land this first or

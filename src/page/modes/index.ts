@@ -106,6 +106,5 @@ export type {
   ModeContext,
   PictureMatchExercise,
   SpellingExercise,
-  SpellingTile,
   WordToMeaningExercise,
 } from "./types"
