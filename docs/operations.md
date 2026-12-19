@@ -361,7 +361,7 @@ against the target D1 database, for example:
 
 ```bash
 cd src
-pnpm exec wrangler d1 execute words-wizard-prd --remote \
+pnpm exec wrangler d1 execute DB --remote --config worker/wrangler.jsonc \
   --file=draft-<topicId>-words.sql
 ```
 

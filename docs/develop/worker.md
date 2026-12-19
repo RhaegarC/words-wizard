@@ -46,7 +46,7 @@ migration:
 ```bash
 cd src
 pnpm exec wrangler d1 migrations apply DB --local --config worker/wrangler.jsonc
-npx wrangler d1 execute words-wizard-prd --local --file=../docs/develop/content/scripts/initData.sql
+pnpm exec wrangler d1 execute DB --local --config worker/wrangler.jsonc --file=../docs/develop/content/scripts/InitData.sql
 ```
 
 - Only unapplied migrations run, so the command is safe to repeat.
