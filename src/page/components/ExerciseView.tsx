@@ -1,6 +1,5 @@
-import { getWord } from "../content"
 import type { Word } from "@shared/types"
-import { wordMeaning } from "../i18n/content"
+import { getWord } from "../content"
 import { useLocale } from "../i18n/LocaleProvider"
 import type {
   ChoiceExercise,
@@ -9,7 +8,7 @@ import type {
 } from "../modes"
 
 import { Icon } from "./Icon"
-import { SpellingBoard } from "./SpellingBoard"
+import { SpellingExerciseView } from "./SpellingExerciseView"
 import { WordArtwork } from "./WordArtwork"
 
 export interface ExerciseViewProps {
@@ -37,7 +36,7 @@ export function ExerciseView({
   onAnswer,
   onSpeak,
 }: ExerciseViewProps) {
-  const { locale, t } = useLocale()
+  const { t } = useLocale()
 
   switch (exercise.mode) {
     case "pictureMatch":
@@ -82,18 +81,12 @@ export function ExerciseView({
 
     case "spellingBuilder":
       return (
-        <div className="exercise-card">
-          <div className="exercise-art">
-            <WordArtwork word={word} alt="" className="exercise-art-inner" />
-          </div>
-          <p className="meaning-clue">{wordMeaning(word, locale)}</p>
-          <p className="exercise-prompt">{t("exercise.spellingPrompt")}</p>
-          <SpellingBoard
-            exercise={exercise}
-            disabled={disabled}
-            onComplete={(letters) => onAnswer({ kind: "letters", letters })}
-          />
-        </div>
+        <SpellingExerciseView
+          exercise={exercise}
+          word={word}
+          disabled={disabled}
+          onAnswer={onAnswer}
+        />
       )
 
     case "fillBlank":

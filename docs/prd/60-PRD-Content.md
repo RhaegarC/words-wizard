@@ -137,9 +137,11 @@ Pack {
   stale cache detectable, and a content correction needs no app rebuild.
 - **Authoring:** teachers and admins author and review content through the admin portal against
   the Cambridge allowlist; reviewed rows are stored in D1. Feature 61 adds bulk word import on
-  **New topic**: a pasted list is parsed into new headwords, saved with empty fillable fields in a
-  **draft** topic and split into packs of 5. The admin downloads an `UPDATE words` SQL script with
-  only the missing fields, fills it and runs it directly against D1, then presses **Active** in
+  **New topic**: a pasted list is parsed into up to 200 new headwords, saved with empty fillable
+  fields in a **draft** topic and split into packs of the chosen size (5–20, default 5). The admin
+  downloads a statements-only `UPDATE words` SQL script with only the missing fields (no comments
+  or blank lines; empty when every word is complete), fills it and runs it directly against D1,
+  then presses **Active** in
   the portal; Active re-reads D1 and requires every topic word (all text fields, paired example,
   emoji, level 1–3, valid tags array) and at least one pack with every pack non-empty before
   setting `topics.status = 'active'` and bumping `content_version` once. There is no AI/LLM

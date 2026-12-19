@@ -114,20 +114,24 @@ archived` means the row must be restored first. A `422` lists the validator's fi
 form and keeps the entered values. A successful save refetches the snapshot, so counts and order
 are never stale; editorial warnings are mentioned in the success notice.
 
-**Draft topics (feature 61).** New topic always creates a draft (`topics.status = 'draft'`): the
-form shows the optional Import words textarea, parses on paste into a preview (new headwords in
-order with Remove, skipped existing/duplicate words, invalid tokens, 30-word cap overflow, and
-packs of 5 with numbered bilingual titles), and on confirm creates the draft topic, packs of 5,
-empty draft word rows (level 1, fillable fields NULL) and ordered membership atomically without a
-content-version change. Draft topics appear in `GET /v1/admin/content` with `status: 'draft'` and
-a Draft chip; the snapshot's words include draft rows, but the portal filters draft-only words out
-of the Words library/counts and edits them through the draft topic's packs and Word editor. Draft
-saves use the same forms/API but skip `If-Match` live behavior and do not bump `contentVersion`;
-the portal warns that the draft is not visible to children. The draft topic actions use
-`GET /v1/admin/topics/:id/words-update.sql` (fetched as a bearer-token blob and saved as
-`draft-<topicId>-words.sql`), `POST /v1/admin/topics/:id/activate` (**Active**; 422 per-word/
-field issues stay on the draft, 409 if already active) and `POST /v1/admin/topics/:id/discard`
-(confirmation; deletes only the draft topic/packs/membership and draft-only words).
+**Draft topics (features 61/63).** New topic always creates a draft (`topics.status = 'draft'`):
+the form shows the optional Import words textarea plus a **Words per pack** number input (default
+5, whole numbers 5–20; invalid values show an inline error and block Create while import words
+are entered; not persisted), parses on paste into a preview (new headwords in order with Remove,
+skipped existing/duplicate words, invalid tokens, 200-word cap overflow, and packs split by the
+chosen size with numbered bilingual titles), and on confirm sends optional `words` and `packSize`
+to create the draft topic, packs in that size, empty draft word rows (level 1, fillable fields
+NULL) and ordered membership atomically without a content-version change. Draft topics appear in
+`GET /v1/admin/content` with `status: 'draft'` and a Draft chip; the snapshot's words include draft
+rows, but the portal filters draft-only words out of the Words library/counts and edits them
+through the draft topic's packs and Word editor. Draft saves use the same forms/API but skip
+`If-Match` live behavior and do not bump `contentVersion`; the portal warns that the draft is not
+visible to children. The draft topic actions use `GET /v1/admin/topics/:id/words-update.sql`
+(fetched as a bearer-token blob and saved as `draft-<topicId>-words.sql`; statements only — one
+`UPDATE words ...;` per line, no comments or blank lines, empty file for a complete draft),
+`POST /v1/admin/topics/:id/activate` (**Active**; 422 per-word/field issues stay on the draft, 409
+if already active) and `POST /v1/admin/topics/:id/discard` (confirmation; deletes only the draft
+topic/packs/membership and draft-only words).
 
 **Words are shared and kept.** The library lists every word, including one in no pack (marked
 *Not in any pack — hidden from children*) and archived history. Creating a word from a pack sends

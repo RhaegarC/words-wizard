@@ -23,6 +23,7 @@ const COPY_KEYS = [
   "challenge.ruleClock",
   "challenge.ruleCorrect",
   "challenge.ruleWrong",
+  "challenge.ruleScore",
   "challenge.ruleReadOnce",
   "challenge.poolSize",
   "challenge.start",
@@ -38,6 +39,7 @@ const COPY_KEYS = [
   "challenge.correctLabel",
   "challenge.incorrectLabel",
   "challenge.timeLabel",
+  "challenge.scoreLabel",
   "challenge.xpLabel",
   "challenge.saving",
   "challenge.saved",
@@ -81,7 +83,7 @@ describe("challenge copy", () => {
     expect(zh["challenge.feedbackWrong"]).toBe("差一点 -3 秒 —— {word}")
   })
 
-  it("no longer mentions the old +10 / -5 values", () => {
+  it("no longer mentions the old +10 / -5 clock values", () => {
     for (const locale of ["en", "zh"] as const) {
       const dictionary = readLocale(locale)
 
@@ -94,5 +96,21 @@ describe("challenge copy", () => {
         expect(dictionary[key], `${locale}:${key}`).not.toMatch(/\+10|-5/)
       }
     }
+  })
+
+  it("states the score rule and row score in both locales", () => {
+    const en = readLocale("en")
+    const zh = readLocale("zh")
+
+    expect(en["challenge.scoreLabel"]).toBe("Score")
+    expect(zh["challenge.scoreLabel"]).toBe("得分")
+    expect(en["challenge.ruleScore"]).toBe(
+      "Score starts at 100: +10 correct, -5 incorrect (minimum 0)",
+    )
+    expect(zh["challenge.ruleScore"]).toBe(
+      "得分从 100 开始：拼对 +10，拼错 -5（最低 0）",
+    )
+    expect(en["challenge.rowCounts"]).toContain("{score}")
+    expect(zh["challenge.rowCounts"]).toContain("{score}")
   })
 })

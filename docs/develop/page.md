@@ -128,7 +128,7 @@ name and photo; role and email are server-owned and are never rendered.
 My Words (`words`), My Buddy (`character`) and Profile (`settings`) — where `hidesProfileChip` in
 `src/page/shell/chrome.ts` omits the shell chip. On desktop the empty `.shell-topbar-quiet` bar
 collapses so those pages show no blank row; the brand row remains on compact widths. Every other
-route (session family, word detail, badges, dictations, challenges, etc.) keeps the chip. The
+route (session family, word detail, dictation detail, etc.) keeps the chip. The
 sidebar mini-profile is the second entry. The avatar photo or initial is a locked square in every
 variant: `flex: 0 0 auto`, `aspect-ratio: 1 / 1`, fixed 38 px / 34 px / 46 px sizes and
 `object-fit: cover` on photos, so a changing viewport cannot shrink or distort it. All variants
@@ -141,8 +141,29 @@ for a missing or malformed key, so a bad value degrades to initials instead of a
 `URL.createObjectURL` and is revoked when the file changes or the screen unmounts. Choosing a
 new file replaces the pending preview; **Remove** marks the stored photo for deletion. The photo
 has its own Save button and saves only the photo (`uploadAvatar` or `removeAvatar`), then
-`onProfileUpdated(...)` and `navigate("#/home")`; a refused upload leaves the stored profile
-untouched.
+`onProfileUpdated(...)`; the screen **stays on Profile → User Info** with the updated avatar (a
+refused upload leaves the stored profile untouched).
+
+**Profile tabs (feature 64).** `#/settings` is a five-tab screen addressed by
+`#/settings?tab=user|dictations|challenges|badges|about` (default and unknown fall back to
+`user`). `routes.ts` parses/builds the tab query (`SETTINGS_TABS`), and the old
+`#/dictations`, `#/challenges` and `#/badges` hashes parse to the matching tab so the App guard
+replaces them with the canonical Profile hash; `#/dictations/:id` stays a detail route whose
+`parentOf` is the Dictations tab. `AppShell` still hides the profile chip for every `settings`
+tab.
+
+- **User Info:** photo/avatar, language toggle, current topic + Change topic (the picker returns
+  to `#/settings?tab=user`) and Account (privacy, sign out modal).
+- **Dictations / Challenges:** `DictationHistory` and `ChallengeHistory`
+  (`src/page/components/`) embed the owner histories; the standalone list screens are removed.
+  `ApiProgressProvider.listDictations`/`listChallenges` send `limit=10` (plus the opaque `before`
+  cursor for Load more). Components mount only while their tab is active, so the first page is
+  requested on tab open and never while hidden; Load more appends the next 10 newest-first
+  records. Error states offer Retry; the challenge empty state links to the Practice hub.
+- **Badges:** renders `BadgeShelf` inside the tab; the old Badges title link and `BadgesScreen`
+  are removed.
+- **About:** About card/versions/licence plus `LegacyImportCard`. `UpdateStatusSlot` stays above
+  the tabs.
 
 Feature 57 removed the buddy name and avatar controls from Profile: the buddy can only change
 through reaching Legendary and selecting an uncollected avatar on My Buddy. `PATCH /v1/me/profile`
@@ -233,16 +254,18 @@ Feature 53 adds the timed spelling game beside dictation:
 
 | Hash | Screen |
 |---|---|
-| `#/session/challenge` | Rules (60s, +5/-3, read once) and Start |
-| `#/session/challenge/run` | Clock, picture/meaning clue, in-app keyboard and feedback |
-| `#/session/challenge/summary` | Correct/incorrect, time played, XP, badges, save state and Done |
-| `#/challenges` | The owner's history, 20 per page with Load more, opened from Profile |
+| `#/session/challenge` | Rules (60s, +5/-3, 100-base score, read once) and Start |
+| `#/session/challenge/run` | Clock, live score, picture/meaning clue, in-app keyboard and feedback |
+| `#/session/challenge/summary` | Score, correct/incorrect, time played, XP, badges, save state and Done |
+| `#/settings?tab=challenges` | The owner's history embedded in Profile, 10 per page with lazy Load more |
 
 `ChallengeProvider` (`src/page/challenge/`) wraps the three session routes, keyed by
 `profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
 (`challengePool`) and creates the shuffled cycle queue (`createChallengeQueue`). The pure rules live
 in `src/shared/challenge.ts`: the clock deltas (`CHALLENGE_START_SECONDS`,
-`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`),
+`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), the feature 66 score
+constants/helpers (`CHALLENGE_SCORE_BASE = 100`, `CHALLENGE_SCORE_CORRECT = 10`,
+`CHALLENGE_SCORE_INCORRECT = 5`, `challengeScore`, `challengeResultScore`),
 `formatChallengeClock`, `gradeChallengeAnswer`, `buildChallengeResult`,
 `challengeDurationSeconds`, and the keyset cursor. The shared spelling-input helpers live in
 `src/shared/spellingInput.ts` (`appendSpellingLetter`, `removeSpellingLetter`,
@@ -255,7 +278,12 @@ rows, Backspace and the challenge's Check key and edits the provider's same `inp
 Pointer presses on the keys keep focus on the field; `useSpellingKeys`
 (`src/page/components/useSpellingKeys.ts`) handles hardware letters, Backspace and Enter
 (Ctrl/Meta/Alt are ignored). The keyboard labels are `common.keyboardLabel` and
-`common.backspace`; the confirm key's label comes from the screen.
+`common.backspace`; the confirm key's label comes from the screen. The run HUD shows the live
+`challengeScore(correctCount, incorrectCount)` (starting at 100, +10 correct, −5 incorrect, floor
+0) beside the clock; `ChallengeSummaryScreen` and each `ChallengeHistory` row use
+`challengeResultScore` so a zero-answer timeout shows 0 while the live HUD still starts at 100.
+The score is computed from counts only — no API/schema/commit field or persisted column — so old
+history rows also show their calculated score.
 
 ## Topic Exam part keyboard
 
@@ -264,8 +292,30 @@ is read-only with `inputMode="none"` and keeps the exam's autocomplete/spellchec
 letters, Backspace and the confirm key (`exam.submit`) edit the exam answer through
 `src/shared/spellingInput.ts`. The confirm key is disabled while submitting or while the trimmed
 answer is empty; submitting disables the keys, and hardware letters/Backspace/Enter work while the
-part is active through `useSpellingKeys`. The letter-tile spelling builder and the choice-based
-modes do not use the keyboard.
+part is active through `useSpellingKeys`. The choice-based modes do not use the keyboard.
+
+## Shared keyboard in every session spelling exercise (feature 65)
+
+`SpellingExerciseView` (`src/page/components/SpellingExerciseView.tsx`) replaces the removed
+letter-tile `SpellingBoard` in the `spellingBuilder` mode for **every** session context — Daily
+session, Random Practice, Monthly Review and any other plan entry — while the internal mode id
+`spellingBuilder` stays unchanged for content, attempts and payload compatibility. It renders the
+picture/meaning clue, the typed-spelling prompt and first-letter hint, a read-only answer field
+(`inputMode="none"`, autocomplete/capitalize/correct off, `spellCheck={false}`) and the shared
+`SpellingKeyboard` (26 letters, Backspace, `exercise.spellSubmit` Check). Hardware letters,
+Backspace and Enter are handled by `useSpellingKeys` while the exercise is active; modifier
+shortcuts are ignored and pointer presses preserve focus. `SpellingExercise` carries no tiles or
+distractor letters.
+
+Submitting a trimmed, case-insensitive answer (`kind: "spelling"`), with an empty/whitespace
+submit doing nothing, feeds the existing `SessionExerciseScreen` reducer ladder: first miss shows
+the `exercise.firstLetter` hint, the keyboard/input disable during feedback, retry clears the
+typed answer, the second miss shows the meaning hint and the third reveals the word; correct
+answers keep the existing XP, attempts, completion and session payload behavior. Both locales use
+`modes.spellingBuilder` “Spell the word” / “拼写单词”, `exercise.spellingPrompt` “Type the word
+with the keyboard.” / “用屏幕键盘输入单词。” and the typed answer/Check keys; tile-only
+`exercise.letter`/`exercise.removeLetter` keys and CSS are gone. Timed challenge and Topic Exam
+keyboard behavior is unchanged; there is no space key (phrases are backlog item 07).
 
 The run uses a wall-clock deadline, so a throttled background tab resumes at the real remaining
 time. Each word is read once through `speakAsync`; a failed reading is ignored and never replayed.
@@ -317,7 +367,7 @@ complete, ending today or yesterday (0 if older). The client no longer computes 
 `buildSessionCommit` and does not send streak fields; the Worker owns advancement. After a session,
 challenge or dictation save the page re-reads `/v1/me` (the dictation save refreshes the snapshot
 and calls `onProfileUpdated`) so returning to Home shows the new effective streak. A Care Token
-freeze changes buddy dormancy only. The Badges page renders the six ordered streak tiers
+freeze changes buddy dormancy only. The Profile Badges tab renders the six ordered streak tiers
 (7/14/30/90/180/365 best-streak days, 18 medals plus topic trophies) from the same `bestStreak`.
 
 ## Word visuals

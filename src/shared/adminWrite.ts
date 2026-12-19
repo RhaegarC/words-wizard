@@ -1,5 +1,6 @@
 import type { ContentBundle, ContentIssue, ContentIssueCode } from "./content/types"
 import { validateContent } from "./content/validate"
+import { isValidWordImportPackSize } from "./wordImport"
 
 /**
  * The shared write mechanics for the admin portal (feature 29).
@@ -130,6 +131,7 @@ export type WriteIssue =
   | "invalid-tags"
   | "invalid-emoji"
   | "invalid-words"
+  | "invalid-pack-size"
   | "list-too-long"
 
 export type ParsedWrite<T> =
@@ -144,6 +146,8 @@ export interface TopicCreatePayload {
   descriptionZh: string
   /** Feature 61: confirmed new headwords; omitted/empty creates an empty draft. */
   words?: string[]
+  /** Feature 63: words per imported pack (5–20, default 5). */
+  packSize?: number
 }
 
 export type TopicPatchPayload = Partial<TopicCreatePayload>
@@ -256,6 +260,20 @@ function stringField(
 
 const MAX_TOPIC_IMPORT_TOKENS = 500
 
+function parseImportPackSize(
+  raw: unknown,
+  issues: WriteIssue[],
+): number | undefined {
+  if (raw === undefined) return undefined
+
+  if (!isValidWordImportPackSize(raw)) {
+    issues.push("invalid-pack-size")
+    return undefined
+  }
+
+  return raw
+}
+
 function parseImportWords(
   raw: unknown,
   issues: WriteIssue[],
@@ -284,7 +302,7 @@ export function parseTopicCreate(body: unknown): ParsedWrite<TopicCreatePayload>
   if (!isRecord(body)) return { ok: false, issues: ["invalid-payload"] }
 
   const issues: WriteIssue[] = []
-  addUnknownFields(body, new Set([...TOPIC_FIELDS, "words"]), issues)
+  addUnknownFields(body, new Set([...TOPIC_FIELDS, "words", "packSize"]), issues)
 
   const values: Partial<TopicCreatePayload> = {}
 
@@ -294,6 +312,7 @@ export function parseTopicCreate(body: unknown): ParsedWrite<TopicCreatePayload>
   }
 
   const words = parseImportWords(body.words, issues)
+  const packSize = parseImportPackSize(body.packSize, issues)
 
   if (issues.length > 0) return { ok: false, issues }
   return {
@@ -301,6 +320,7 @@ export function parseTopicCreate(body: unknown): ParsedWrite<TopicCreatePayload>
     value: {
       ...(values as TopicCreatePayload),
       ...(words === undefined ? {} : { words }),
+      ...(packSize === undefined ? {} : { packSize }),
     },
   }
 }

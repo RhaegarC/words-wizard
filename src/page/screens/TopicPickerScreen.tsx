@@ -41,7 +41,7 @@ export function TopicPickerScreen({
     <button
       type="button"
       className="back-action"
-      onClick={() => navigate({ id: "settings" })}
+      onClick={() => navigate({ id: "settings", tab: "user" })}
     >
       ← {t("common.back")}
     </button>

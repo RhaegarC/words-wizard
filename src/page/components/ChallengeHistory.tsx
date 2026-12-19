@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 import {
+  challengeResultScore,
   formatChallengeClock,
   formatChallengeDate,
   type ChallengeHistoryItem,
@@ -10,8 +11,12 @@ import { progressProvider } from "../api/provider"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
 
-/** Feature 53: the owner's timed-challenge history, newest first, paged. */
-export function ChallengesScreen() {
+/**
+ * Feature 64: the owner's timed-challenge history embedded in the Profile
+ * Challenges tab. Mounting only when the tab is active gives the lazy first
+ * load; each key is requested at ten records per page.
+ */
+export function ChallengeHistory() {
   const { t, locale } = useLocale()
   const { navigate } = useRouter()
   const [items, setItems] = useState<readonly ChallengeHistoryItem[]>([])
@@ -19,9 +24,13 @@ export function ChallengesScreen() {
   const [ready, setReady] = useState(false)
   const [error, setError] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let active = true
+
+    setReady(false)
+    setError(false)
 
     progressProvider
       .listChallenges()
@@ -44,7 +53,7 @@ export function ChallengesScreen() {
     return () => {
       active = false
     }
-  }, [])
+  }, [reloadKey])
 
   const loadMore = async () => {
     if (cursor === null || loadingMore) return
@@ -65,34 +74,34 @@ export function ChallengesScreen() {
 
   if (!ready) {
     return (
-      <section className="word-page">
+      <div className="settings-history">
         <p role="status" className="session-loading">
           {t("common.loading")}
         </p>
-      </section>
+      </div>
     )
   }
 
   if (error && items.length === 0) {
     return (
-      <section className="word-page">
+      <div className="settings-history">
         <p role="alert">{t("challenge.historyLoadError")}</p>
         <button
           type="button"
           className="button primary"
-          onClick={() => window.location.reload()}
+          onClick={() => setReloadKey((key) => key + 1)}
         >
           {t("common.retry")}
         </button>
-      </section>
+      </div>
     )
   }
 
   return (
-    <section className="word-page">
+    <div className="settings-history">
       <header>
         <span className="eyebrow">{t("challenge.cardTitle")}</span>
-        <h2>{t("challenge.historyTitle")}</h2>
+        <h3>{t("challenge.historyTitle")}</h3>
         <p>{t("challenge.historyLead")}</p>
       </header>
 
@@ -114,6 +123,10 @@ export function ChallengesScreen() {
               <b>{formatChallengeDate(item.finishedAt, locale)}</b>
               <small>
                 {t("challenge.rowCounts", {
+                  score: challengeResultScore(
+                    item.correctCount,
+                    item.incorrectCount,
+                  ),
                   correct: item.correctCount,
                   incorrect: item.incorrectCount,
                   time: formatChallengeClock(item.durationSeconds),
@@ -135,6 +148,6 @@ export function ChallengesScreen() {
           {loadingMore ? t("common.loading") : t("challenge.loadMore")}
         </button>
       )}
-    </section>
+    </div>
   )
 }

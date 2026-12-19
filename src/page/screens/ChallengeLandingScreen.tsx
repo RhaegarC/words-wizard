@@ -90,6 +90,7 @@ export function ChallengeLandingScreen() {
         <li>{t("challenge.ruleClock")}</li>
         <li>{t("challenge.ruleCorrect")}</li>
         <li>{t("challenge.ruleWrong")}</li>
+        <li>{t("challenge.ruleScore")}</li>
         <li>{t("challenge.ruleReadOnce")}</li>
       </ul>
 

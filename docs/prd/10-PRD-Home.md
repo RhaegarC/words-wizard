@@ -32,7 +32,7 @@ entry point to practice, the buddy, My Words, the topic picker and Profile.
   ([30 My Words](30-PRD-MyWords.md)).
 - **Top-right profile link:** the photo or initial opens Profile; it replaced the settings gear
   ([50 Profile](50-PRD-Profile.md)).
-- **No badge card:** badges live on the dedicated Badges page and in session and exam summaries
+- **No badge card:** badges live on the Profile **Badges** tab and in session and exam summaries
   ([50 Profile](50-PRD-Profile.md)).
 
 ## Navigation

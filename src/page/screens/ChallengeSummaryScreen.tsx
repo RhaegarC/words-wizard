@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 
-import { formatChallengeClock } from "@shared/challenge"
+import { challengeResultScore, formatChallengeClock } from "@shared/challenge"
 
 import { useChallenge } from "../challenge/ChallengeProvider"
 import { NewBadgeStrip } from "../components/NewBadgeStrip"
@@ -46,6 +46,10 @@ export function ChallengeSummaryScreen() {
   }
 
   const earnedXp = result?.xpEarned ?? xpEarned
+  const score = challengeResultScore(
+    result?.correctCount ?? correctCount,
+    result?.incorrectCount ?? incorrectCount,
+  )
 
   return (
     <section className="summary">
@@ -57,6 +61,10 @@ export function ChallengeSummaryScreen() {
       <h2 className="summary-title">{t("challenge.summaryTitle")}</h2>
 
       <div className="summary-grid">
+        <span className="summary-score">
+          <b>{score}</b>
+          <small>{t("challenge.scoreLabel")}</small>
+        </span>
         <span>
           <b>{correctCount}</b>
           <small>{t("challenge.correctLabel")}</small>

@@ -176,15 +176,19 @@ Fields:
 **Import words (New topic only).** Below the topic fields, an optional **Import words** section
 accepts pasted plain text. Parsing splits on spaces, commas or `/`, trims/lowercases, removes
 input duplicates, skips headwords already in the library (live, archived or draft), reports invalid
-tokens and the 30-word cap, and shows a **parse preview** before saving:
+tokens and the 200-word cap, and shows a **parse preview** before saving. A **Words per pack**
+number input (default 5, whole numbers 5–20) sits in the same section; an invalid value shows an
+inline message and blocks Create while import words are entered, and changing a valid value
+rebuilds the preview packs immediately:
 
 - the new headwords in order, each with a **Remove** action;
 - skipped existing/duplicate words, invalid tokens and capped overflow;
-- the packs of 5 that will be created, with numbered bilingual titles (“Pack 1” / “第 1 包”, …).
+- the packs that will be created (split by the chosen words-per-pack size, last pack holding the
+  remainder), with numbered bilingual titles (“Pack 1” / “第 1 包”, …).
 
 No word content fields are shown in this preview. Confirming **Create draft topic** writes the
-topic as a draft, creates its packs of 5 and empty draft words (pack of 5 words, last pack the
-remainder) and returns to the Topics list; the topic card offers **Download UPDATE script**. New
+topic as a draft, creates its packs in the chosen size and empty draft words, and returns to the
+Topics list; the topic card offers **Download UPDATE script**. New
 topic without imported words also creates a draft topic (empty) that can be filled with the
 existing forms.
 
@@ -200,9 +204,11 @@ existing topic, pack, word and pack-contents forms; draft-only words are hidden 
 library and appear in the draft topic's packs/word editor. Fields for imported words start empty
 and can be completed in the draft Word form or in the downloaded script. The topic card's
 **Download UPDATE script** fetches an authenticated `.sql` attachment (for
-`draft-<topicId>-words.sql`) containing one `UPDATE words` per incomplete word with only missing
-columns: text/emoji as `''`, examples/tags as `'[]'`, `level` omitted (default 1), `updated_at`
-set; the admin fills values and runs it directly against D1. **Active** re-reads the current
+`draft-<topicId>-words.sql`) containing only SQL statements — one `UPDATE words ...;` per line
+for each incomplete word, with no comment lines and no blank lines (an empty file when every
+word is complete). Each statement sets only missing columns: text/emoji as `''`, examples/tags
+as `'[]'`, `level` omitted (default 1), `updated_at` set; the admin fills values and runs it
+directly against D1. **Active** re-reads the current
 words and packs, validates every word (non-empty text fields, paired example, emoji, level 1–3,
 valid tags array; image optional) and requires at least one pack with every pack non-empty;
 structural errors are shown per word/field and block, warnings shown do not block. On success the

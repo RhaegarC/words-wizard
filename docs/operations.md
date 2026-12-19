@@ -354,9 +354,10 @@ stores data of its own — it reads the same D1 database through the Worker.
 
 Feature 61 stores new topics as drafts (`topics.status = 'draft'`) until they are activated in the
 admin portal. Apply migration `0009_topic_drafts` with the normal Worker migration run. A teacher
-or admin downloads the draft topic's `UPDATE words` SQL script (missing fields only; text/emoji
-empty strings, JSON columns `'[]'`, `level` omitted, `updated_at` set), replaces the empty values,
-and runs it directly against the target D1 database, for example:
+or admin downloads the draft topic's statements-only `UPDATE words` SQL script (one statement per
+incomplete word, no comments or blank lines; missing fields only, text/emoji empty strings, JSON
+columns `'[]'`, `level` omitted, `updated_at` set), replaces the empty values, and runs it directly
+against the target D1 database, for example:
 
 ```bash
 cd src

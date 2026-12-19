@@ -6,8 +6,19 @@ import type { ContentIssue } from "./content/types"
  */
 
 export const WORD_IMPORT_PACK_SIZE = 5
-export const WORD_IMPORT_MAX_WORDS = 30
-export const WORD_UPDATE_SCRIPT_DATABASE = "words-wizard-prd"
+export const WORD_IMPORT_MIN_PACK_SIZE = 5
+export const WORD_IMPORT_MAX_PACK_SIZE = 20
+export const WORD_IMPORT_MAX_WORDS = 200
+
+/** Feature 63: the per-pack word count is a whole number from 5 to 20. */
+export function isValidWordImportPackSize(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= WORD_IMPORT_MIN_PACK_SIZE &&
+    value <= WORD_IMPORT_MAX_PACK_SIZE
+  )
+}
 
 export interface ImportPackPreview {
   title: string
@@ -16,7 +27,7 @@ export interface ImportPackPreview {
 }
 
 export interface WordImportPreview {
-  /** New headwords in first-appearance order, capped at 30. */
+  /** New headwords in first-appearance order, capped at 200. */
   words: string[]
   skippedExisting: string[]
   duplicateInput: string[]
@@ -59,6 +70,7 @@ function normaliseExisting(
 function previewFromTokens(
   rawTokens: readonly string[],
   existingHeadwords: readonly string[],
+  packSize: number = WORD_IMPORT_PACK_SIZE,
 ): WordImportPreview {
   const existing = normaliseExisting(existingHeadwords)
   const seen = new Set<string>()
@@ -104,7 +116,7 @@ function previewFromTokens(
     duplicateInput,
     invalidTokens,
     overflow,
-    packs: buildImportPacks(words),
+    packs: buildImportPacks(words, packSize),
   }
 }
 
@@ -112,28 +124,40 @@ function previewFromTokens(
 export function previewWordImport(
   input: string,
   existingHeadwords: readonly string[],
+  packSize: number = WORD_IMPORT_PACK_SIZE,
 ): WordImportPreview {
-  return previewFromTokens(input.split(/[\s,/]+/), existingHeadwords)
+  return previewFromTokens(
+    input.split(/[\s,/]+/),
+    existingHeadwords,
+    packSize,
+  )
 }
 
 /** Recheck an explicit token list (the parse preview's kept headwords). */
 export function previewWordImportTokens(
   tokens: readonly string[],
   existingHeadwords: readonly string[],
+  packSize: number = WORD_IMPORT_PACK_SIZE,
 ): WordImportPreview {
-  return previewFromTokens(tokens, existingHeadwords)
+  return previewFromTokens(tokens, existingHeadwords, packSize)
 }
 
-export function buildImportPacks(words: readonly string[]): ImportPackPreview[] {
+export function buildImportPacks(
+  words: readonly string[],
+  packSize: number = WORD_IMPORT_PACK_SIZE,
+): ImportPackPreview[] {
+  const size = isValidWordImportPackSize(packSize)
+    ? packSize
+    : WORD_IMPORT_PACK_SIZE
   const packs: ImportPackPreview[] = []
 
-  for (let start = 0; start < words.length; start += WORD_IMPORT_PACK_SIZE) {
+  for (let start = 0; start < words.length; start += size) {
     const number = packs.length + 1
 
     packs.push({
       title: `Pack ${number}`,
       titleZh: `第 ${number} 包`,
-      words: [...words.slice(start, start + WORD_IMPORT_PACK_SIZE)],
+      words: [...words.slice(start, start + size)],
     })
   }
 
@@ -198,54 +222,35 @@ function sqlString(value: string): string {
   return `'${value.replaceAll("'", "''")}'`
 }
 
-function commentText(value: string): string {
-  return value.replace(/[\r\n]+/g, " ").trim()
-}
-
 export function updateScriptFilename(topicId: string): string {
   return `draft-${topicId}-words.sql`
 }
 
 /**
- * Generate the downloadable UPDATE script for a draft topic. Only incomplete
- * words get a statement, only missing columns are assigned, and no topic
- * status or content version is touched.
+ * Generate the downloadable UPDATE script for a draft topic (feature 63:
+ * statements only). Only incomplete words get a statement, only missing
+ * columns are assigned, and no topic status or content version is touched.
  */
 export function generateWordsUpdateScript(
-  topicId: string,
-  topicTitle: string,
+  _topicId: string,
+  _topicTitle: string,
   words: readonly ImportWordFields[],
 ): string {
-  const filename = updateScriptFilename(topicId)
-  const lines = [
-    `-- Draft words UPDATE script for topic ${commentText(topicId)} (${commentText(topicTitle)})`,
-    "-- Snapshot generated from the current draft rows; re-download after portal edits.",
-    `-- Run with: wrangler d1 execute ${WORD_UPDATE_SCRIPT_DATABASE} --remote --file=${filename}`,
-    "",
-  ]
-  let statements = 0
+  const statements: string[] = []
 
   for (const word of words) {
     const missing = missingColumnsForWord(word)
 
     if (missing.length === 0) continue
 
-    statements += 1
-    lines.push(`-- word: ${commentText(word.text)}`)
-    lines.push(
+    statements.push(
       `UPDATE words SET ${missing
         .map((entry) => `${entry.column} = ${entry.value}`)
         .join(", ")}, updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = ${sqlString(word.id)};`,
     )
-    lines.push("")
   }
 
-  if (statements === 0) {
-    lines.push("-- No incomplete draft words.")
-    lines.push("")
-  }
-
-  return lines.join("\n")
+  return statements.join("\n")
 }
 
 export interface DraftActivationInput {
