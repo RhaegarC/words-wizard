@@ -40,9 +40,11 @@ dictation detail.
 The **User Info** tab is one two-column table of four rows — **Profile photo**, **Language**,
 **Topic** and **Account** — stacking label above value on narrow screens. It edits
 `Profile.locale` and the topic, uploads or removes the photo behind `Profile.userAvatarKey`
-(JPEG/PNG/WebP, 2 MiB, stored in R2), and holds the Account row (signed-in name, privacy
-notice/link and Sign out with the pending-commit warning). Saving or removing the photo stays on
-User Info with the updated avatar; helper hints, errors and disabled states are unchanged. Since
+(JPEG/PNG/WebP, 2 MiB, stored in R2) automatically on Choose/Change/Remove with no separate Save
+button, and holds the Account row (signed-in name, privacy notice/link and Sign out with the
+pending-commit warning). The current topic line and its inline **Change** button share the first
+line. Photo saving/removing stays on User Info with the updated avatar; helper hints, errors and
+disabled states are unchanged. Since
 feature 57 Profile no longer edits `Profile.characterName` or `Profile.avatar`: the buddy
 collection is protected, so a buddy can only be changed through reaching Legendary and selecting
 an uncollected avatar on My Buddy. `role` and `email` are server-owned and are not displayed.

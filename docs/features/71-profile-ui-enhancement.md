@@ -45,10 +45,12 @@ I want to see only what the child has earned, without a long wall of locked badg
 - Replace the `photoCard`, `languageCard`, `topicCard` and `accountCard` cards in the User Info
   tab with one two-column table (semantic table/row structure or an equivalent accessible labelled
   grid) with these rows, in order:
-  1. **Profile photo** — current preview/initials, Choose/Change/Remove and Save, with the existing
-     photo validation/save errors.
+  1. **Profile photo** — current preview/initials and Choose/Change/Remove controls; the chosen
+     file or removal saves immediately (no Save button), with the existing photo validation/save
+     errors.
   2. **Language** — the existing English / 中文 toggle and locale-save error.
-  3. **Topic** — the current bilingual topic title and the existing Change topic button.
+  3. **Topic** — the current bilingual topic title on the first line with an inline **Change**
+     button after it.
   4. **Account** — the signed-in display name, privacy notice link and Sign out (same modal).
 - Each row keeps its existing actions, disabled states and error messages; the existing helper
   hints remain as small secondary text in the row value where copy exists. Rows stack vertically

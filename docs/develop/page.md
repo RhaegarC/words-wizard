@@ -138,11 +138,11 @@ for a missing or malformed key, so a bad value degrades to initials instead of a
 `avatarInitials(name)` handles CJK and empty names.
 
 **Profile photo.** The photo field accepts JPEG, PNG, or WebP. The browser preview comes from
-`URL.createObjectURL` and is revoked when the file changes or the screen unmounts. Choosing a
-new file replaces the pending preview; **Remove** marks the stored photo for deletion. The photo
-has its own Save button and saves only the photo (`uploadAvatar` or `removeAvatar`), then
-`onProfileUpdated(...)`; the screen **stays on Profile → User Info** with the updated avatar (a
-refused upload leaves the stored profile untouched).
+`URL.createObjectURL` and is revoked when the file changes or the screen unmounts. Choosing a new
+file uploads and saves it immediately via `uploadAvatar` (no Save button); **Remove** calls
+`removeAvatar` immediately. While saving, the controls show Saving… and are disabled;
+`onProfileUpdated(...)` then updates the avatar and the screen **stays on Profile → User Info**
+(a refused upload or removal restores the stored photo and shows the error).
 
 **Profile tabs (features 64 and 71).** `#/settings` is a five-tab screen addressed by
 `#/settings?tab=user|dictations|challenges|badges|about` (default and unknown fall back to
@@ -163,9 +163,11 @@ short/long tabs.
 
 - **User Info:** one labelled two-column grid (`.settings-table` with `role="table"/"row"/
   "rowheader"/"cell"`) replaces the old cards. Rows are Profile photo, Language, Topic and
-  Account, with the same preview/Choose/Remove/Save controls, language toggle, current topic and
-  Change topic button (the picker returns to `#/settings?tab=user`), signed-in name, privacy link
-  and sign-out modal. Helper hints are small text in each row value; rows stack on narrow screens.
+  Account, with preview/Choose/Change/Remove auto-saved photo controls, language toggle, the
+  current topic line with its inline **Change** button on the same line (the picker returns to
+  `#/settings?tab=user`), signed-in name, privacy link and sign-out modal. Helper hints are small
+  text in each row value; rows stack on narrow screens. Left-column row labels are 18px and
+  vertically centred with the row value.
 - **Dictations / Challenges:** `DictationHistory` and `ChallengeHistory`
   (`src/page/components/`) embed the owner histories with no visible three-line header; the
   standalone list screens are removed. `ApiProgressProvider.listDictations`/`listChallenges` send
