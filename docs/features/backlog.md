@@ -9,7 +9,6 @@ Open ideas that are not yet features. Completed items are removed once their fea
 | 02 | M | **Buddy Managenet** | Add buddy management in admin portal for users with teacher/admin roles. |
 | 03 | M | **Badge Managenet** | Add badge management in admin portal for users with teacher/admin roles. |
 | 04 | M | **Shop** | Add a shop, and children purchase items in it with their own xp. Items and prices are managed in admin portal. |
-| 07 | M | **Phrase support** | Support multi-word headwords with spaces (e.g. "New Zealand", "Eiffel Tower") end-to-end: import parsing/delimiter, manual Word entry, content validation, dictation/TTS, and all practice modes including typed keyboard space input. |
 | 10 | L | **Notification-free reminders** | A reminder needs a return-visit hook without push permission. |
 | 11 | L | **Co-op / team mode** | Requires a social design and consent model. |
 | 12 | L | **Parent dashboard** | Requires a reporting model, an admin portal, and a privacy review. |
