@@ -2047,10 +2047,45 @@ a:focus-visible,
   line-height: 1.2;
 }
 
+.challenge-hud {
+  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+
 .challenge-clock {
   margin: 0 0 4px;
   color: var(--purple);
   font-size: 44px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge-hud .challenge-clock {
+  margin: 0;
+}
+
+.challenge-score {
+  margin: 0;
+  padding: 8px 14px;
+  display: grid;
+  justify-items: center;
+  border-radius: 14px;
+  color: var(--purple);
+  background: var(--pale-purple);
+}
+
+.challenge-score small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.challenge-score b {
+  font-size: 24px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
@@ -2845,6 +2880,10 @@ a:focus-visible,
   display: grid;
   border-radius: 15px;
   background: var(--pale-purple);
+}
+
+.summary-grid > .summary-score {
+  grid-column: 1 / -1;
 }
 
 .summary-grid b {

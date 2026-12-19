@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 import {
+  challengeResultScore,
   formatChallengeClock,
   formatChallengeDate,
   type ChallengeHistoryItem,
@@ -122,6 +123,10 @@ export function ChallengeHistory() {
               <b>{formatChallengeDate(item.finishedAt, locale)}</b>
               <small>
                 {t("challenge.rowCounts", {
+                  score: challengeResultScore(
+                    item.correctCount,
+                    item.incorrectCount,
+                  ),
                   correct: item.correctCount,
                   incorrect: item.incorrectCount,
                   time: formatChallengeClock(item.durationSeconds),

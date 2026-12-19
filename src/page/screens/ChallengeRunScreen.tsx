@@ -1,6 +1,6 @@
 import { useEffect, type FormEvent } from "react"
 
-import { formatChallengeClock } from "@shared/challenge"
+import { challengeScore, formatChallengeClock } from "@shared/challenge"
 import {
   appendSpellingLetter,
   removeSpellingLetter,
@@ -19,8 +19,17 @@ import { useRouter } from "../router/RouterContext"
 export function ChallengeRunScreen() {
   const { t } = useLocale()
   const { navigate } = useRouter()
-  const { phase, word, secondsLeft, input, setInput, feedback, submit } =
-    useChallenge()
+  const {
+    phase,
+    word,
+    secondsLeft,
+    input,
+    setInput,
+    feedback,
+    correctCount,
+    incorrectCount,
+    submit,
+  } = useChallenge()
 
   useEffect(() => {
     if (phase === "idle") {
@@ -61,15 +70,23 @@ export function ChallengeRunScreen() {
     setInput((current) => removeSpellingLetter(current))
   }
 
+  const score = challengeScore(correctCount, incorrectCount)
+
   return (
     <section className="session-intro challenge-run">
-      <p
-        className="challenge-clock"
-        role="timer"
-        aria-label={t("challenge.clockLabel", { count: secondsLeft })}
-      >
-        {formatChallengeClock(secondsLeft)}
-      </p>
+      <div className="challenge-hud">
+        <p
+          className="challenge-clock"
+          role="timer"
+          aria-label={t("challenge.clockLabel", { count: secondsLeft })}
+        >
+          {formatChallengeClock(secondsLeft)}
+        </p>
+        <p className="challenge-score">
+          <small>{t("challenge.scoreLabel")}</small>
+          <b>{score}</b>
+        </p>
+      </div>
 
       <div className="dictation-clue">
         {word.image ? (
