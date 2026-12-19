@@ -60,16 +60,10 @@ export interface FillBlankExercise extends ChoiceExerciseBase {
   firstLetter: string | null
 }
 
-export interface SpellingTile {
-  id: string
-  letter: string
-}
-
 export interface SpellingExercise {
   mode: "spellingBuilder"
   wordId: string
   answer: string
-  tiles: readonly SpellingTile[]
   firstLetter: string | null
 }
 
@@ -83,7 +77,7 @@ export type Exercise = ChoiceExercise | SpellingExercise
 
 export type ExerciseAnswer =
   | { kind: "choice"; optionId: string }
-  | { kind: "letters"; letters: readonly string[] }
+  | { kind: "spelling"; answer: string }
 
 export interface ExerciseModule<E extends Exercise> {
   mode: E["mode"]

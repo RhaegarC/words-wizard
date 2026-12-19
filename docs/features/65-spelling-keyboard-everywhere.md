@@ -1,6 +1,6 @@
 # Feature 65 — Spelling keyboard everywhere
 
-> Priority: Medium · Mission 10 · **Status: Specced**
+> Priority: Medium · Mission 10 · **Status: In review**
 > Depends on: 07–09 (session engine and progression), 25 (topic exam), 34 (practice hub), 35
 > (topic exam implementation), 45 (Free Practice/random deck scaffolding), 53/54 (timed challenge
 > keyboard), 58 (shared in-app keyboard), 62 (Random Practice).
@@ -85,22 +85,22 @@ question and I get the same spelling experience everywhere.
 
 ## Acceptance criteria
 
-- [ ] Daily session, Random Practice and Monthly Review spelling exercises show a read-only
+- [x] Daily session, Random Practice and Monthly Review spelling exercises show a read-only
       answer field and the in-app QWERTY keyboard (26 letters, Backspace, Check/confirm) instead
       of letter tiles; no system keyboard opens and no tile UI remains.
-- [ ] Every spelling exercise in every session context uses the same input rules: empty submit
+- [x] Every spelling exercise in every session context uses the same input rules: empty submit
       is a no-op; answer is trimmed and case-insensitive; wrong submit produces the existing
       first-letter/meaning hint and 3-miss reveal flow; retry clears the typed answer; correct
       submit awards the same XP/attempt accounting and advances as before.
-- [ ] The keyboard is disabled during feedback; hardware letters/Backspace/Enter work while
+- [x] The keyboard is disabled during feedback; hardware letters/Backspace/Enter work while
       active; pointer keys keep focus; modifier shortcuts are ignored; accessibility labels are
       present.
-- [ ] The internal mode id `spellingBuilder` and session payload/attempt shape stay compatible;
+- [x] The internal mode id `spellingBuilder` and session payload/attempt shape stay compatible;
       `SpellingExercise` no longer carries letter tiles/distractors; timed challenge and topic
       exam keyboard behavior is unchanged.
-- [ ] Both locales carry the typed-spelling mode label, prompt and confirm copy with key parity;
+- [x] Both locales carry the typed-spelling mode label, prompt and confirm copy with key parity;
       no phrase/space key is added (tracked in backlog 07).
-- [ ] Tests cover builder/check/hint behavior, the session host keyboard flow and copy; no API,
+- [x] Tests cover builder/check/hint behavior, the session host keyboard flow and copy; no API,
       schema or migration change.
 
 ## Test plan
@@ -154,3 +154,26 @@ Multi-word phrases and a space key (backlog item 07); converting other practice 
 input; changing challenge/exam keyboard behavior; dictation, character/creation or admin/profile
 inputs; changing the session engine, XP, hints ladder, scheduler, completion rules, session
 payload, APIs, schema or migrations; adding a virtual keyboard to non-spelling screens.
+
+## Verification
+
+**Unit / page mode.** `src/page/test/modes/exercises.test.ts` covers the typed spelling
+exercise (no `tiles` property, answer/firstLetter shape, trimmed/case-insensitive string check,
+empty/whitespace and wrong answers rejected, wrong answer-kind rejected, deterministic builder
+without random distractors, first-letter hint preserved). `src/page/test/domain/
+spellingKeyboardCopy.test.ts` asserts both locales carry “Spell the word”/“拼写单词”, the typed
+keyboard prompt/label/Check copy and the unchanged first-letter hint, with no letter-tile prompt;
+`src/page/test/i18n/keys.test.ts` keeps locale key parity.
+
+**Page/build.** Full page suite passed: `pnpm exec vitest run page/test` — 46 files, 372 tests.
+`pnpm typecheck`, `pnpm build` and `pnpm build:portal` pass, guarding `SpellingExerciseView`,
+its read-only input attributes, shared `SpellingKeyboard`/`useSpellingKeys` reuse, retry reset,
+`SessionExerciseScreen` empty-answer guard and removal of the tile component/CSS. The manual
+phone/tablet/desktop check of Daily session, Random Practice and Monthly Review (keyboard flow,
+hints/retry/reveal, no system keyboard, unchanged challenge/exam) was not run in this
+environment.
+
+**Docs.** `docs/prd/20-PRD-Practice.md`, `docs/prd/21-PRD-DailySession.md` and
+`docs/develop/page.md` describe typed spelling with the shared in-app keyboard everywhere, the
+preserved `spellingBuilder` mode id and unchanged attempt ladder; docs/script tests and link
+checks passed.

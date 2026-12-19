@@ -21,7 +21,11 @@ every practice session unless a module says otherwise.
 1. **Picture match** — illustration → pick the English word.
 2. **Word → meaning** — English word → pick the short meaning in the current UI
    language (`meaningZh` in zh mode, `meaningEn` in en mode; 3–4 options).
-3. **Spelling builder** — drag letter tiles to spell the English word.
+3. **Spelling builder** — type the English word with the in-app virtual keyboard
+   (feature 65; the legacy mode id stays `spellingBuilder`). The answer field is read-only so the
+   system keyboard never opens; the keyboard offers the 26 letters, Backspace and Check, and
+   physical letter/Backspace/Enter keys work too. Answers are trimmed and case-insensitive; an
+   empty submit does nothing.
 4. **Fill the blank** — English sentence with a missing word; choose or build the
    missing word.
 5. **Listen & choose** — hear the English word → pick the matching picture or word.
@@ -64,8 +68,8 @@ A day is complete only when all three are done; the card grants no extra reward.
 - Every wrong tap increments `wrongCount` and applies the SM-2-lite penalty.
 - XP: first-try correct **+2**; correct after a hint **+1**; revealed answer **0**.
 - A correct answer after any hint still increments `correctCount`.
-- The submitted answer stays visible during feedback: a built word remains in its
-  slots and a chosen option keeps its highlight. A retry clears the spelling board.
+- The submitted answer stays visible during feedback: a typed spelling remains in its
+  answer field and a chosen option keeps its highlight. A retry clears the typed spelling.
 
 ## 5.4 Session End
 

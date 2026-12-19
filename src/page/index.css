@@ -2731,72 +2731,25 @@ a:focus-visible,
   margin: 0 0 14px;
 }
 
-/* Spelling board ---------------------------------------------------------- */
+/* Spelling exercise ------------------------------------------------------- */
 
-.spelling-board {
-  margin-top: 8px;
-}
-
-.spelling-hint {
+.spelling-exercise .spelling-hint {
+  margin: 6px 0 0;
+  text-align: center;
   color: var(--muted);
   font-size: 12px;
 }
 
-.letter-slots {
-  display: flex;
-  justify-content: center;
-  gap: 7px;
-  margin: 22px 0;
+.spelling-exercise .challenge-form {
+  margin: 12px auto 0;
 }
 
-.letter-slot {
-  width: 43px;
-  height: 50px;
-  border-bottom: 3px solid #c9c1d2;
+.spelling-exercise .challenge-input {
+  width: 100%;
 }
 
-.letter-bank {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-
-.letter-tile {
-  width: 47px;
-  height: 47px;
-  border: 1px solid #d8d2df;
-  border-radius: 12px;
-  background: white;
-  box-shadow: 0 4px 0 #ddd8e3;
-  font-size: 18px;
-  font-weight: 900;
-  cursor: pointer;
-}
-
-.letter-slot + .letter-tile,
-.letter-slots .letter-tile {
-  padding: 0;
-  border: 0;
-  border-bottom: 3px solid #c9c1d2;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  font-size: 22px;
-}
-
-.letter-tile:disabled {
-  opacity: 0.25;
-  transform: translateY(3px);
-  box-shadow: none;
-}
-
-.letter-slots .letter-tile:disabled,
-.letter-slots .letter-tile-placed {
-  opacity: 1;
-  transform: none;
-  color: var(--purple);
-  cursor: pointer;
+.spelling-exercise .spelling-keyboard {
+  margin: 10px auto 0;
 }
 
 /* Feedback ---------------------------------------------------------------- */
@@ -4600,21 +4553,6 @@ img.buddy-stage {
 
   .intro-card .button {
     width: 100%;
-  }
-
-  .letter-slots {
-    gap: 4px;
-  }
-
-  .letter-slot {
-    width: 34px;
-    height: 43px;
-  }
-
-  .letter-slots .letter-tile {
-    width: 34px;
-    height: 43px;
-    font-size: 19px;
   }
 
   .picture-options {

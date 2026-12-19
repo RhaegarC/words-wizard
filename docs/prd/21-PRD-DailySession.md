@@ -9,7 +9,7 @@ A daily session is about **10 minutes** and contains **five new words, and no
 more for that local day**:
 
 - **Five new words**, each with a word-introduction card followed by **one
-  spelling-building exercise**.
+  typed spelling exercise** (in-app keyboard).
 - Then a **Comprehensive Practice** block: one randomly chosen non-spelling mode
   per word, with the mode pairings and exercise order shuffled.
 - Maximum **15 screens** (5 × (1 intro + 1 spelling) + 5 × 1). With no English
@@ -53,7 +53,7 @@ Detail. The target word, IPA, image, and audio are always present.
   instead of new ones, so the same five can be practised again until the next local day. They
   carry no introduction card. If today's words are in another pack or topic, the day is **all
   caught up**.
-- Mode assignment: the spelling builder for each new or repeat entry, then one random
+- Mode assignment: the typed spelling builder for each new or repeat entry, then one random
   non-spelling mode per word in a shuffled comprehensive block; deterministic per
   session. The result aggregates both attempts under the word's single row.
 

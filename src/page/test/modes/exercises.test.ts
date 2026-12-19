@@ -281,49 +281,25 @@ describe("word to meaning", () => {
 })
 
 describe("spelling builder", () => {
-  it("offers every answer letter plus one to three distractors", () => {
+  it("builds a typed spelling exercise without letter tiles", () => {
     const target = makeWord("banana", { text: "banana" })
-    const words = wordSet(target, 5)
-    const counts = new Map<string, number>()
-
-    for (let index = 0; index < 20; index += 1) {
-      const exercise = buildExercise(
-        "spellingBuilder",
-        context(target, words, { seed: `s${index}` }),
-      )
-
-      if (exercise.mode !== "spellingBuilder") {
-        throw new Error("expected spelling")
-      }
-
-      const extra = exercise.tiles.length - target.text.length
-
-      expect(extra).toBeGreaterThanOrEqual(1)
-      expect(extra).toBeLessThanOrEqual(3)
-      counts.set(`${extra}`, (counts.get(`${extra}`) ?? 0) + 1)
-    }
-
-    expect(counts.size).toBeGreaterThan(1)
-  })
-
-  it("keeps duplicate letters as separate tiles", () => {
-    const target = makeWord("ball", { text: "ball" })
     const exercise = buildExercise(
       "spellingBuilder",
-      context(target, wordSet(target, 3)),
+      context(target, wordSet(target, 5)),
     )
+
+    expect(exercise.mode).toBe("spellingBuilder")
 
     if (exercise.mode !== "spellingBuilder") {
       throw new Error("expected spelling")
     }
 
-    expect(exercise.tiles.filter((tile) => tile.letter === "l")).toHaveLength(2)
-    expect(new Set(exercise.tiles.map((tile) => tile.id)).size).toBe(
-      exercise.tiles.length,
-    )
+    expect(exercise.answer).toBe("banana")
+    expect(exercise.firstLetter).toBeNull()
+    expect(exercise).not.toHaveProperty("tiles")
   })
 
-  it("checks the assembled letters, not the tile identity", () => {
+  it("checks trimmed, case-insensitive typed answers and rejects empty or wrong ones", () => {
     const target = makeWord("cat", { text: "cat" })
     const exercise = buildExercise(
       "spellingBuilder",
@@ -332,32 +308,50 @@ describe("spelling builder", () => {
 
     expect(
       checkAnswer("spellingBuilder", exercise, {
-        kind: "letters",
-        letters: ["c", "a", "t"],
+        kind: "spelling",
+        answer: "cat",
       }),
     ).toBe(true)
     expect(
       checkAnswer("spellingBuilder", exercise, {
-        kind: "letters",
-        letters: ["c", "a"],
+        kind: "spelling",
+        answer: "  CAT  ",
+      }),
+    ).toBe(true)
+    expect(
+      checkAnswer("spellingBuilder", exercise, {
+        kind: "spelling",
+        answer: "ca",
       }),
     ).toBe(false)
     expect(
       checkAnswer("spellingBuilder", exercise, {
-        kind: "letters",
-        letters: ["t", "a", "c"],
+        kind: "spelling",
+        answer: "tac",
+      }),
+    ).toBe(false)
+    expect(
+      checkAnswer("spellingBuilder", exercise, {
+        kind: "spelling",
+        answer: "   ",
+      }),
+    ).toBe(false)
+    expect(
+      checkAnswer("spellingBuilder", exercise, {
+        kind: "choice",
+        optionId: "x",
       }),
     ).toBe(false)
   })
 
-  it("is deterministic for the same seed", () => {
+  it("is deterministic for the same seed without random distractors", () => {
     const target = makeWord("cat", { text: "cat" })
     const words = wordSet(target, 3)
 
     expect(
       buildExercise("spellingBuilder", context(target, words, { seed: "x" })),
     ).toEqual(
-      buildExercise("spellingBuilder", context(target, words, { seed: "x" })),
+      buildExercise("spellingBuilder", context(target, words, { seed: "y" })),
     )
   })
 })
@@ -592,7 +586,7 @@ describe("hint level 1", () => {
 
     expect(hinted.firstLetter).toBe("b")
     expect(hinted.answer).toBe("bag")
-    expect(hinted.tiles).toEqual(exercise.tiles)
+    expect(hinted).not.toHaveProperty("tiles")
   })
 
   it("reveals only the first letter for fill the blank", () => {
