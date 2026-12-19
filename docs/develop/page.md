@@ -156,6 +156,10 @@ for `dictation-detail`; the detail page adds a top-left back button to
 The Profile title block, `UpdateStatusSlot` and the tab strip are wrapped in `.settings-sticky`
 (`position: sticky; top: 0` with an opaque background and `z-index: 15`), so they stay visible
 while the active tab panel scrolls on desktop and phone; the slot renders nothing when empty.
+`AppShell` marks the settings route with `content-settings`, which removes the content slot's
+vertical auto margin and top padding, hides the mobile brand row, and disables the screen-in
+animation there, so the sticky block stays at the same top position across tab switches and
+short/long tabs.
 
 - **User Info:** one labelled two-column grid (`.settings-table` with `role="table"/"row"/
   "rowheader"/"cell"`) replaces the old cards. Rows are Profile photo, Language, Topic and
@@ -173,8 +177,8 @@ while the active tab panel scrolls on desktop and phone; the slot renders nothin
   list (`saveChallenge` → challenges; `saveDictation`/`deleteDictation` → dictations);
   `configureProgressProvider` clears the cache on sign-out/provider replacement and `AuthProvider`
   clears it when the OID changes; a full reload starts empty (no browser storage). Initial errors
-  offer Retry; an error on Load more leaves the cached rows and cursor in place for retry; the
-  challenge empty state links to the Practice hub.
+  offer Retry; an error on Load more leaves the cached rows and cursor in place for retry. The
+  challenge empty state shows only its message in the Profile tab (no shortcut button).
 - **Badges:** `BadgeShelf` renders only earned badges via `earnedBadgeGroups` (feature 71): medal
   categories with at least one earned medal and trophies for completed topics only, with no
   header; zero earned badges shows `badges.empty`. The old Badges title link and `BadgesScreen`
@@ -402,8 +406,9 @@ panel padding and keyboard key height (44px touch target) while preserving the f
 
 For typed-spelling modes, `ExerciseFeedback`
 (`src/page/components/exerciseFeedback.ts`) carries the title, detail and current action
-(Next/Finish, Try again, Got it) from `SessionExerciseScreen`. `SpellingExerciseView` renders the
-feedback line above the keyboard and passes the action to `SpellingKeyboard`, whose bottom row
+(Next/Finish, Try again, Got it) from `SessionExerciseScreen`. `SpellingExerciseView` always
+renders the feedback slot at a fixed height above the keyboard (empty until feedback) and passes
+the action to `SpellingKeyboard`, whose bottom row
 keeps Space and Check and adds the `spelling-key-action` key beside them; the keyboard stays
 disabled during feedback except for that action, so the existing hint ladder, retry clearing and
 submit rules are unchanged. Choice modes keep the existing `.feedback` panel under the options;

@@ -103,6 +103,7 @@ export function AppShell({
   const active = activeNav(route)
   const hideChip = hidesProfileChip(route.id)
   const compactPractice = isCompactPracticeRoute(route.id)
+  const settingsPage = route.id === "settings"
   const photo =
     auth.config === null
       ? null
@@ -156,7 +157,13 @@ export function AppShell({
 
       <main
         key={routeKey}
-        className={compactPractice ? "content content-compact-practice" : "content"}
+        className={[
+          "content",
+          compactPractice ? "content-compact-practice" : "",
+          settingsPage ? "content-settings" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
       >
         <div
           className={
