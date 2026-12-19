@@ -6,12 +6,16 @@ import {
 } from "@shared/dictation"
 
 import { progressProvider } from "../api/provider"
-import { DictationPhoto } from "../components/DictationPhoto"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
+import { DictationPhoto } from "./DictationPhoto"
 
-/** Feature 43: the owner's saved dictations, newest first, keyset paged. */
-export function DictationsScreen() {
+/**
+ * Feature 64: the owner's saved dictations embedded in the Profile Dictations
+ * tab. The component mounts only when its tab is active, so the first page is
+ * requested on tab open and never while the tab is hidden.
+ */
+export function DictationHistory() {
   const { t, locale } = useLocale()
   const { navigate } = useRouter()
   const [items, setItems] = useState<readonly DictationSummary[]>([])
@@ -19,9 +23,13 @@ export function DictationsScreen() {
   const [ready, setReady] = useState(false)
   const [error, setError] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let active = true
+
+    setReady(false)
+    setError(false)
 
     progressProvider
       .listDictations()
@@ -44,7 +52,7 @@ export function DictationsScreen() {
     return () => {
       active = false
     }
-  }, [])
+  }, [reloadKey])
 
   const loadMore = async () => {
     if (cursor === null || loadingMore) return
@@ -55,7 +63,7 @@ export function DictationsScreen() {
       const page = await progressProvider.listDictations(cursor)
       setItems((current) => [...current, ...page.items])
       setCursor(page.nextCursor)
-    } catch (caught) {
+    } catch (caught: unknown) {
       console.error("[dictation] Could not load more history", caught)
       setError(true)
     } finally {
@@ -70,34 +78,34 @@ export function DictationsScreen() {
 
   if (!ready) {
     return (
-      <section className="word-page">
+      <div className="settings-history">
         <p role="status" className="session-loading">
           {t("common.loading")}
         </p>
-      </section>
+      </div>
     )
   }
 
   if (error && items.length === 0) {
     return (
-      <section className="word-page">
+      <div className="settings-history">
         <p role="alert">{t("dictationReview.loadError")}</p>
         <button
           type="button"
           className="button primary"
-          onClick={() => window.location.reload()}
+          onClick={() => setReloadKey((key) => key + 1)}
         >
           {t("common.retry")}
         </button>
-      </section>
+      </div>
     )
   }
 
   return (
-    <section className="word-page">
+    <div className="settings-history">
       <header>
         <span className="eyebrow">{t("dictationReview.cardTitle")}</span>
-        <h2>{t("dictationReview.title")}</h2>
+        <h3>{t("dictationReview.title")}</h3>
         <p>{t("dictationReview.lead")}</p>
       </header>
 
@@ -150,6 +158,6 @@ export function DictationsScreen() {
             : t("dictationReview.loadMore")}
         </button>
       )}
-    </section>
+    </div>
   )
 }

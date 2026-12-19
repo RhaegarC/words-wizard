@@ -62,7 +62,7 @@ export function DictationDetailScreen({
 
     try {
       await progressProvider.deleteDictation(dictationId)
-      navigate({ id: "dictations" })
+      navigate({ id: "settings", tab: "dictations" })
     } catch (caught) {
       console.error("[dictation] Could not delete the record", caught)
       setDeleteError(true)
@@ -91,7 +91,7 @@ export function DictationDetailScreen({
         <button
           type="button"
           className="button secondary"
-          onClick={() => navigate({ id: "dictations" })}
+          onClick={() => navigate({ id: "settings", tab: "dictations" })}
         >
           {t("dictationReview.back")}
         </button>

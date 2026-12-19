@@ -725,8 +725,11 @@ describe("timed challenge", () => {
         })
         return response
       },
-      "GET /v1/me/challenges": () => ({ items: [challenge], nextCursor: "next" }),
-      "GET /v1/me/challenges?before=next": () => ({
+      "GET /v1/me/challenges?limit=10": () => ({
+        items: [challenge],
+        nextCursor: "next",
+      }),
+      "GET /v1/me/challenges?limit=10&before=next": () => ({
         items: [],
         nextCursor: null,
       }),
@@ -743,5 +746,38 @@ describe("timed challenge", () => {
       items: [],
       nextCursor: null,
     })
+  })
+})
+
+describe("dictation history paging", () => {
+  it("requests ten records per page and carries the before cursor", async () => {
+    const page = {
+      items: [
+        {
+          id: "dictation-1",
+          wordCount: 3,
+          photo: { contentType: "image/png", bytes: 10 },
+          createdAt: NOW,
+        },
+      ],
+      nextCursor: "next",
+    }
+    const { client, provider } = makeProvider({
+      "GET /v1/me/dictations?limit=10": () => page,
+      "GET /v1/me/dictations?limit=10&before=next": () => ({
+        items: [],
+        nextCursor: null,
+      }),
+    })
+
+    await expect(provider.listDictations()).resolves.toEqual(page)
+    await expect(provider.listDictations("next")).resolves.toEqual({
+      items: [],
+      nextCursor: null,
+    })
+    expect(client.request).toHaveBeenCalledWith("/v1/me/dictations?limit=10")
+    expect(client.request).toHaveBeenCalledWith(
+      "/v1/me/dictations?limit=10&before=next",
+    )
   })
 })

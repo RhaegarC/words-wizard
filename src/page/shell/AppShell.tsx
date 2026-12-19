@@ -135,7 +135,7 @@ export function AppShell({
         <button
           type="button"
           className="mini-profile"
-          onClick={() => navigate({ id: "settings" })}
+          onClick={() => navigate({ id: "settings", tab: "user" })}
           aria-current={route.id === "settings" ? "page" : undefined}
         >
           {photo !== null ? (

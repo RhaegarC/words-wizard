@@ -30,10 +30,12 @@
 
 ## 7.11 Dictation Review
 
-- **Child and parent:** Profile links to **Dictations**. The list is newest first, 20 per page
-  with **Load more**, showing the date, the topic title in the UI language, the word count and a
-  private-photo thumbnail. A detail shows the ordered word snapshot beside the photo and offers
-  **Delete this dictation**. The owner's delete removes the row first, then the R2 object
+- **Child and parent:** Profile has a **Dictations** tab embedding the list, newest first, 10 per
+  page with **Load more**, loaded lazily when the tab opens. Each row shows the date, the topic
+  title in the UI language, the word count and a private-photo thumbnail. A detail
+  (`#/dictations/:id`) shows the ordered word snapshot beside the photo and offers **Delete this
+  dictation**; its back action returns to the Dictations tab. Old `#/dictations` links redirect to
+  the tab. The owner's delete removes the row first, then the R2 object
   best-effort; the operator prefix cleanup is the backstop. An empty history points to the Practice
   hub.
 - **Staff:** the admin portal gains a read-only **Dictations** section. Search a child by character

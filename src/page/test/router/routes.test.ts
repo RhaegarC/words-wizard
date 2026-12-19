@@ -9,10 +9,50 @@ describe("parseHash / buildHash", () => {
     }
   })
 
-  it("opens the badges page from the Profile title", () => {
-    expect(buildHash({ id: "badges" })).toBe("#/badges")
-    expect(parseHash("#/badges")).toEqual({ id: "badges" })
-    expect(parentOf({ id: "badges" })).toEqual({ id: "settings" })
+  it("builds and parses the five URL-synced Profile tabs", () => {
+    for (const tab of [
+      "user",
+      "dictations",
+      "challenges",
+      "badges",
+      "about",
+    ] as const) {
+      expect(buildHash({ id: "settings", tab })).toBe(
+        `#/settings?tab=${tab}`,
+      )
+      expect(parseHash(`#/settings?tab=${tab}`)).toEqual({
+        id: "settings",
+        tab,
+      })
+    }
+
+    expect(parseHash("#/settings")).toEqual({ id: "settings", tab: "user" })
+    expect(parseHash("#/settings/")).toEqual({
+      id: "settings",
+      tab: "user",
+    })
+    expect(parseHash("#/settings?tab=bogus")).toEqual({
+      id: "settings",
+      tab: "user",
+    })
+    expect(parentOf({ id: "settings", tab: "badges" })).toEqual({
+      id: "home",
+    })
+  })
+
+  it("redirects old list and badge hashes to Profile tabs", () => {
+    expect(parseHash("#/dictations")).toEqual({
+      id: "settings",
+      tab: "dictations",
+    })
+    expect(parseHash("#/challenges")).toEqual({
+      id: "settings",
+      tab: "challenges",
+    })
+    expect(parseHash("#/badges")).toEqual({
+      id: "settings",
+      tab: "badges",
+    })
   })
 
   it("builds the canonical hash for every route", () => {
@@ -108,16 +148,19 @@ describe("parseHash / buildHash", () => {
     expect(parentOf(summary)).toEqual({ id: "session-free" })
   })
 
-  it("builds and parses the dictation review routes", () => {
-    expect(buildHash({ id: "dictations" })).toBe("#/dictations")
-    expect(parseHash("#/dictations")).toEqual({ id: "dictations" })
-
+  it("keeps dictation detail and returns it to the Dictations tab", () => {
     const detail = { id: "dictation-detail" as const, dictationId: "dictation-1" }
     expect(buildHash(detail)).toBe("#/dictations/dictation-1")
     expect(parseHash("#/dictations/dictation-1")).toEqual(detail)
 
-    expect(parentOf(detail)).toEqual({ id: "dictations" })
-    expect(parentOf({ id: "dictations" })).toEqual({ id: "settings" })
+    expect(parentOf(detail)).toEqual({
+      id: "settings",
+      tab: "dictations",
+    })
+    expect(parseHash("#/dictations")).toEqual({
+      id: "settings",
+      tab: "dictations",
+    })
   })
 
   it("rejects the removed per-pack random-practice hashes", () => {
@@ -221,9 +264,10 @@ describe("parseHash / buildHash", () => {
       id: "session-challenge",
     })
 
-    expect(buildHash({ id: "challenges" })).toBe("#/challenges")
-    expect(parseHash("#/challenges")).toEqual({ id: "challenges" })
-    expect(parentOf({ id: "challenges" })).toEqual({ id: "settings" })
+    expect(parseHash("#/challenges")).toEqual({
+      id: "settings",
+      tab: "challenges",
+    })
   })
 
   it("carries the settings origin through the topic picker", () => {
@@ -236,6 +280,7 @@ describe("parseHash / buildHash", () => {
     })
     expect(parentOf({ id: "topics", from: "settings" })).toEqual({
       id: "settings",
+      tab: "user",
     })
   })
 

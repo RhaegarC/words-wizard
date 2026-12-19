@@ -123,6 +123,7 @@ export const config = {
 | 33 | Random Practice (Mission 9, feature 62) | Free Practice is renamed **Random Practice**: the hub card opens a landing with **Start** and **Back to practice**, and the old one-pack picker is removed. It unlocks when the current topic has at least **two fully-introduced packs** (every word has a pack-introduction row); the pool is every introduced and learned word in all completed packs of the current topic. Each run samples up to **8 distinct words** uniformly at random and builds one puzzle per available mode for each — **8 × 5 = 40 puzzles** in one pure-shuffled deck, or **32** without an English voice (listen & choose dropped; the feature stays enabled). Every puzzle is one real attempt under normal session accounting: **8 progress rows**, no `word.learned`, answer XP +2/+1, completion +5, mastery +10 once per word, and normal streak/Care Token/badge updates; `kind = 'free'` and the internal `session-free*` routes stay, with no schema, API or migration change. |
 | 34 | Daily tasks (Mission 9, feature 59) | Home shows three tasks per fixed **UTC+8** day, derived from existing rows with no new table: **New words or Random Practice** (a completed daily session `kind = 'daily'`, or a completed Random Practice run `kind = 'free'` only when every live pack word of the current topic is introduced), **Dictation** (a saved dictation record), and **Timed challenge** (a completed challenge with at least one answer). Each row has a shortcut and mark; the header shows `x/3`, all three done shows a completed state, and no extra reward is granted. `GET /v1/me/daily-tasks` returns `day`, the three booleans, `completedCount`, `done` and `noNewWords`; deleting a dictation stops counting; zero-answer challenges never count. |
 | 35 | Daily-task streak (Mission 9, feature 60) | The streak is now a strict **daily-task streak**: a streak day is a fixed **UTC+8** day with all three daily tasks of feature 59 complete. Current streak is consecutive complete days ending today or yesterday (0 if older); best streak is the longest ever; no 7-day grace and no Care Token freeze cover (freeze changes buddy dormancy `frozenDays` only). Migration `0008_daily_task_streak` drops `profiles.streak_count`/`best_streak`/`last_streak_date` and adds `daily_streak_count`, `daily_best_streak` and `daily_last_complete_date`, starting every profile at 0/0/null with no backfill. Saving the day's third task (daily or Random Practice session commit, dictation save, challenge commit with answers) advances the streak atomically in the same D1 batch using the pure `advanceDailyStreak` helper, checking only that activity's day; same-day saves are idempotent, consecutive days add one, a gap resets to 1. Session commit payloads no longer send or accept streak fields; `GET /v1/me` returns effective `streakCount` and `bestStreak`. The old 3/7/30 streak medals and copy are replaced by six ordered streak tiers at 7/14/30/90/180/365 best-streak days (18 medals total, 23 badges with five topic trophies). |
+| 36 | Profile tabs (Mission 10, feature 64) | Profile (`#/settings`) becomes five URL-synced tabs — User Info, Dictations, Challenges, Badges and About — addressed as `#/settings?tab=user|dictations|challenges|badges|about` (default/unknown `user`). Old `#/dictations`, `#/challenges` and `#/badges` hashes redirect to the matching tab; `#/dictations/:id` stays a detail route returning to the Dictations tab. Dictations and Challenges embed their owner histories, newest first, 10 per page via `limit=10`, loading the first page only when the tab becomes active and more on Load more. User Info holds photo/avatar (saving stays on User Info), language, topic and account; Badges embeds the shelf (no standalone page/title link); About holds versions, licence and legacy import; update status sits above the tabs. No API/schema change. |
 
 **Additional v0.3 decisions:**
 
@@ -191,24 +192,24 @@ reporting. There is no aggregate view across users.
 | 14 | **Sleepy / Sleeping** | Gentle wake screen + how to wake | Auto when `state !== 'awake'` | MVP |
 | 15 | **Monthly Review Intro** | "20 words want a visit" | Home card, when due | MVP |
 | 16 | **Monthly Review Summary** | Strong vs needs-a-look counts | End of Monthly Review | MVP |
-| 17 | **Profile** | Locale toggle, photo, topic, badges link, sign out | Top-right profile link or sidebar mini-profile | MVP |
+| 17 | **Profile** | Five tabs: User Info (locale, photo, topic, account), Dictations, Challenges, Badges, About | Top-right profile link or sidebar mini-profile | Mission 10 |
 | 18 | **Tricky Words** | Auto-populated from mistakes | Home card or Profile | Phase 2 |
 | 19 | **Facilitator Panel** | Focus list, custom words, import | Profile (gated) | Phase 3 |
 | 20 | **Practice Hub** | Choose Daily session, Dictation, Timed challenge, Random Practice, or Topic Exam | Practice nav | Mission 4 |
 | 21 | **Random Practice** | Rules (8 words × all 5 modes = 40 puzzles; 32 without an English voice) with Start and Back to practice, then a shuffled word × mode run | Practice hub | Mission 9 |
 | 22 | **Exam Part** | Typed spelling, one clean attempt per word | Practice hub / resume | Mission 4 |
 | 23 | **Exam Summary** | Parts passed, topic status, newly earned badges | End of exam | Mission 4 |
-| 24 | **Badges** | Medals by category and one trophy per topic | Link beside the Profile title | Mission 4 |
+| 24 | **Badges** | Medals by category and one trophy per topic | Profile → Badges tab | Mission 10 |
 | 25 | **Dictation** | Instructions, clue level and Start; up to 30 learned words | Practice hub | Mission 5 |
 | 26 | **Dictation Run** | Three readings, a 5-second countdown, Next; no spelling shown | Dictation | Mission 5 |
 | 27 | **Dictation Summary** | Completion and the required photo | End of run | Mission 5 |
-| 28 | **Dictations** | The owner's saved records, newest first, with Load more | Profile | Mission 5 |
+| 28 | **Dictations** | The owner's saved records, newest first, 10 per page with lazy Load more | Profile → Dictations tab | Mission 10 |
 | 29 | **Dictation Detail** | Ordered words beside the private photo; owner delete | Dictations | Mission 5 |
 | 30 | **Staff Dictations** | Child search and read-only review of records and photos | Portal sidebar | Mission 5 |
 | 31 | **Timed Challenge** | Rules (60s, +5/-3, read once) and Start | Practice hub | Mission 7 |
 | 32 | **Challenge Run** | Clock, picture/meaning clue, in-app keyboard, feedback | Timed Challenge | Mission 7 |
 | 33 | **Challenge Summary** | Correct/incorrect, time played, XP, newly earned badges, save state | End of run | Mission 7 |
-| 34 | **Challenges** | The owner's challenge history, newest first, with Load more | Profile | Mission 7 |
+| 34 | **Challenges** | The owner's challenge history, newest first, 10 per page with lazy Load more | Profile → Challenges tab | Mission 10 |
 
 There is no profile switcher in v1.
 
@@ -229,14 +230,14 @@ Boot
         ├──> #/session/free ──> exercise ⇄ feedback ──> summary
         ├──> #/session/dictation ──> #/session/dictation/run ──> #/session/dictation/summary
         ├──> #/session/challenge ──> #/session/challenge/run ──> #/session/challenge/summary
-        ├──> #/dictations ──> #/dictations/:id
-        ├──> #/challenges
+        ├──> #/settings?tab=dictations ──> #/dictations/:id
+        ├──> #/settings?tab=challenges
         └──> #/session/exam ──> #/session/exam/part/:index ──> #/session/exam/summary
         ──> #/words?tab=collection | #/words?tab=wordbook ──> #/words/:wordId ──> back
         ──> #/character
         ──> #/review (when due) ──> #/review/summary
-        ──> #/settings (Profile) ──> #/badges (from the title link)
-        ──> #/settings ──> re-customize / locale / sign out
+        ──> #/settings?tab=user|dictations|challenges|badges|about (Profile tabs)
+        ──> #/settings?tab=user ──> locale / topic / photo / sign out
 ```
 
 Hash routes only; no server rewrite. Signing out or a rejected token returns to `[0]`
@@ -264,7 +265,7 @@ Sign-in; it never falls through to Character Creation.
 | Dictation | No English speech voice | "This device has no English voice." | Card disabled with the reason |
 | Dictations | No saved records | "No dictations yet. Start one from the Practice hub." | Link to the Practice hub |
 | Challenges | No saved records | "No challenges yet. Start one from the Practice hub." | Link to the Practice hub |
-| Badges | No badge unlocked | "Your first medal is one session away." | Badges page invites practice |
+| Badges | No badge unlocked | "Your first medal is one session away." | Badges tab invites practice |
 | Speech | No English voice | "Listen is unavailable on this device." | Show IPA; substitute a non-audio mode |
 | Tricky Words (P2) | 0 | "No tricky words yet — nice!" | — |
 

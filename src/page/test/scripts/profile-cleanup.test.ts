@@ -53,32 +53,63 @@ describe("export and diagnostics are gone", () => {
   })
 })
 
-describe("badges have their own page linked from Profile", () => {
-  it("keeps the catalogue on a page and removes the Home card", () => {
+describe("badges live in the Profile Badges tab", () => {
+  it("keeps the catalogue in BadgeShelf and removes the standalone page/link", () => {
     expect(existsSync(join(repoRoot, "src/page/components/BadgeShelf.tsx"))).toBe(
       true,
     )
     expect(
       existsSync(join(repoRoot, "src/page/screens/BadgesScreen.tsx")),
+    ).toBe(false)
+    expect(
+      existsSync(join(repoRoot, "src/page/components/DictationHistory.tsx")),
     ).toBe(true)
+    expect(
+      existsSync(join(repoRoot, "src/page/components/ChallengeHistory.tsx")),
+    ).toBe(true)
+    expect(
+      existsSync(join(repoRoot, "src/page/screens/DictationsScreen.tsx")),
+    ).toBe(false)
+    expect(
+      existsSync(join(repoRoot, "src/page/screens/ChallengesScreen.tsx")),
+    ).toBe(false)
     expect(
       existsSync(join(repoRoot, "src/page/components/BadgeShelfCard.tsx")),
     ).toBe(false)
 
     const settings = read("src/page/screens/SettingsScreen.tsx")
-    expect(settings).toContain('href="#/badges"')
-    expect(settings).not.toContain("BadgeShelf")
+    expect(settings).toContain("BadgeShelf")
+    expect(settings).toContain("DictationHistory")
+    expect(settings).toContain("ChallengeHistory")
+    expect(settings).not.toContain('href="#/badges"')
 
     const home = read("src/page/screens/HomeScreen.tsx")
     expect(home).not.toContain("BadgeShelfCard")
     expect(home).not.toContain('id: "badges"')
     expect(home).not.toContain('className="icon-button"')
 
-    const routes = read("src/page/router/routes.ts")
-    expect(routes).toContain('"badges"')
-
     const app = read("src/page/App.tsx")
-    expect(app).toContain("BadgesScreen")
+    expect(app).not.toContain("BadgesScreen")
+    expect(app).not.toContain("DictationsScreen")
+    expect(app).not.toContain("ChallengesScreen")
+  })
+
+  it("carries all five Profile tab labels in both locales", () => {
+    const en = source("src/page/i18n/locales/en.json")
+    const zh = source("src/page/i18n/locales/zh.json")
+
+    expect(en["settings.tab.user"]).toBe("User Info")
+    expect(en["settings.tab.dictations"]).toBe("Dictations")
+    expect(en["settings.tab.challenges"]).toBe("Challenges")
+    expect(en["settings.tab.badges"]).toBe("Badges")
+    expect(en["settings.tab.about"]).toBe("About")
+    expect(zh["settings.tab.user"]).toBe("用户信息")
+    expect(zh["settings.tab.dictations"]).toBe("听写")
+    expect(zh["settings.tab.challenges"]).toBe("挑战")
+    expect(zh["settings.tab.badges"]).toBe("徽章")
+    expect(zh["settings.tab.about"]).toBe("关于")
+    expect(en["settings.tabsLabel"]).toBeTruthy()
+    expect(zh["settings.tabsLabel"]).toBeTruthy()
   })
 })
 

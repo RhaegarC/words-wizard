@@ -1,6 +1,6 @@
 # Feature 64 — Profile tabs
 
-> Priority: Medium · Mission 10 · **Status: Specced**
+> Priority: Medium · Mission 10 · **Status: In review — [PR #199](https://github.com/RhaegarC/words-wizard/pull/199)**
 > Depends on: 14 (Settings/Profile), 38 (profile link and photo), 42 (dictation history),
 > 53 (challenge history), 57 (badges/Profile cleanup).
 > Blocks: none (feature 66 displays its score in the Profile Challenges tab; land this first or
@@ -103,22 +103,22 @@ may remain unchanged. Shared owner-list logic remains intact.
 
 ## Acceptance criteria
 
-- [ ] Profile renders five tabs in order — User Info, Dictations, Challenges, Badges, About —
+- [x] Profile renders five tabs in order — User Info, Dictations, Challenges, Badges, About —
       with URL-synced `#/settings?tab=…` (default `user`), accessible tab semantics and usable
       mobile/desktop layout.
-- [ ] Old `#/dictations`, `#/challenges` and `#/badges` hashes redirect to the corresponding
+- [x] Old `#/dictations`, `#/challenges` and `#/badges` hashes redirect to the corresponding
       Profile tab; the old Badges header link is gone; dictation detail back returns to the
       Dictations tab.
-- [ ] User Info contains photo/avatar upload/remove, language, topic with Change topic, and
+- [x] User Info contains photo/avatar upload/remove, language, topic with Change topic, and
       account (privacy + sign out); saving the photo stays on User Info with the updated avatar.
-- [ ] Dictations tab embeds the history list: newest first, 10 per page, first request only when
+- [x] Dictations tab embeds the history list: newest first, 10 per page, first request only when
       the tab becomes active, Load more for the next 10, loading/empty/error states, cards open
       detail.
-- [ ] Challenges tab embeds the history list with the same lazy 10-per-page newest-first paging
+- [x] Challenges tab embeds the history list with the same lazy 10-per-page newest-first paging
       and states; no history request happens while the tab is inactive.
-- [ ] Badges tab renders the badge shelf; About contains About copy, app/content versions,
+- [x] Badges tab renders the badge shelf; About contains About copy, app/content versions,
       licence and the Older progress legacy-import card; update status stays above the tabs.
-- [ ] Both locale files carry the new tab labels/copy with key parity; page/router/API tests are
+- [x] Both locale files carry the new tab labels/copy with key parity; page/router/API tests are
       updated; no API/schema change beyond `limit=10` requests.
 
 ## Test plan
@@ -169,3 +169,30 @@ changing dictation review/detail/delete behavior or challenge landing/run behavi
 entry; changing server page-size defaults or history API contracts; adding infinite scroll;
 changing badge definitions/shelf content; removing legacy import; new profile fields, tables or
 migrations.
+
+## Verification
+
+**Unit / route.** `src/page/test/router/routes.test.ts` covers build/parse for all five
+`#/settings?tab=…` tabs, bare `#/settings` and unknown tabs defaulting to `user`, old
+`#/dictations`/`#/challenges`/`#/badges` redirects to their Profile tabs, dictation-detail
+`parentOf` returning the Dictations tab, and topic-picker settings return to User Info.
+`src/page/test/domain/shellChrome.test.ts` keeps the chip hidden on `settings` across tabs;
+`src/page/test/scripts/profile-cleanup.test.ts` asserts `BadgeShelf`, `DictationHistory` and
+`ChallengeHistory` are embedded in Settings, standalone list/badges screens and old title link
+are gone, and all five tab labels exist in both locales. `src/page/test/i18n/keys.test.ts`
+keeps locale key parity.
+
+**API/client.** `src/page/test/api/ApiProgressProvider.test.ts` verifies
+`listChallenges()`/`listDictations()` request `limit=10` and carry the `before` cursor as
+`limit=10&before=…` (returning the paged results).
+
+**Page/build.** Targeted tests (`routes`, `ApiProgressProvider`, `profile-cleanup`, `keys`,
+`shellChrome`) passed (5 files, 62 tests); the full page suite passed (45 files, 371 tests).
+`pnpm typecheck`, `pnpm build` and `pnpm build:portal` pass, guarding the tabbed Settings screen,
+embedded lazy histories, redirects and copy. The manual browser check (tab switching/back/forward,
+lazy request timing, Load more past 10, dictation detail back, photo save staying on User Info,
+Badges and legacy import in About) was not run in this environment.
+
+**Docs.** PRD 50, 22, 23, 10 and 80 Appendix, and `docs/develop/page.md` describe the five tabs,
+URL-synced routes/redirects, lazy 10-per-page history lists, Embedded badges/legacy and photo
+save behavior; `page/test/scripts` and link checks passed.

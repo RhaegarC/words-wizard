@@ -2,6 +2,9 @@ import { useEffect, useState } from "react"
 import { avatarInitials, avatarUrl } from "../avatar"
 
 import { Icon } from "../components/Icon"
+import { BadgeShelf } from "../components/BadgeShelf"
+import { ChallengeHistory } from "../components/ChallengeHistory"
+import { DictationHistory } from "../components/DictationHistory"
 import { LegacyImportCard } from "../components/LegacyImportCard"
 import { UpdateStatusSlot } from "../components/UpdateStatusSlot"
 import { getContentMeta, getTopic } from "../content"
@@ -12,7 +15,9 @@ import { APP_VERSION } from "@shared/app"
 import type { Profile } from "@shared/types"
 import { useLocale } from "../i18n/LocaleProvider"
 import type { Locale } from "../i18n/locale"
+import type { MessageKey } from "../i18n/messages"
 import { useRouter } from "../router/RouterContext"
+import { SETTINGS_TABS, type SettingsTab } from "../router/routes"
 
 type PhotoError = "photo" | "save"
 type LocaleChoice = { id: Locale; label: string }
@@ -22,17 +27,29 @@ const LOCALE_CHOICES: readonly LocaleChoice[] = [
   { id: "zh", label: "中文" },
 ]
 
+const TAB_LABELS: Record<SettingsTab, MessageKey> = {
+  user: "settings.tab.user",
+  dictations: "settings.tab.dictations",
+  challenges: "settings.tab.challenges",
+  badges: "settings.tab.badges",
+  about: "settings.tab.about",
+}
+
 /**
- * Feature 14, consolidated by feature 38. Profile edits the language, photo
- * and topic, shows the badge shelf, opens the legacy import card, and signs
- * out. Feature 57 removed the buddy name/avatar edits so the collection is
- * protected; the buddy can only change by reaching Legendary.
+ * Feature 14, consolidated by feature 38 and tabbed by feature 64. Profile
+ * holds five URL-synced tabs: User Info (language, photo, topic, account),
+ * Dictations and Challenges (lazy paged history), Badges (the badge shelf)
+ * and About (versions, licence and legacy import). Feature 57 removed the
+ * buddy name/avatar edits so the collection is protected; the buddy can only
+ * change by reaching Legendary.
  */
 export function SettingsScreen({
   profile,
+  tab,
   onProfileUpdated,
 }: {
   profile: Profile
+  tab: SettingsTab
   onProfileUpdated: (profile: Profile) => void
 }) {
   const { locale, setLocale, t } = useLocale()
@@ -140,8 +157,8 @@ export function SettingsScreen({
       .then((updated) => {
         onProfileUpdated({ ...profile, ...updated })
         setPhotoFile(null)
+        setPhotoPreview(null)
         setRemovePhoto(false)
-        navigate({ id: "home" })
       })
       .catch((reason: unknown) => {
         console.error("[settings] Could not save the photo", reason)
@@ -163,6 +180,202 @@ export function SettingsScreen({
     })
   }
 
+  const photoCard = (
+    <form
+      className="settings-card"
+      aria-labelledby="settings-photo"
+      onSubmit={(event) => {
+        event.preventDefault()
+        savePhoto()
+      }}
+      noValidate
+    >
+      <header>
+        <Icon name="user" />
+        <div>
+          <h3 id="settings-photo">{t("settings.photo")}</h3>
+          <p>{t("settings.photoHint")}</p>
+        </div>
+      </header>
+
+      <div className="setting-photo">
+        {photo !== null ? (
+          <img className="setting-photo-preview" src={photo} alt="" />
+        ) : (
+          <span className="setting-photo-preview" aria-hidden="true">
+            {avatarInitials(profile.name)}
+          </span>
+        )}
+        <div className="setting-photo-actions">
+          <label className="button secondary">
+            {photo !== null
+              ? t("settings.changePhoto")
+              : t("settings.choosePhoto")}
+            <input
+              type="file"
+              className="sr-only"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => {
+                choosePhoto(event.target.files?.[0] ?? null)
+                event.target.value = ""
+              }}
+            />
+          </label>
+          {photo !== null ? (
+            <button
+              type="button"
+              className="button secondary"
+              onClick={requestRemovePhoto}
+            >
+              {t("settings.removePhoto")}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <button
+        type="submit"
+        className="button primary"
+        disabled={
+          photoSaving || (!photoFile && !(removePhoto && hasStoredPhoto))
+        }
+      >
+        {photoSaving ? t("create.saving") : t("settings.save")}
+      </button>
+
+      {photoError !== null ? (
+        <p className="form-error" role="alert">
+          {photoError === "photo"
+            ? t("settings.photoError")
+            : t("settings.saveError")}
+        </p>
+      ) : null}
+    </form>
+  )
+
+  const languageCard = (
+    <article className="settings-card" aria-labelledby="settings-language">
+      <header>
+        <Icon name="globe" />
+        <div>
+          <h3 id="settings-language">{t("settings.language")}</h3>
+          <p>{t("settings.languageHint")}</p>
+        </div>
+      </header>
+
+      <div
+        className="language-toggle"
+        role="group"
+        aria-labelledby="settings-language"
+      >
+        {LOCALE_CHOICES.map((choice) => {
+          const selected = locale === choice.id
+
+          return (
+            <button
+              key={choice.id}
+              type="button"
+              className={selected ? "active" : undefined}
+              aria-pressed={selected}
+              disabled={localeSaving}
+              onClick={() => chooseLocale(choice.id)}
+            >
+              {choice.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {localeFailed ? (
+        <p role="alert" className="form-error">
+          {t("settings.localeError")}
+        </p>
+      ) : null}
+    </article>
+  )
+
+  const topicCard = (
+    <article className="settings-card" aria-labelledby="settings-topic">
+      <header>
+        <Icon name="image" />
+        <div>
+          <h3 id="settings-topic">{t("settings.changeTopic")}</h3>
+          <p>{t("settings.currentTopic", { topic: topicTitle })}</p>
+        </div>
+      </header>
+
+      <p className="settings-copy">{t("settings.changeTopicHint")}</p>
+      <button
+        type="button"
+        className="button secondary"
+        onClick={() => navigate({ id: "topics", from: "settings" })}
+      >
+        {t("settings.changeTopic")}
+      </button>
+    </article>
+  )
+
+  const accountCard = (
+    <article className="settings-card" aria-labelledby="settings-account">
+      <header>
+        <Icon name="user" />
+        <div>
+          <h3 id="settings-account">{t("auth.account")}</h3>
+          <p>{t("auth.signedInAs", { name: auth.displayName || "—" })}</p>
+        </div>
+      </header>
+
+      <p className="settings-copy">{t("auth.privacyNotice")}</p>
+      <a
+        className="settings-link"
+        href="./privacy.html"
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t("auth.privacyLink")}
+      </a>
+
+      <button
+        type="button"
+        className="button secondary"
+        onClick={requestSignOut}
+      >
+        {t("auth.signOut")}
+      </button>
+    </article>
+  )
+
+  const aboutCard = (
+    <article className="settings-card" aria-labelledby="settings-about">
+      <header>
+        <Icon name="shield" />
+        <div>
+          <h3 id="settings-about">{t("settings.about")}</h3>
+          <p>{t("settings.aboutBody")}</p>
+        </div>
+      </header>
+
+      <dl className="settings-facts">
+        <div>
+          <dt>{t("settings.appVersion")}</dt>
+          <dd>{APP_VERSION}</dd>
+        </div>
+        <div>
+          <dt>{t("settings.contentVersion")}</dt>
+          <dd>{getContentMeta().contentVersion}</dd>
+        </div>
+      </dl>
+
+      <a
+        className="settings-link"
+        href="https://github.com/RhaegarC/words-wizard/blob/master/LICENSE"
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t("settings.licence")}
+      </a>
+    </article>
+  )
+
   return (
     <section className="settings-page">
       <div className="settings-head">
@@ -170,252 +383,60 @@ export function SettingsScreen({
           <span className="eyebrow">{t("settings.eyebrow")}</span>
           <div className="settings-title-row">
             <h2 className="settings-title">{t("settings.heading")}</h2>
-            <a
-              className="button secondary settings-badges-link"
-              href="#/badges"
-            >
-              {t("badges.title")}
-            </a>
           </div>
         </div>
       </div>
 
       <UpdateStatusSlot />
 
-      <div className="settings-grid">
-        <div className="settings-stack">
-          <article className="settings-card" aria-labelledby="settings-language">
-            <header>
-              <Icon name="globe" />
-              <div>
-                <h3 id="settings-language">{t("settings.language")}</h3>
-                <p>{t("settings.languageHint")}</p>
-              </div>
-            </header>
-
-            <div
-              className="language-toggle"
-              role="group"
-              aria-labelledby="settings-language"
-            >
-              {LOCALE_CHOICES.map((choice) => {
-                const selected = locale === choice.id
-
-                return (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    className={selected ? "active" : undefined}
-                    aria-pressed={selected}
-                    disabled={localeSaving}
-                    onClick={() => chooseLocale(choice.id)}
-                  >
-                    {choice.label}
-                  </button>
-                )
-              })}
-            </div>
-
-            {localeFailed ? (
-              <p role="alert" className="form-error">
-                {t("settings.localeError")}
-              </p>
-            ) : null}
-          </article>
-
-          <article className="settings-card" aria-labelledby="settings-topic">
-            <header>
-              <Icon name="image" />
-              <div>
-                <h3 id="settings-topic">{t("settings.changeTopic")}</h3>
-                <p>{t("settings.currentTopic", { topic: topicTitle })}</p>
-              </div>
-            </header>
-
-            <p className="settings-copy">{t("settings.changeTopicHint")}</p>
-            <button
-              type="button"
-              className="button secondary"
-              onClick={() => navigate({ id: "topics", from: "settings" })}
-            >
-              {t("settings.changeTopic")}
-            </button>
-          </article>
-
-          <article
-            className="settings-card"
-            aria-labelledby="settings-dictations"
+      <nav
+        className="settings-tabs"
+        role="tablist"
+        aria-label={t("settings.tabsLabel")}
+      >
+        {SETTINGS_TABS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`settings-tab-${id}`}
+            className={tab === id ? "active" : undefined}
+            aria-selected={tab === id}
+            aria-controls={`settings-panel-${id}`}
+            onClick={() => navigate({ id: "settings", tab: id })}
           >
-            <header>
-              <Icon name="volume" />
-              <div>
-                <h3 id="settings-dictations">
-                  {t("dictationReview.cardTitle")}
-                </h3>
-                <p>{t("dictationReview.cardBody")}</p>
-              </div>
-            </header>
+            {t(TAB_LABELS[id])}
+          </button>
+        ))}
+      </nav>
 
-            <button
-              type="button"
-              className="button secondary"
-              onClick={() => navigate({ id: "dictations" })}
-            >
-              {t("dictationReview.cardTitle")}
-            </button>
-          </article>
-
-          <article
-            className="settings-card"
-            aria-labelledby="settings-challenges"
-          >
-            <header>
-              <Icon name="flame" />
-              <div>
-                <h3 id="settings-challenges">{t("challenge.cardTitle")}</h3>
-                <p>{t("challenge.cardBody")}</p>
-              </div>
-            </header>
-
-            <button
-              type="button"
-              className="button secondary"
-              onClick={() => navigate({ id: "challenges" })}
-            >
-              {t("challenge.cardTitle")}
-            </button>
-          </article>
-        </div>
-
-        <form
-          className="settings-card"
-          aria-labelledby="settings-photo"
-          onSubmit={(event) => {
-            event.preventDefault()
-            savePhoto()
-          }}
-          noValidate
-        >
-          <header>
-            <Icon name="user" />
-            <div>
-              <h3 id="settings-photo">{t("settings.photo")}</h3>
-              <p>{t("settings.photoHint")}</p>
-            </div>
-          </header>
-
-          <div className="setting-photo">
-            {photo !== null ? (
-              <img className="setting-photo-preview" src={photo} alt="" />
-            ) : (
-              <span className="setting-photo-preview" aria-hidden="true">
-                {avatarInitials(profile.name)}
-              </span>
-            )}
-            <div className="setting-photo-actions">
-              <label className="button secondary">
-                {photo !== null
-                  ? t("settings.changePhoto")
-                  : t("settings.choosePhoto")}
-                <input
-                  type="file"
-                  className="sr-only"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) => {
-                    choosePhoto(event.target.files?.[0] ?? null)
-                    event.target.value = ""
-                  }}
-                />
-              </label>
-              {photo !== null ? (
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={requestRemovePhoto}
-                >
-                  {t("settings.removePhoto")}
-                </button>
-              ) : null}
+      <div
+        role="tabpanel"
+        id={`settings-panel-${tab}`}
+        aria-labelledby={`settings-tab-${tab}`}
+        className="settings-panel"
+      >
+        {tab === "user" ? (
+          <div className="settings-grid">
+            {photoCard}
+            <div className="settings-stack">
+              {languageCard}
+              {topicCard}
+              {accountCard}
             </div>
           </div>
-          <button
-            type="submit"
-            className="button primary"
-            disabled={
-              photoSaving || (!photoFile && !(removePhoto && hasStoredPhoto))
-            }
-          >
-            {photoSaving ? t("create.saving") : t("settings.save")}
-          </button>
-
-          {photoError !== null ? (
-            <p className="form-error" role="alert">
-              {photoError === "photo"
-                ? t("settings.photoError")
-                : t("settings.saveError")}
-            </p>
-          ) : null}
-        </form>
-
-        <LegacyImportCard />
-
-        <article className="settings-card" aria-labelledby="settings-account">
-          <header>
-            <Icon name="user" />
-            <div>
-              <h3 id="settings-account">{t("auth.account")}</h3>
-              <p>{t("auth.signedInAs", { name: auth.displayName || "—" })}</p>
-            </div>
-          </header>
-
-          <p className="settings-copy">{t("auth.privacyNotice")}</p>
-          <a
-            className="settings-link"
-            href="./privacy.html"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t("auth.privacyLink")}
-          </a>
-
-          <button
-            type="button"
-            className="button secondary"
-            onClick={requestSignOut}
-          >
-            {t("auth.signOut")}
-          </button>
-        </article>
-
-        <article className="settings-card" aria-labelledby="settings-about">
-          <header>
-            <Icon name="shield" />
-            <div>
-              <h3 id="settings-about">{t("settings.about")}</h3>
-              <p>{t("settings.aboutBody")}</p>
-            </div>
-          </header>
-
-          <dl className="settings-facts">
-            <div>
-              <dt>{t("settings.appVersion")}</dt>
-              <dd>{APP_VERSION}</dd>
-            </div>
-            <div>
-              <dt>{t("settings.contentVersion")}</dt>
-              <dd>{getContentMeta().contentVersion}</dd>
-            </div>
-          </dl>
-
-          <a
-            className="settings-link"
-            href="https://github.com/RhaegarC/words-wizard/blob/master/LICENSE"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t("settings.licence")}
-          </a>
-        </article>
+        ) : tab === "dictations" ? (
+          <DictationHistory />
+        ) : tab === "challenges" ? (
+          <ChallengeHistory />
+        ) : tab === "badges" ? (
+          <BadgeShelf profile={profile} />
+        ) : (
+          <div className="settings-grid">
+            {aboutCard}
+            <LegacyImportCard />
+          </div>
+        )}
       </div>
 
       {signOutOpen ? (
