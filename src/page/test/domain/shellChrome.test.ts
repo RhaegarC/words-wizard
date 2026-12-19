@@ -6,13 +6,14 @@ import {
 } from "../../shell/chrome"
 
 describe("shell chrome", () => {
-  it("hides the profile chip on Home and the four main pages", () => {
+  it("hides the profile chip on Home, the four main pages and dictation detail", () => {
     for (const routeId of [
       "home",
       "session-hub",
       "words",
       "character",
       "settings",
+      "dictation-detail",
     ] as const) {
       expect(hidesProfileChip(routeId), routeId).toBe(true)
     }
@@ -24,7 +25,6 @@ describe("shell chrome", () => {
       "session-intro",
       "session-exercise",
       "word-detail",
-      "dictation-detail",
       "topics",
       "session-exam",
       "session-exam-part",

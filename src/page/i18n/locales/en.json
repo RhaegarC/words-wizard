@@ -213,6 +213,7 @@
   "badges.earned": "Earned",
   "badges.locked": "Locked",
   "badges.progress": "{current} / {target}",
+  "badges.empty": "No badges yet.",
   "badges.newBadge": "New badge",
 
   "session.introTitle": "Today's session",
@@ -600,6 +601,7 @@
   "settings.save": "Save",
   "settings.saveError": "We couldn't save my buddy. Please try again.",
   "settings.changeTopic": "Change topic",
+  "settings.topic": "Topic",
   "settings.currentTopic": "Current topic: {topic}",
   "settings.noTopic": "No topic chosen yet",
   "settings.changeTopicHint": "Pick a topic. Your words, progress, and unlocks stay as they are.",

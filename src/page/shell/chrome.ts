@@ -11,6 +11,7 @@ const CHIP_HIDDEN_ROUTES: ReadonlySet<Route["id"]> = new Set<Route["id"]>([
   "words",
   "character",
   "settings",
+  "dictation-detail",
 ])
 
 export function hidesProfileChip(routeId: Route["id"]): boolean {

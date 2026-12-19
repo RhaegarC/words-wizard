@@ -7,7 +7,7 @@ import type { ContentBundle } from "@shared/content/types"
 import type { Topic } from "@shared/types"
 
 import { loadContent } from "../../content"
-import { badgeCatalogueFor, badgeCopy, badgeCopyForId } from "../../domain/badgeView"
+import { badgeCatalogueFor, badgeCopy, badgeCopyForId, earnedBadgeGroups } from "../../domain/badgeView"
 import { createTranslator, type Dictionary } from "../../i18n/messages"
 
 function readLocale(locale: "en" | "zh"): Dictionary {
@@ -152,5 +152,42 @@ describe("badgeCopyForId", () => {
       name: "unknown.badge",
       description: "",
     })
+  })
+})
+
+describe("earnedBadgeGroups", () => {
+  it("returns no groups when nothing is earned", () => {
+    expect(earnedBadgeGroups(NO_FACTS)).toEqual({ medals: [], trophies: [] })
+  })
+
+  it("keeps only earned medals under non-empty categories", () => {
+    const groups = earnedBadgeGroups({
+      ...NO_FACTS,
+      wordsLearned: 12,
+      bestStreak: 7,
+    })
+
+    expect(groups.medals.map((group) => group.category)).toEqual([
+      "collection",
+      "streak",
+    ])
+    expect(
+      groups.medals.flatMap((group) =>
+        group.definitions.map((definition) => definition.id),
+      ),
+    ).toEqual(["collection.bronze", "streak.week1"])
+    expect(groups.trophies).toEqual([])
+  })
+
+  it("shows trophies only for completed topics", () => {
+    const groups = earnedBadgeGroups({
+      ...NO_FACTS,
+      completedTopicIds: ["t1"],
+    })
+
+    expect(groups.medals).toEqual([])
+    expect(groups.trophies.map((definition) => definition.topicId)).toEqual([
+      "t1",
+    ])
   })
 })
