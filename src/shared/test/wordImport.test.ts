@@ -57,8 +57,7 @@ describe("previewWordImport", () => {
     expect(preview.invalidTokens).toEqual(["123", "banana?"])
   })
 
-  it("caps new words at 30 without counting skipped/invalid/duplicate tokens", () => {
-    const many = Array.from({ length: WORD_IMPORT_MAX_WORDS + 2 }, () => `w${word}`)
+  it("caps new words at 200 without counting skipped/invalid/duplicate tokens", () => {
     const letters = Array.from({ length: WORD_IMPORT_MAX_WORDS + 3 }, (_, i) => {
       let n = i
       let s = ""
@@ -66,16 +65,15 @@ describe("previewWordImport", () => {
         s = String.fromCharCode(97 + (n % 26)) + s
         n = Math.floor(n / 26) - 1
       } while (n >= 0)
-      return s
+      return `cap${s}`
     })
-    void many
     const input = ["existing", "existing", "123", ...letters].join(" ")
 
-    expect(WORD_IMPORT_MAX_WORDS).toBe(30)
+    expect(WORD_IMPORT_MAX_WORDS).toBe(200)
     const preview = previewWordImport(input, ["existing"])
 
-    expect(preview.words).toHaveLength(30)
-    expect(preview.overflow).toEqual(letters.slice(30))
+    expect(preview.words).toHaveLength(200)
+    expect(preview.overflow).toEqual(letters.slice(200))
     expect(preview.skippedExisting).toEqual(["existing"])
     expect(preview.duplicateInput).toEqual(["existing"])
     expect(preview.invalidTokens).toEqual(["123"])
@@ -92,10 +90,27 @@ describe("previewWordImport", () => {
     expect(preview.duplicateInput).toEqual(["apple"])
   })
 
-  it("splits words into packs of 5 with numbered bilingual titles", () => {
+  it("uses the chosen pack size for preview packs", () => {
+    const preview = previewWordImport(
+      "a, b, c, d, e, f, g",
+      [],
+      6,
+    )
+
+    expect(preview.packs.map((pack) => pack.words.length)).toEqual([6, 1])
+  })
+
+  it("splits words into packs with the chosen size and numbered bilingual titles", () => {
     expect(buildImportPacks(["a", "b", "c", "d", "e", "f", "g"])).toEqual([
       { title: "Pack 1", titleZh: "第 1 包", words: ["a", "b", "c", "d", "e"] },
       { title: "Pack 2", titleZh: "第 2 包", words: ["f", "g"] },
+    ])
+    expect(buildImportPacks(["a", "b", "c", "d", "e", "f", "g"], 6)).toEqual([
+      { title: "Pack 1", titleZh: "第 1 包", words: ["a", "b", "c", "d", "e", "f"] },
+      { title: "Pack 2", titleZh: "第 2 包", words: ["g"] },
+    ])
+    expect(buildImportPacks(["a", "b", "c"], 20)).toEqual([
+      { title: "Pack 1", titleZh: "第 1 包", words: ["a", "b", "c"] },
     ])
     expect(buildImportPacks([])).toEqual([])
   })
@@ -135,7 +150,7 @@ describe("missingColumnsForWord and UPDATE script", () => {
     expect(missingColumnsForWord(word())).toEqual([])
   })
 
-  it("generates one UPDATE words per incomplete word with labels, updated_at and hints", () => {
+  it("generates statements only, with no comments or blank lines", () => {
     const script = generateWordsUpdateScript("draft-topic", "Draft Topic", [
       word({
         id: "w-apple",
@@ -153,32 +168,24 @@ describe("missingColumnsForWord and UPDATE script", () => {
       }),
     ])
 
-    expect(script).toContain(
-      "-- Draft words UPDATE script for topic draft-topic (Draft Topic)",
+    expect(script).toBe(
+      [
+        "UPDATE words SET phonetic = '', examples = '[]', tags = '[]', updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = 'w-apple';",
+        "UPDATE words SET meaning_zh = '', emoji = '', updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = 'w-o''clock';",
+      ].join("\n"),
     )
-    expect(script).toContain(
-      "wrangler d1 execute words-wizard-prd --remote --file=draft-draft-topic-words.sql",
-    )
-    expect(script).toContain("re-download after portal edits")
-    expect(script).not.toContain("-- word: banana")
+    expect(script).not.toContain("--")
+    expect(script).not.toMatch(/^\s*$/m)
+    expect(script.split("\n")).toHaveLength(2)
     expect(script).not.toContain("w-banana")
-    expect(script).toContain("-- word: apple")
-    expect(script).toContain(
-      "UPDATE words SET phonetic = '', examples = '[]', tags = '[]', updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = 'w-apple';",
-    )
-    expect(script).toContain("-- word: o'clock")
-    expect(script).toContain(
-      "UPDATE words SET meaning_zh = '', emoji = '', updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = 'w-o''clock';",
-    )
     expect(script).not.toMatch(/SET[^;]*level/)
     expect(script).not.toMatch(/topics|content_version/)
   })
 
-  it("writes a header-only comment when every word is complete", () => {
+  it("writes an empty script when every word is complete", () => {
     const script = generateWordsUpdateScript("draft-empty", "Empty", [word()])
 
-    expect(script).toContain("-- Draft words UPDATE script")
-    expect(script).not.toContain("UPDATE words")
+    expect(script).toBe("")
   })
 })
 

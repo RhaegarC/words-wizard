@@ -3,7 +3,12 @@ import { useMemo, useState, type FormEvent } from "react"
 import type { AdminTopic } from "../../shared/admin"
 import type { TopicCreatePayload } from "../../shared/adminWrite"
 import {
+  WORD_IMPORT_MAX_PACK_SIZE,
+  WORD_IMPORT_MAX_WORDS,
+  WORD_IMPORT_MIN_PACK_SIZE,
+  WORD_IMPORT_PACK_SIZE,
   buildImportPacks,
+  isValidWordImportPackSize,
   previewWordImport,
 } from "../../shared/wordImport"
 import { saveBlob } from "../download"
@@ -32,8 +37,8 @@ const EMPTY: TopicCreatePayload = {
 /**
  * The topic editor, used for both create and edit. New topics are created as
  * drafts (feature 61): an optional Import words section parses pasted words
- * into a preview and packs of 5, and the saved draft can be edited, downloaded
- * as an UPDATE script, activated or discarded.
+ * into a preview and configurable-sized packs (feature 63), and the saved draft
+ * can be edited, downloaded as an UPDATE script, activated or discarded.
  */
 export function TopicForm({
   route,
@@ -57,20 +62,27 @@ export function TopicForm({
   const [busy, setBusy] = useState(false)
   const [importText, setImportText] = useState("")
   const [removed, setRemoved] = useState<string[]>([])
+  const [packSizeInput, setPackSizeInput] = useState(
+    String(WORD_IMPORT_PACK_SIZE),
+  )
+  const parsedPackSize = Number(packSizeInput)
+  const packSizeValid = isValidWordImportPackSize(parsedPackSize)
+  const packSize = packSizeValid ? parsedPackSize : WORD_IMPORT_PACK_SIZE
+  const packSizeInvalid = !packSizeValid && importText.trim() !== ""
   const existingHeadwords = useMemo(
     () => snapshot.words.map((word) => word.text),
     [snapshot.words],
   )
   const preview = useMemo(() => {
-    const base = previewWordImport(importText, existingHeadwords)
+    const base = previewWordImport(importText, existingHeadwords, packSize)
     const words = base.words.filter((word) => !removed.includes(word))
 
     return {
       ...base,
       words,
-      packs: buildImportPacks(words),
+      packs: buildImportPacks(words, packSize),
     }
-  }, [existingHeadwords, importText, removed])
+  }, [existingHeadwords, importText, packSize, removed])
 
   if (topicId !== null && existing === undefined) {
     return <NotFoundPanel message="That topic does not exist." />
@@ -119,7 +131,9 @@ export function TopicForm({
       if (existing === undefined) {
         const payload: TopicCreatePayload = {
           ...values,
-          ...(preview.words.length === 0 ? {} : { words: preview.words }),
+          ...(preview.words.length === 0
+            ? {}
+            : { words: preview.words, packSize }),
         }
         await api.createTopic(payload, snapshot.contentVersion)
         await refresh()
@@ -311,17 +325,43 @@ export function TopicForm({
             <h2 className="text-sm font-extrabold">Import words (optional)</h2>
             <p className="mt-1 text-xs text-[var(--admin-muted)]">
               Paste words separated by spaces, commas or /. New words are saved
-              as empty draft words in packs of 5.
+              as empty draft words in packs of the size below (default 5).
             </p>
-            <FormField label="Word list">
-              <textarea
-                className={INPUT_CLASS}
-                rows={4}
-                value={importText}
-                onChange={(event) => changeImport(event.target.value)}
-                placeholder="apple, banana / cherry"
-              />
-            </FormField>
+            <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
+              <FormField label="Word list">
+                <textarea
+                  className={INPUT_CLASS}
+                  rows={4}
+                  value={importText}
+                  onChange={(event) => changeImport(event.target.value)}
+                  placeholder="apple, banana / cherry"
+                />
+              </FormField>
+              <FormField
+                label="Words per pack"
+                hint={`${WORD_IMPORT_MIN_PACK_SIZE}–${WORD_IMPORT_MAX_PACK_SIZE}, default ${WORD_IMPORT_PACK_SIZE}.`}
+              >
+                <input
+                  className={INPUT_CLASS}
+                  type="number"
+                  min={WORD_IMPORT_MIN_PACK_SIZE}
+                  max={WORD_IMPORT_MAX_PACK_SIZE}
+                  step={1}
+                  value={packSizeInput}
+                  onChange={(event) => setPackSizeInput(event.target.value)}
+                  aria-invalid={packSizeInvalid}
+                />
+              </FormField>
+            </div>
+            {packSizeInvalid ? (
+              <p
+                role="alert"
+                className="mt-2 text-xs font-bold text-[var(--admin-coral)]"
+              >
+                Enter a whole number from {WORD_IMPORT_MIN_PACK_SIZE} to{" "}
+                {WORD_IMPORT_MAX_PACK_SIZE}.
+              </p>
+            ) : null}
 
             {importText.trim() === "" ? null : (
               <div className="mt-4 grid gap-3 text-xs">
@@ -338,7 +378,7 @@ export function TopicForm({
                     ? ` · ${preview.invalidTokens.length} invalid`
                     : ""}
                   {preview.overflow.length > 0
-                    ? ` · ${preview.overflow.length} over the 30-word cap`
+                    ? ` · ${preview.overflow.length} over the ${WORD_IMPORT_MAX_WORDS}-word cap`
                     : ""}
                 </p>
 
@@ -380,7 +420,8 @@ export function TopicForm({
                 ) : null}
                 {preview.overflow.length > 0 ? (
                   <p className="text-[var(--admin-coral)]">
-                    Over 30 words, not imported: {preview.overflow.join(", ")}
+                    Over {WORD_IMPORT_MAX_WORDS} words, not imported:{" "}
+                    {preview.overflow.join(", ")}
                   </p>
                 ) : null}
 
@@ -405,7 +446,11 @@ export function TopicForm({
         ) : null}
 
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className={PRIMARY_BUTTON} disabled={busy}>
+          <button
+            type="submit"
+            className={PRIMARY_BUTTON}
+            disabled={busy || packSizeInvalid}
+          >
             {busy
               ? "Saving…"
               : existing === undefined

@@ -148,6 +148,32 @@ describe("topic request rules", () => {
     expect(parsed).toEqual({ ok: true, value: { ...TOPIC, words: [] } })
   })
 
+  it("accepts an optional pack size and omits it when absent", () => {
+    expect(parseTopicCreate({ ...TOPIC, packSize: 20 })).toEqual({
+      ok: true,
+      value: { ...TOPIC, packSize: 20 },
+    })
+    expect(parseTopicCreate({ ...TOPIC })).toEqual({
+      ok: true,
+      value: { ...TOPIC },
+    })
+    expect(
+      parseTopicCreate({ ...TOPIC, words: ["apple"], packSize: 5 }),
+    ).toEqual({
+      ok: true,
+      value: { ...TOPIC, words: ["apple"], packSize: 5 },
+    })
+  })
+
+  it("rejects pack sizes outside 5..20 or the wrong shape", () => {
+    for (const packSize of [4, 21, 5.5, "10", null, true]) {
+      const parsed = parseTopicCreate({ ...TOPIC, packSize })
+
+      expect(parsed.ok, String(packSize)).toBe(false)
+      expect(parsed.ok === false && parsed.issues).toContain("invalid-pack-size")
+    }
+  })
+
   it("rejects malformed import words", () => {
     for (const words of [
       "apple banana",
