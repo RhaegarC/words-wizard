@@ -332,6 +332,29 @@ stores only the session and history rows. The summary auto-saves, retries with t
 `NewBadgeStrip`, and enables Done only after the save succeeds. The leave guard and `beforeunload`
 prompt cover the run and an unsaved summary.
 
+## Daily sessions (feature 67)
+
+`buildSession` (`src/shared/session.ts`) now runs **one whole pack per UTC+8 day** instead of a
+five-word slice. `sessionSeed` uses `utc8DayKey(now)` for `kind = 'daily'` (other kinds keep
+`localDateKey`), and `buildSessionCommit` writes the same UTC+8 value as `sessions.local_date`.
+
+Pack selection in `selectEntries`:
+
+1. If a live pack in the current topic was completed today — complete (every live word has a
+   `pack_introductions` row in that pack) and its latest `introducedAt` falls on today's UTC+8
+   day — that whole pack is repeated as `repeat` entries with no intro cards and no introduction
+   rows (ties: latest completion, then later pack order).
+2. Otherwise the first live pack in topic order (`order`, tie by id) with an unintroduced live
+   word runs whole: unintroduced words are `new` (with `packId` and an intro card), words already
+   introduced in that pack are `repeat`, and `plan.introductions` lists only the new pairs.
+3. Otherwise the plan is empty and `caughtUp` is true.
+
+Every entry gets `spellingBuilder` plus one non-spelling comprehensive mode in the shuffled
+comprehensive block; `availableModes` still drops `listenChoose` without an English voice. There
+is no word-slice cap and no pack title on Home or the landing; `newWords`, `practiceAgain`,
+`screenCount` and `estimatedMinutes` derive from the whole-pack plan. Home's existing daily-task
+card and `taskOneRoute` are unchanged by this feature.
+
 ## Random Practice runs
 
 `SessionProvider` builds a Random Practice plan from

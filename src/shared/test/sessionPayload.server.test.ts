@@ -221,15 +221,35 @@ describe("profile commit", () => {
 })
 
 describe("progress", () => {
-  it("accepts 40 rows and rejects 41", () => {
+  it("keeps the 40-row bound for non-daily sessions", () => {
     const rows = Array.from({ length: 40 }, (_, index) => ({
+      ...progressRow(),
+      wordId: `w-${index}`,
+    }))
+
+    expect(
+      issues((p) => {
+        p.session.kind = "free"
+        p.progress = rows
+      }),
+    ).toEqual([])
+    expect(
+      issues((p) => {
+        p.session.kind = "free"
+        p.progress = [...rows, { ...progressRow(), wordId: "w-40" }]
+      }),
+    ).toContain("progress-too-many")
+  })
+
+  it("allows a whole daily pack up to the membership cap", () => {
+    const rows = Array.from({ length: 500 }, (_, index) => ({
       ...progressRow(),
       wordId: `w-${index}`,
     }))
 
     expect(issues((p) => (p.progress = rows))).toEqual([])
     expect(
-      issues((p) => (p.progress = [...rows, { ...progressRow(), wordId: "w-40" }])),
+      issues((p) => (p.progress = [...rows, { ...progressRow(), wordId: "w-500" }])),
     ).toContain("progress-too-many")
   })
 
@@ -289,8 +309,32 @@ describe("progress", () => {
 })
 
 describe("introductions", () => {
-  it("accepts 40 rows and rejects 41", () => {
+  it("keeps the 40-row bound for non-daily sessions", () => {
     const rows = Array.from({ length: 40 }, (_, index) => ({
+      packId: "p1",
+      wordId: `w-${index}`,
+      introducedAt: NOW,
+    }))
+
+    expect(
+      issues((p) => {
+        p.session.kind = "free"
+        p.introductions = rows
+      }),
+    ).toEqual([])
+    expect(
+      issues((p) => {
+        p.session.kind = "free"
+        p.introductions = [
+          ...rows,
+          { packId: "p1", wordId: "w-40", introducedAt: NOW },
+        ]
+      }),
+    ).toContain("introduction-too-many")
+  })
+
+  it("allows a whole daily pack's introductions up to the membership cap", () => {
+    const rows = Array.from({ length: 500 }, (_, index) => ({
       packId: "p1",
       wordId: `w-${index}`,
       introducedAt: NOW,
@@ -298,7 +342,12 @@ describe("introductions", () => {
 
     expect(issues((p) => (p.introductions = rows))).toEqual([])
     expect(
-      issues((p) => (p.introductions = [...rows, { packId: "p1", wordId: "w-40", introducedAt: NOW }])),
+      issues((p) => {
+        p.introductions = [
+          ...rows,
+          { packId: "p1", wordId: "w-500", introducedAt: NOW },
+        ]
+      }),
     ).toContain("introduction-too-many")
   })
 

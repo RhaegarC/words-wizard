@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import { config } from "../config"
+import { utc8DayKey } from "../dailyTasks"
+import { localDateKey } from "../time"
 import { METRIC_NAMES } from "../metrics"
 import { validateSessionPayload } from "../sessionPayload"
 import {
@@ -409,6 +411,14 @@ describe("applyCareTokenGrant", () => {
 })
 
 describe("buildSessionCommit", () => {
+  it("writes the UTC+8 day on daily session rows and the local day on other kinds", () => {
+    const daily = buildSessionCommit(makeResult([], 0, "daily"), makeProfile(), [], NOW)
+    const free = buildSessionCommit(makeResult([], 0, "free"), makeProfile(), [], NOW)
+
+    expect(daily.payload.session.localDate).toBe(utc8DayKey(NOW))
+    expect(free.payload.session.localDate).toBe(localDateKey(NOW))
+  })
+
   it("creates a row for a new word and pays the completion bonus", () => {
     const result = makeResult(
       [makeWord("w-bag", [makeAttempt({ xp: 2 })])],

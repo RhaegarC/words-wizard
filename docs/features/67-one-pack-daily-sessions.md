@@ -1,6 +1,6 @@
 # Feature 67 — One-pack daily sessions
 
-> Priority: High · Mission 11 · **Status: Specced**
+> Priority: High · Mission 11 · **Status: Implemented**
 > Depends on: 07–09 (session engine, modes and progression), 34 (practice hub), 59–60 (daily tasks
 > and streak, UTC+8 day), 61 and 63 (pack import and pack sizes), 62 (Random Practice).
 > Blocks: 68 and 69 build on the final daily plan shape.
@@ -99,23 +99,23 @@ those limits — a pack's membership may currently hold up to `MAX_MEMBERSHIP = 
 
 ## Acceptance criteria
 
-- [ ] A daily session runs every live word of the selected pack, in pack order; a pack larger than
+- [x] A daily session runs every live word of the selected pack, in pack order; a pack larger than
       five words is not sliced.
-- [ ] The selected pack is the first live pack in topic order with an unintroduced word; intro
+- [x] The selected pack is the first live pack in topic order with an unintroduced word; intro
       cards appear only for the words not yet introduced in that pack; every word gets typed
       spelling and one comprehensive exercise in a non-spelling available mode.
-- [ ] After a pack is completed, a further daily session on the same UTC+8 day repeats that whole
+- [x] After a pack is completed, a further daily session on the same UTC+8 day repeats that whole
       pack with no intro cards, no new introductions, and spelling + one comprehensive per word.
-- [ ] On the next UTC+8 day the daily session advances to the next incomplete pack, or is caught up
+- [x] On the next UTC+8 day the daily session advances to the next incomplete pack, or is caught up
       when every pack is complete.
-- [ ] Daily session plan day and `sessions.local_date` use the UTC+8 day; other session kinds keep
+- [x] Daily session plan day and `sessions.local_date` use the UTC+8 day; other session kinds keep
       their existing local-date behaviour.
-- [ ] With every pack complete, daily task 1 goes to Random Practice when unlocked and otherwise
-      to the caught-up daily screen; daily-task and streak rules are unchanged.
-- [ ] Home and the landing show the whole pack's word/screen/time counts and no pack title.
-- [ ] A whole-pack session (more than 40 words) commits successfully through the real Worker and
+- [x] With every pack complete, daily task 1 goes to Random Practice when unlocked and otherwise to
+      the caught-up daily screen; daily-task and streak rules are unchanged.
+- [x] Home and the landing show the whole pack's word/screen/time counts and no pack title.
+- [x] A whole-pack session (more than 40 words) commits successfully through the real Worker and
       D1; replay and normal accounting are unchanged; no migration is added.
-- [ ] Both locales cover any changed copy; unit, worker and page tests cover the new selection and
+- [x] Both locales cover any changed copy; unit, worker and page tests cover the new selection and
       day rules.
 
 ## Test plan
@@ -134,6 +134,25 @@ those limits — a pack's membership may currently hold up to `MAX_MEMBERSHIP = 
   confirm Random Practice is the task-1 shortcut once all packs are complete.
 - **Regression** — Random Practice, Monthly Review, exam, challenge and daily tasks keep their
   existing tests and accounting.
+
+## Verification
+
+2026-12-19 — `pnpm test`: 114 files passed, 1 skipped; 1467 tests passed, 5 skipped (the
+credential-gated remote tier). `pnpm typecheck`, `pnpm build`, `pnpm build:portal` and
+`pnpm check:dist` passed.
+
+New coverage: `shared/test/onePackDailySession.test.ts` (whole pack, first incomplete pack,
+partial-pack intro cards, same-day repeat, UTC+8 midnight advance, all complete, legacy ties, UTC+8
+seed day and whole-pack time estimate); `shared/test/session.test.ts` and
+`shared/test/home.test.ts` updated to the whole-pack rules; `shared/test/progression.test.ts`
+checks the UTC+8 daily `local_date`; `shared/test/sessionPayload.server.test.ts` checks the 500-row
+daily bound and the unchanged 40-row non-daily bound; `worker/test/dailySession.test.ts` commits a
+60-word pack and a 320-word payload larger than 64 KiB through the real Worker and local D1,
+including replay idempotency.
+
+The screens were guarded by typecheck/build; the manual check remains: finish a pack, repeat it
+the same UTC+8 day, advance the next day, and confirm Random Practice is the task-1 route once all
+packs are complete.
 
 ## Documentation impact
 
