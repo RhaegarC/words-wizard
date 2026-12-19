@@ -1,6 +1,6 @@
 # Feature 71 — Profile UI enhancement
 
-> Priority: Medium · Mission 11 · **Status: Specced**
+> Priority: Medium · Mission 11 · **Status: Implemented**
 > Depends on: 14 (Settings/Profile), 37–38 (badges and Profile cleanup), 42–43 (dictation history and
 > detail), 53 and 64 (challenge history and Profile tabs), 66 (challenge score in history rows).
 > Blocks: none.
@@ -107,20 +107,20 @@ labels, in both locales.
 
 ## Acceptance criteria
 
-- [ ] The Profile title block and five-tab strip stay pinned at the top while the selected tab's
+- [x] The Profile title block and five-tab strip stay pinned at the top while the selected tab's
       content scrolls, on desktop and phone; the PWA update status remains above/inside the pinned
       region when present.
-- [ ] User Info is one two-column table with Photo, Language, Topic and Account rows containing
+- [x] User Info is one two-column table with Photo, Language, Topic and Account rows containing
       the same controls, actions, errors and helper text; rows stack on narrow screens.
-- [ ] Dictations and Challenges have no visible three-line header, request 5 records per page
+- [x] Dictations and Challenges have no visible three-line header, request 5 records per page
       (first page and Load more), and reuse the in-memory cache when switching tabs without an API
       request; cache invalidates on a newly saved dictation/challenge, dictation delete, profile
       change and sign-out; reload starts fresh.
-- [ ] Badges tab has no header, shows only earned medals/trophies under non-empty categories and
+- [x] Badges tab has no header, shows only earned medals/trophies under non-empty categories and
       a short empty state when none are earned.
-- [ ] Dictation detail hides the shell avatar/name chip and has a top-left back button to Profile →
+- [x] Dictation detail hides the shell avatar/name chip and has a top-left back button to Profile →
       Dictations; the rest of the detail is unchanged.
-- [ ] Both locales cover new copy; page tests for the cache/limit/chip/route and existing profile
+- [x] Both locales cover new copy; page tests for the cache/limit/chip/route and existing profile
       and badge tests stay green; no schema/API change.
 
 ## Test plan
@@ -137,6 +137,29 @@ labels, in both locales.
   tab; reload and confirm lists refetch once.
 - **Regression** — About/Legacy import, language/topic/sign-out, dictation detail delete/full-screen
   photo, challenge history score and badges behaviour stay green.
+
+## Verification
+
+2026-12-19 — `pnpm test`: 118 files passed, 1 skipped; 1511 tests passed, 5 skipped (the
+credential-gated remote tier). `pnpm typecheck`, `pnpm build`, `pnpm build:portal` and
+`pnpm check:dist` passed.
+
+New unit coverage: `page/test/api/historyCache.test.ts` (hit/miss keyed by kind and identity,
+append, clearing one identity/kind/all); `page/test/api/ApiProgressProvider.test.ts`
+(`limit=5` dictation requests and cache invalidation on challenge save, dictation save, dictation
+delete and provider removal/sign-out); `page/test/domain/badgeView.test.ts`
+(`earnedBadgeGroups`: empty facts, non-empty categories only, completed-topic trophies only);
+`page/test/domain/shellChrome.test.ts` (`dictation-detail` hides the profile chip);
+`page/test/domain/profileEnhancementCopy.test.ts` (`badges.empty` and `settings.topic` in both
+locales). Existing route tests already cover `dictation-detail` returning to the Dictations tab.
+
+**Verification-only (layout/interaction):** the page tier has no DOM renderer, so sticky
+positioning, the table's narrow-screen stack, tab cache reuse in the mounted component, the back
+button and earn-filtered rendering are guarded by typecheck/build and the unit tests above.
+**Manual check remains required** on desktop and phone per the Test plan: sticky title/tabs,
+table rows, no history request on repeated tab switches after first load, invalidation by
+save/delete/sign-out, earned-only badges and empty state, dictation detail chip/back button, and
+reload refetch.
 
 ## Documentation impact
 

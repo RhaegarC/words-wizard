@@ -1,6 +1,7 @@
 import type { ProgressProvider } from "@shared/provider"
 
 import type { ApiProgressProvider } from "./ApiProgressProvider"
+import { clearHistoryCache } from "./historyCache"
 
 /**
  * The app's one progress provider. Boot configures it with the signed-in
@@ -13,6 +14,12 @@ let configured: ApiProgressProvider | null = null
 export function configureProgressProvider(
   provider: ApiProgressProvider | null,
 ): void {
+  // Feature 71: signing out or replacing the signed-in provider clears the
+  // in-memory Profile history lists.
+  if (provider === null || configured !== provider) {
+    clearHistoryCache()
+  }
+
   configured = provider
 }
 

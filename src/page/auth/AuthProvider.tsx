@@ -4,12 +4,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react"
 import type { AccountInfo, PublicClientApplication } from "@azure/msal-browser"
 
 import { clearContent } from "../content"
+import { clearHistoryCache } from "../api/historyCache"
 import { configureProgressProvider } from "../api/provider"
 import { Outbox } from "../api/outbox"
 import {
@@ -85,6 +87,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   })
   const [status, setStatus] = useState<AuthStatus>("loading")
   const [account, setAccount] = useState<AccountLike | null>(null)
+  const oid = accountOid(account)
+  const previousOid = useRef<string | null>(null)
+
+  // Feature 71: a different signed-in identity must not read the previous
+  // profile's cached history lists.
+  useEffect(() => {
+    if (previousOid.current !== null && previousOid.current !== oid) {
+      clearHistoryCache()
+    }
+
+    previousOid.current = oid
+  }, [oid])
 
   useEffect(() => {
     if (config === null) {

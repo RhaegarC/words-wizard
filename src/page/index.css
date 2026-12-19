@@ -2385,6 +2385,21 @@ a:focus-visible,
   font-weight: 700;
 }
 
+.dictation-detail-back {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 11px;
+  color: var(--purple);
+  background: var(--pale-purple);
+  font-size: 12px;
+  font-weight: 850;
+  cursor: pointer;
+}
+
 .dictation-detail-grid {
   margin: 18px 0 24px;
   display: grid;
@@ -3774,6 +3789,21 @@ img.buddy-stage {
 
 /* Settings ---------------------------------------------------------------- */
 
+/* Feature 71: the Profile title, update slot and tab strip stay pinned while
+   the active tab panel scrolls under them. */
+.settings-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  margin: 0 0 4px;
+  padding-top: 6px;
+  background: #fbfaf7;
+}
+
+.settings-sticky .settings-head {
+  margin: 0 0 14px;
+}
+
 .settings-head {
   margin: 7px 0 27px;
   display: flex;
@@ -3816,6 +3846,83 @@ img.buddy-stage {
   display: grid;
   align-content: start;
   gap: 15px;
+}
+
+.settings-table {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: white;
+  overflow: hidden;
+}
+
+.settings-row {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  border-bottom: 1px solid #f0edf2;
+}
+
+.settings-row:last-child {
+  border-bottom: 0;
+}
+
+.settings-row-label {
+  padding: 18px 21px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 850;
+  line-height: 1.4;
+}
+
+.settings-row-value {
+  min-width: 0;
+  padding: 18px 21px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  align-content: start;
+  border-left: 1px solid #f0edf2;
+  font-size: 12px;
+}
+
+.settings-row-form {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.settings-row-main {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.settings-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.settings-row .setting-photo {
+  margin: 0;
+}
+
+.settings-row .language-toggle {
+  width: min(300px, 100%);
+}
+
+.settings-row .settings-link {
+  margin-top: 0;
+}
+
+.settings-row .button {
+  min-height: 42px;
+  font-size: 11px;
+}
+
+.settings-row .form-error {
+  margin: 0;
 }
 
 .settings-grid {
@@ -4249,6 +4356,12 @@ img.buddy-stage {
   max-width: 900px;
   display: grid;
   gap: 26px;
+}
+
+.badges-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .badges-header h2 {
@@ -4802,6 +4915,27 @@ img.buddy-stage {
 
   .settings-grid {
     grid-template-columns: 1fr;
+  }
+
+  .settings-sticky .settings-head {
+    margin-bottom: 10px;
+  }
+
+  .settings-row {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-row-label {
+    padding: 14px 16px 4px;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+  }
+
+  .settings-row-value {
+    padding: 4px 16px 16px;
+    border-left: 0;
   }
 
   .settings-page > h2 {

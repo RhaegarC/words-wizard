@@ -125,11 +125,11 @@ name and photo; role and email are server-owned and are never rendered.
 
 **Profile link.** `AppShell` renders the top-right identity chip as a link to the Profile page
 (`#/settings`) on every route except Home and the four main pages — Practice hub (`session-hub`),
-My Words (`words`), My Buddy (`character`) and Profile (`settings`) — where `hidesProfileChip` in
-`src/page/shell/chrome.ts` omits the shell chip. On desktop the empty `.shell-topbar-quiet` bar
-collapses so those pages show no blank row; the brand row remains on compact widths. Every other
-route (session family, word detail, dictation detail, etc.) keeps the chip. The
-sidebar mini-profile is the second entry. The avatar photo or initial is a locked square in every
+My Words (`words`), My Buddy (`character`) and Profile (`settings`) — plus dictation detail
+(feature 71), where `hidesProfileChip` in `src/page/shell/chrome.ts` omits the shell chip. On
+desktop the empty `.shell-topbar-quiet` bar collapses so those pages show no blank row; the brand
+row remains on compact widths. Every other route (session family, word detail, etc.) keeps the
+chip. The sidebar mini-profile is the second entry. The avatar photo or initial is a locked square in every
 variant: `flex: 0 0 auto`, `aspect-ratio: 1 / 1`, fixed 38 px / 34 px / 46 px sizes and
 `object-fit: cover` on photos, so a changing viewport cannot shrink or distort it. All variants
 show the stored photo when `userAvatarKey` is set, otherwise the display name's first code point.
@@ -144,26 +144,43 @@ has its own Save button and saves only the photo (`uploadAvatar` or `removeAvata
 `onProfileUpdated(...)`; the screen **stays on Profile → User Info** with the updated avatar (a
 refused upload leaves the stored profile untouched).
 
-**Profile tabs (feature 64).** `#/settings` is a five-tab screen addressed by
+**Profile tabs (features 64 and 71).** `#/settings` is a five-tab screen addressed by
 `#/settings?tab=user|dictations|challenges|badges|about` (default and unknown fall back to
 `user`). `routes.ts` parses/builds the tab query (`SETTINGS_TABS`), and the old
 `#/dictations`, `#/challenges` and `#/badges` hashes parse to the matching tab so the App guard
 replaces them with the canonical Profile hash; `#/dictations/:id` stays a detail route whose
-`parentOf` is the Dictations tab. `AppShell` still hides the profile chip for every `settings`
-tab.
+`parentOf` is the Dictations tab. `AppShell` hides the profile chip for every `settings` tab and
+for `dictation-detail`; the detail page adds a top-left back button to
+`#/settings?tab=dictations` separate from its Delete action.
 
-- **User Info:** photo/avatar, language toggle, current topic + Change topic (the picker returns
-  to `#/settings?tab=user`) and Account (privacy, sign out modal).
+The Profile title block, `UpdateStatusSlot` and the tab strip are wrapped in `.settings-sticky`
+(`position: sticky; top: 0` with an opaque background and `z-index: 15`), so they stay visible
+while the active tab panel scrolls on desktop and phone; the slot renders nothing when empty.
+
+- **User Info:** one labelled two-column grid (`.settings-table` with `role="table"/"row"/
+  "rowheader"/"cell"`) replaces the old cards. Rows are Profile photo, Language, Topic and
+  Account, with the same preview/Choose/Remove/Save controls, language toggle, current topic and
+  Change topic button (the picker returns to `#/settings?tab=user`), signed-in name, privacy link
+  and sign-out modal. Helper hints are small text in each row value; rows stack on narrow screens.
 - **Dictations / Challenges:** `DictationHistory` and `ChallengeHistory`
-  (`src/page/components/`) embed the owner histories; the standalone list screens are removed.
-  `ApiProgressProvider.listDictations`/`listChallenges` send `limit=10` (plus the opaque `before`
-  cursor for Load more). Components mount only while their tab is active, so the first page is
-  requested on tab open and never while hidden; Load more appends the next 10 newest-first
-  records. Error states offer Retry; the challenge empty state links to the Practice hub.
-- **Badges:** renders `BadgeShelf` inside the tab; the old Badges title link and `BadgesScreen`
+  (`src/page/components/`) embed the owner histories with no visible three-line header; the
+  standalone list screens are removed. `ApiProgressProvider.listDictations`/`listChallenges` send
+  `limit=5` (plus the opaque `before` cursor for Load more). Components mount only while their tab
+  is active, and `useHistoryList` initialises from the in-memory `historyCache` keyed by kind and
+  profile id (`src/page/api/historyCache.ts`) when present, otherwise loading the first five
+  newest-first records. Load more appends the next five to both the component and the cache.
+  `ApiProgressProvider.saveChallenge`, `saveDictation` and `deleteDictation` clear the matching
+  list (`saveChallenge` → challenges; `saveDictation`/`deleteDictation` → dictations);
+  `configureProgressProvider` clears the cache on sign-out/provider replacement and `AuthProvider`
+  clears it when the OID changes; a full reload starts empty (no browser storage). Initial errors
+  offer Retry; an error on Load more leaves the cached rows and cursor in place for retry; the
+  challenge empty state links to the Practice hub.
+- **Badges:** `BadgeShelf` renders only earned badges via `earnedBadgeGroups` (feature 71): medal
+  categories with at least one earned medal and trophies for completed topics only, with no
+  header; zero earned badges shows `badges.empty`. The old Badges title link and `BadgesScreen`
   are removed.
 - **About:** About card/versions/licence plus `LegacyImportCard`. `UpdateStatusSlot` stays above
-  the tabs.
+  the tabs inside the sticky region.
 
 Feature 57 removed the buddy name and avatar controls from Profile: the buddy can only change
 through reaching Legendary and selecting an uncollected avatar on My Buddy. `PATCH /v1/me/profile`
@@ -257,7 +274,7 @@ Feature 53 adds the timed spelling game beside dictation:
 | `#/session/challenge` | Rules (60s, +5/-3, 100-base score, read once) and Start |
 | `#/session/challenge/run` | Clock, live score, picture/meaning clue, in-app keyboard and feedback |
 | `#/session/challenge/summary` | Score, correct/incorrect, time played, XP, badges, save state and Done |
-| `#/settings?tab=challenges` | The owner's history embedded in Profile, 10 per page with lazy Load more |
+| `#/settings?tab=challenges` | The owner's history embedded in Profile, 5 per page with lazy Load more |
 
 `ChallengeProvider` (`src/page/challenge/`) wraps the three session routes, keyed by
 `profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
@@ -446,7 +463,8 @@ complete, ending today or yesterday (0 if older). The client no longer computes 
 challenge or dictation save the page re-reads `/v1/me` (the dictation save refreshes the snapshot
 and calls `onProfileUpdated`) so returning to Home shows the new effective streak. A Care Token
 freeze changes buddy dormancy only. The Profile Badges tab renders the six ordered streak tiers
-(7/14/30/90/180/365 best-streak days, 18 medals plus topic trophies) from the same `bestStreak`.
+(7/14/30/90/180/365 best-streak days, 18 medals plus topic trophies) from the same `bestStreak`,
+filtered by feature 71 to earned entries only.
 
 ## Word visuals
 

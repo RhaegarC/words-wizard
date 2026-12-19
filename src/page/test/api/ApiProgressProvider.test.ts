@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { DEVICE_KEYS } from "@shared/device"
 import type {
@@ -20,7 +20,13 @@ import {
   type ApiClient,
   type ApiRequestOptions,
 } from "../../api/client"
+import {
+  clearHistoryCache,
+  readHistoryCache,
+  writeHistoryCache,
+} from "../../api/historyCache"
 import { Outbox, type StorageLike } from "../../api/outbox"
+import { configureProgressProvider } from "../../api/provider"
 
 const NOW = 1_760_000_000_000
 const DAY = 86_400_000
@@ -725,11 +731,11 @@ describe("timed challenge", () => {
         })
         return response
       },
-      "GET /v1/me/challenges?limit=10": () => ({
+      "GET /v1/me/challenges?limit=5": () => ({
         items: [challenge],
         nextCursor: "next",
       }),
-      "GET /v1/me/challenges?limit=10&before=next": () => ({
+      "GET /v1/me/challenges?limit=5&before=next": () => ({
         items: [],
         nextCursor: null,
       }),
@@ -750,7 +756,7 @@ describe("timed challenge", () => {
 })
 
 describe("dictation history paging", () => {
-  it("requests ten records per page and carries the before cursor", async () => {
+  it("requests five records per page and carries the before cursor", async () => {
     const page = {
       items: [
         {
@@ -763,8 +769,8 @@ describe("dictation history paging", () => {
       nextCursor: "next",
     }
     const { client, provider } = makeProvider({
-      "GET /v1/me/dictations?limit=10": () => page,
-      "GET /v1/me/dictations?limit=10&before=next": () => ({
+      "GET /v1/me/dictations?limit=5": () => page,
+      "GET /v1/me/dictations?limit=5&before=next": () => ({
         items: [],
         nextCursor: null,
       }),
@@ -775,9 +781,115 @@ describe("dictation history paging", () => {
       items: [],
       nextCursor: null,
     })
-    expect(client.request).toHaveBeenCalledWith("/v1/me/dictations?limit=10")
+    expect(client.request).toHaveBeenCalledWith("/v1/me/dictations?limit=5")
     expect(client.request).toHaveBeenCalledWith(
-      "/v1/me/dictations?limit=10&before=next",
+      "/v1/me/dictations?limit=5&before=next",
     )
+  })
+})
+
+describe("history cache invalidation", () => {
+  beforeEach(() => {
+    clearHistoryCache()
+  })
+
+  function seedCaches() {
+    writeHistoryCache("dictations", "oid-1", {
+      items: [{ id: "d-1" }],
+      nextCursor: null,
+    })
+    writeHistoryCache("challenges", "oid-1", {
+      items: [{ id: "c-1" }],
+      nextCursor: null,
+    })
+    writeHistoryCache("dictations", "oid-2", {
+      items: [{ id: "d-2" }],
+      nextCursor: null,
+    })
+    writeHistoryCache("challenges", "oid-2", {
+      items: [{ id: "c-2" }],
+      nextCursor: null,
+    })
+  }
+
+  it("clears the challenge list on a saved challenge and leaves other lists alone", async () => {
+    const base = commitPayload()
+    const payload = {
+      ...base,
+      session: { ...base.session, id: "challenge-1", kind: "challenge" as const },
+      challenge: {
+        correctCount: 1,
+        incorrectCount: 0,
+        durationSeconds: 30,
+        startedAt: NOW - 30_000,
+      },
+    }
+    const { provider } = makeProvider({
+      "POST /v1/me/challenges": () => ({
+        me: me(),
+        challenge: {
+          id: "challenge-1",
+          finishedAt: NOW,
+          correctCount: 1,
+          incorrectCount: 0,
+          durationSeconds: 30,
+          xpEarned: 2,
+        },
+      }),
+    })
+
+    seedCaches()
+    await provider.saveChallenge(payload)
+
+    expect(readHistoryCache("challenges", "oid-1")).toBeNull()
+    expect(readHistoryCache("dictations", "oid-1")).not.toBeNull()
+    expect(readHistoryCache("challenges", "oid-2")).not.toBeNull()
+  })
+
+  it("clears the dictation list on a saved dictation", async () => {
+    const { provider } = makeProvider({
+      "POST /v1/me/dictations": () => ({
+        id: "dictation-1",
+        topicId: "topic-1",
+        createdAt: NOW,
+        wordCount: 1,
+        photo: { contentType: "image/jpeg", bytes: 3 },
+      }),
+      "GET /v1/me": () => me(),
+    })
+
+    seedCaches()
+    await provider.saveDictation({
+      id: "dictation-1",
+      topicId: "topic-1",
+      wordIds: ["w-1"],
+      photo: new Blob(["abc"], { type: "image/jpeg" }),
+    })
+
+    expect(readHistoryCache("dictations", "oid-1")).toBeNull()
+    expect(readHistoryCache("challenges", "oid-1")).not.toBeNull()
+    expect(readHistoryCache("dictations", "oid-2")).not.toBeNull()
+  })
+
+  it("clears the dictation list on a deleted dictation", async () => {
+    const { provider } = makeProvider({
+      "DELETE /v1/me/dictations/dictation-1": () => undefined,
+    })
+
+    seedCaches()
+    await provider.deleteDictation("dictation-1")
+
+    expect(readHistoryCache("dictations", "oid-1")).toBeNull()
+    expect(readHistoryCache("challenges", "oid-1")).not.toBeNull()
+    expect(readHistoryCache("dictations", "oid-2")).not.toBeNull()
+  })
+
+  it("clears the history cache when the signed-in provider is removed", () => {
+    seedCaches()
+    configureProgressProvider(null)
+
+    expect(readHistoryCache("dictations", "oid-1")).toBeNull()
+    expect(readHistoryCache("challenges", "oid-1")).toBeNull()
+    expect(readHistoryCache("dictations", "oid-2")).toBeNull()
   })
 })

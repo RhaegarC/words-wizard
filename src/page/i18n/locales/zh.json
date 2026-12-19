@@ -213,6 +213,7 @@
   "badges.earned": "已获得",
   "badges.locked": "未解锁",
   "badges.progress": "{current} / {target}",
+  "badges.empty": "还没有徽章。",
   "badges.newBadge": "新徽章",
 
   "session.introTitle": "今天的练习",
@@ -600,6 +601,7 @@
   "settings.save": "保存",
   "settings.saveError": "没能保存我的伙伴，请再试一次。",
   "settings.changeTopic": "更换主题",
+  "settings.topic": "主题",
   "settings.currentTopic": "当前主题：{topic}",
   "settings.noTopic": "还没有选择主题",
   "settings.changeTopicHint": "选择一个主题。你的单词、进度和解锁都不会改变。",

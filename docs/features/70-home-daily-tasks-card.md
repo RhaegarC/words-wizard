@@ -1,6 +1,6 @@
 # Feature 70 — Home daily-tasks card
 
-> Priority: Medium · Mission 11 · **Status: Implemented**
+> Priority: Medium · Mission 11 · **Status: Done — merged in [PR #210](https://github.com/RhaegarC/words-wizard/pull/210)**
 > Depends on: 11 (Home), 59 (daily tasks).
 > Blocks: none.
 > Source of truth: [Mission 11 sprint](00-mission-11-sprint.md).

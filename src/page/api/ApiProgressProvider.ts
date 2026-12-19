@@ -33,6 +33,7 @@ import { validateSessionPayload } from "@shared/sessionPayload"
 import type { Metric, Profile, Progress } from "@shared/types"
 
 import { ApiError, type ApiClient } from "./client"
+import { clearHistoryCache } from "./historyCache"
 import { Outbox, type StorageLike } from "./outbox"
 
 /**
@@ -55,8 +56,8 @@ export interface ApiProgressProviderOptions {
   readonly now?: () => number
 }
 
-/** Feature 64: the Profile history tabs load ten records per page. */
-const HISTORY_PAGE_LIMIT = 10
+/** Feature 64/71: the Profile history tabs load five records per page. */
+const HISTORY_PAGE_LIMIT = 5
 
 function historyQuery(before: string | null): string {
   const params = new URLSearchParams({ limit: String(HISTORY_PAGE_LIMIT) })
@@ -254,7 +255,7 @@ export class ApiProgressProvider implements ProgressProvider {
       throw new Error(`Invalid session payload: ${issues.join(", ")}`)
     }
 
-    this.requireIdentity()
+    const oid = this.requireIdentity()
 
     const response = await this.client.request<ChallengeCommitResult>(
       "/v1/me/challenges",
@@ -265,6 +266,7 @@ export class ApiProgressProvider implements ProgressProvider {
     )
 
     this.snapshot = response.me
+    clearHistoryCache("challenges", oid)
     return response
   }
 
@@ -363,6 +365,7 @@ export class ApiProgressProvider implements ProgressProvider {
   async saveDictation(
     input: DictationSaveInput,
   ): Promise<DictationRecord> {
+    const oid = this.identity()
     const form = new FormData()
     form.append("id", input.id)
     form.append("topicId", input.topicId)
@@ -373,6 +376,8 @@ export class ApiProgressProvider implements ProgressProvider {
       "/v1/me/dictations",
       form,
     )
+
+    clearHistoryCache("dictations", oid ?? undefined)
 
     // Feature 60: saving a dictation can complete the day's third task and
     // advance the server-owned streak. Refresh the snapshot so the return to
@@ -416,6 +421,7 @@ export class ApiProgressProvider implements ProgressProvider {
       `/v1/me/dictations/${encodeURIComponent(id)}`,
       { method: "DELETE" },
     )
+    clearHistoryCache("dictations", this.identity() ?? undefined)
   }
 
   async uploadAvatar(file: File): Promise<Profile> {
