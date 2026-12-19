@@ -1,6 +1,6 @@
 # Feature 66 — Score for Timed Challenge
 
-> Priority: Medium · Mission 10 · **Status: In review**
+> Priority: Medium · Mission 10 · **Status: In review — [PR #201](https://github.com/RhaegarC/words-wizard/pull/201)**
 > Depends on: 53 (timed challenge), 59 (daily tasks/streak), 64 (Profile Challenges tab owns the
 > embedded history list).
 > Blocks: none.
