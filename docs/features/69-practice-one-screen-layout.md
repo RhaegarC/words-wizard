@@ -1,6 +1,6 @@
 # Feature 69 — Practice one-screen layout
 
-> Priority: Medium · Mission 11 · **Status: Implemented**
+> Priority: Medium · Mission 11 · **Status: Done — merged in [PR #209](https://github.com/RhaegarC/words-wizard/pull/209)**
 > Depends on: 07–09 (exercise host and modes), 53 and 65 (challenge/exam keyboard screens), 68
 > (the keyboard's Space key).
 > Blocks: none.

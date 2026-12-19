@@ -25,6 +25,9 @@ const keys = [
   "dailyTasks.goChallenge",
   "dailyTasks.complete",
   "dailyTasks.loadError",
+  "dailyTasks.cardLabel",
+  "dailyTasks.loadingLabel",
+  "dailyTasks.errorLabel",
 ]
 
 describe("feature 59 Daily tasks copy", () => {
@@ -47,5 +50,13 @@ describe("feature 59 Daily tasks copy", () => {
     expect(en["dailyTasks.progress"]).toContain("{total}")
     expect(en["dailyTasks.complete"]).not.toMatch(/xp|token|reward/i)
     expect(zh["dailyTasks.complete"]).not.toMatch(/经验|代币|奖励/)
+  })
+
+  it("covers the top-bar card labels in both locales", () => {
+    expect(en["dailyTasks.cardLabel"]).toBe("Daily tasks {completed} of {total}")
+    expect(zh["dailyTasks.cardLabel"]).toContain("{completed}")
+    expect(zh["dailyTasks.cardLabel"]).toContain("{total}")
+    expect(en["dailyTasks.loadingLabel"]).toBe("Daily tasks loading")
+    expect(en["dailyTasks.errorLabel"]).toBe("Daily tasks could not load")
   })
 })

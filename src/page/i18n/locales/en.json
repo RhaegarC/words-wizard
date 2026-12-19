@@ -407,6 +407,9 @@
   "dailyTasks.goChallenge": "Challenge",
   "dailyTasks.complete": "All done for today!",
   "dailyTasks.loadError": "Could not load today's tasks.",
+  "dailyTasks.cardLabel": "Daily tasks {completed} of {total}",
+  "dailyTasks.loadingLabel": "Daily tasks loading",
+  "dailyTasks.errorLabel": "Daily tasks could not load",
 
   "free.title": "Random Practice",
   "free.lead": "A fresh mix from the packs you have finished.",

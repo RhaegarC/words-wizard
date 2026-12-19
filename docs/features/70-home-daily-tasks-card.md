@@ -1,6 +1,6 @@
 # Feature 70 — Home daily-tasks card
 
-> Priority: Medium · Mission 11 · **Status: Specced**
+> Priority: Medium · Mission 11 · **Status: Implemented**
 > Depends on: 11 (Home), 59 (daily tasks).
 > Blocks: none.
 > Source of truth: [Mission 11 sprint](00-mission-11-sprint.md).
@@ -64,16 +64,16 @@ away.
 
 ## Acceptance criteria
 
-- [ ] The Daily tasks list section is no longer rendered on Home.
-- [ ] A clickable card immediately left of Streak shows `X/3` for the UTC+8 day and has an
+- [x] The Daily tasks list section is no longer rendered on Home.
+- [x] A clickable card immediately left of Streak shows `X/3` for the UTC+8 day and has an
       accessible name/expanded state.
-- [ ] Opening the card shows the three tasks in order with done/todo state, their existing
+- [x] Opening the card shows the three tasks in order with done/todo state, their existing
       shortcut buttons and the all-done message; a shortcut navigates as before and closes the
       dropdown.
-- [ ] Loading, error and Retry are handled in the card/dropdown without blocking Home; outside
+- [x] Loading, error and Retry are handled in the card/dropdown without blocking Home; outside
       click and Escape close it.
-- [ ] Phone and desktop top-bar layouts keep Streak, Care Tokens and Profile link usable.
-- [ ] Both locales cover any new copy; existing daily-task rules, tests and API are unchanged.
+- [x] Phone and desktop top-bar layouts keep Streak, Care Tokens and Profile link usable.
+- [x] Both locales cover any new copy; existing daily-task rules, tests and API are unchanged.
 
 ## Test plan
 
@@ -85,6 +85,23 @@ away.
   appears in the dropdown, and a simulated failed read shows Retry without blocking Home.
 - **Regression** — Home quest, feature grid, streak, Care Tokens and Profile link still render and
   navigate as today.
+
+## Verification
+
+2026-12-19 — `pnpm test`: 115 files passed, 1 skipped; 1499 tests passed, 5 skipped (the
+credential-gated remote tier). `pnpm typecheck`, `pnpm build`, `pnpm build:portal` and
+`pnpm check:dist` passed.
+
+New unit coverage: `page/test/domain/dailyTaskRoute.test.ts` (task 1 through `taskOneRoute`,
+dictation/challenge routes and the unknown-tasks fallback) and
+`page/test/domain/dailyTasksCopy.test.ts` (the new card accessible-name/loading/error keys in both
+locales).
+
+**Verification-only (interaction/layout):** the page tier has no DOM renderer, so the card,
+dropdown open/close, focus return and responsive top-bar layout are guarded by typecheck/build and
+the existing daily-task tests. **Manual check remains required** on desktop and phone: card sits
+left of Streak with 0/3 → 3/3, click/outside/Escape open and close, each shortcut navigates and
+closes, all-done message appears, and a simulated failed read shows Retry without blocking Home.
 
 ## Documentation impact
 

@@ -1,6 +1,6 @@
 # Mission 11 — Sprint Goal: "Whole packs, phrases, and a calmer screen"
 
-> Status: **In progress — features 67 and 68 are merged; feature 69 is implemented; features 70–71 are specced.**
+> Status: **In progress — features 67–69 are merged; feature 70 is implemented; feature 71 is specced.**
 > Features are archived together when the sprint is complete.
 > Depends on: Mission 10 (features 63–66) complete; the session engine and progression (07–09), the
 > practice hub and Random Practice (34, 45, 62), daily tasks and their streak (59–60), words import
@@ -99,8 +99,8 @@ Mission 10 ends at feature 66, so Mission 11 claims **67 onwards**.
 |---|---------|--------|------------|
 | 67 | [One-pack daily sessions](67-one-pack-daily-sessions.md) — one whole pack per day, UTC+8 day, no 5-word slicing | Done — [PR #206](https://github.com/RhaegarC/words-wizard/pull/206) merged | 07–09, 34, 59–63 |
 | 68 | [Phrase support](68-phrase-support.md) — multi-word headwords end-to-end, import delimiters, phrase validation, keyboard space input | Done — [PR #208](https://github.com/RhaegarC/words-wizard/pull/208) merged | 07–09, 29–31, 42, 53, 61, 63, 65 |
-| 69 | [Practice one-screen layout](69-practice-one-screen-layout.md) — compact iPad-landscape exercise layout, Check and the feedback action side by side | Implemented | 07–09, 53, 65, 68 |
-| 70 | [Home daily-tasks card](70-home-daily-tasks-card.md) — X/3 card left of Streak with a details dropdown, replacing the list | Specced | 11, 59 |
+| 69 | [Practice one-screen layout](69-practice-one-screen-layout.md) — compact iPad-landscape exercise layout, Check and the feedback action side by side | Done — [PR #209](https://github.com/RhaegarC/words-wizard/pull/209) merged | 07–09, 53, 65, 68 |
+| 70 | [Home daily-tasks card](70-home-daily-tasks-card.md) — X/3 card left of Streak with a details dropdown, replacing the list | Implemented | 11, 59 |
 | 71 | [Profile UI enhancement](71-profile-ui-enhancement.md) — pinned title/tabs, table User Info, cached 5-row histories, earned-only badges, dictation-detail back button | Specced | 14, 37–38, 42–43, 53, 64, 66 |
 
 ## Sequencing caveats

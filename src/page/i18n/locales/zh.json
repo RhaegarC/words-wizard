@@ -407,6 +407,9 @@
   "dailyTasks.goChallenge": "去挑战",
   "dailyTasks.complete": "今天的任务全部完成！",
   "dailyTasks.loadError": "无法加载今天的任务。",
+  "dailyTasks.cardLabel": "每日任务 {completed}/{total}",
+  "dailyTasks.loadingLabel": "每日任务加载中",
+  "dailyTasks.errorLabel": "每日任务加载失败",
 
   "free.title": "随机练习",
   "free.lead": "从已完成的单词包里来一次全新的混合练习。",
