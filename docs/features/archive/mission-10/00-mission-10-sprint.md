@@ -1,12 +1,11 @@
 # Mission 10 — Sprint Goal: "Refine imports, profile, spelling and challenge scoring"
 
-> Status: **In progress — features 63–65 are done; feature 66 is in review.** Each feature
-> moves to Done as its implementation PR merges, then is archived under `archive/mission-10/`.
+> Status: **Mission 10 is complete.** Features 63–66 are done and archived beside this index.
 > Depends on: Mission 9 (features 57–62) complete; the admin portal and word import (28–31, 61),
 > the profile page and shell (14, 38), dictation (42), the timed challenge (53), the session
 > engine and practice modes (07–09, 34, 62), the shared spelling keyboard (54, 58), badges (37,
 > 57) and the topic exam (35).
-> Source of truth: [docs/prd/00-PRD.md](../prd/00-PRD.md) as amended by this mission. Where this
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) as amended by this mission. Where this
 > file and a later Mission 10 feature doc disagree, the feature doc wins once its design is
 > locked.
 
@@ -110,7 +109,7 @@ Mission 9 ends at feature 62, so Mission 10 claims **63 onwards**.
 | 63 | [Words import enhancements](63-words-import-enhancements.md) — 200-word cap, configurable pack size (5–20), statements-only UPDATE script | Done — [PR #198](https://github.com/RhaegarC/words-wizard/pull/198) merged | 28–31, 61 |
 | 64 | [Profile tabs](64-profile-tabs.md) — URL-synced User Info, Dictations, Challenges, Badges and About tabs with lazy paged lists | Done — [PR #199](https://github.com/RhaegarC/words-wizard/pull/199) merged | 14, 38, 42, 53, 57 |
 | 65 | [Spelling keyboard everywhere](65-spelling-keyboard-everywhere.md) — replace letter tiles with the shared virtual keyboard in every practice context | Done — [PR #200](https://github.com/RhaegarC/words-wizard/pull/200) merged | 07–09, 25, 34, 35, 45, 53, 54, 58, 62 |
-| 66 | [Timed-challenge score](66-challenge-score.md) — computed 100-base, +10/−5 score shown live, on summary and in history | In review — [PR #201](https://github.com/RhaegarC/words-wizard/pull/201) | 53, 59, 64 |
+| 66 | [Timed-challenge score](66-challenge-score.md) — computed 100-base, +10/−5 score shown live, on summary and in history | Done — [PR #201](https://github.com/RhaegarC/words-wizard/pull/201) merged | 53, 59, 64 |
 
 ## Sequencing caveats
 
