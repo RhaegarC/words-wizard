@@ -3895,8 +3895,10 @@ img.buddy-stage {
 
 .settings-row-label {
   padding: 18px 21px;
+  display: flex;
+  align-items: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 18px;
   font-weight: 850;
   line-height: 1.4;
 }
