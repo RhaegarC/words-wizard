@@ -8,17 +8,13 @@ import {
   applyCareTokenGrant,
   awardXp,
   buildSessionCommit,
-  calcStreak,
   deriveStage,
   intervalDays,
   nextReviewAt,
   resolveStatus,
   stageProgress,
 } from "../progression"
-import {
-  localDateKey,
-  type SessionSeed,
-} from "../session"
+import { type SessionSeed } from "../session"
 import type {
   Profile,
   Progress,
@@ -37,17 +33,6 @@ const SEED: SessionSeed = {
   kind: "daily",
   contentVersion: "dev",
 }
-
-function dayKey(offset: number): string {
-  const date = new Date(2026, 9, 21)
-
-  date.setDate(date.getDate() + offset)
-
-  return localDateKey(date.getTime())
-}
-
-const TODAY = dayKey(0)
-const YESTERDAY = dayKey(-1)
 
 function makeProfile(
   overrides: Partial<Profile> = {},
@@ -68,9 +53,10 @@ function makeProfile(
     completedSessions: 7,
     streakCount: 2,
     bestStreak: 5,
-    lastStreakDate: YESTERDAY,
     lastMonthlyReviewAt: null,
     locale: "en",
+    buddyFedXp: 45,
+    buddies: [],
     ...overrides,
   }
 }
@@ -122,7 +108,7 @@ function makeResult(
   kind: SessionKind = "daily",
 ): SessionResult {
   return {
-    id: `${SEED.profileId}:${kind}:${TODAY}:${NOW}`,
+    id: `${SEED.profileId}:${kind}:${SEED.localDate}:${NOW}`,
     kind,
     startedAt: NOW - 60_000,
     completedAt: NOW,
@@ -357,88 +343,6 @@ describe("stageProgress", () => {
   })
 })
 
-describe("calcStreak", () => {
-  it("keeps the streak on the same local day", () => {
-    expect(
-      calcStreak(
-        { streakCount: 3, bestStreak: 5, lastStreakDate: TODAY },
-        TODAY,
-      ),
-    ).toEqual({
-      streakCount: 3,
-      bestStreak: 5,
-      lastStreakDate: TODAY,
-    })
-  })
-
-  it("adds one for the next day", () => {
-    expect(
-      calcStreak(
-        { streakCount: 3, bestStreak: 5, lastStreakDate: YESTERDAY },
-        TODAY,
-      ).streakCount,
-    ).toBe(4)
-  })
-
-  it("adds one when the gap is within the grace window", () => {
-    for (const gap of [2, 7]) {
-      expect(
-        calcStreak(
-          { streakCount: 1, bestStreak: 1, lastStreakDate: dayKey(-gap) },
-          TODAY,
-        ).streakCount,
-      ).toBe(2)
-    }
-  })
-
-  it("resets after a gap longer than the grace window", () => {
-    expect(
-      calcStreak(
-        { streakCount: 9, bestStreak: 9, lastStreakDate: dayKey(-8) },
-        TODAY,
-      ).streakCount,
-    ).toBe(1)
-  })
-
-  it("starts at one when there is no previous date", () => {
-    expect(
-      calcStreak(
-        { streakCount: 7, bestStreak: 7, lastStreakDate: null },
-        TODAY,
-      ),
-    ).toEqual({ streakCount: 1, bestStreak: 7, lastStreakDate: TODAY })
-  })
-
-  it("keeps the streak when the stored date is ahead of today", () => {
-    expect(
-      calcStreak(
-        {
-          streakCount: 4,
-          bestStreak: 6,
-          lastStreakDate: dayKey(1),
-        },
-        TODAY,
-      ),
-    ).toEqual({ streakCount: 4, bestStreak: 6, lastStreakDate: TODAY })
-  })
-
-  it("keeps the best streak at or above the current one", () => {
-    expect(
-      calcStreak(
-        { streakCount: 2, bestStreak: 2, lastStreakDate: YESTERDAY },
-        TODAY,
-      ).bestStreak,
-    ).toBe(3)
-
-    expect(
-      calcStreak(
-        { streakCount: 2, bestStreak: 10, lastStreakDate: YESTERDAY },
-        TODAY,
-      ).bestStreak,
-    ).toBe(10)
-  })
-})
-
 describe("applyCareTokenGrant", () => {
   it("counts sessions 1–4 without granting a token", () => {
     for (let sessions = 0; sessions < 4; sessions += 1) {
@@ -541,12 +445,13 @@ describe("buildSessionCommit", () => {
       wordsMastered: 0,
       xpEarned: 7,
       stageBefore: "egg",
-      stageAfter: "hatchling",
-      streakCount: 3,
+      stageAfter: "egg",
+      streakCount: 2,
       careTokens: 1,
       sessionsSinceLastToken: 0,
     })
-    expect(summary.progress.stage).toBe("hatchling")
+    expect(summary.progress.stage).toBe("egg")
+    expect(payload.profile.xp).toBe(52)
   })
 
   it("commits a free result with normal accounting and no learned word", () => {
@@ -793,7 +698,7 @@ describe("buildSessionCommit", () => {
     expect(payload.metrics[METRIC_NAMES.wordMastered]).toBeUndefined()
   })
 
-  it("patches the profile, streak, care tokens, and metrics", () => {
+  it("patches the profile, care tokens, and metrics, omitting the server-owned streak", () => {
     const result = makeResult(
       [makeWord("w-bag", [makeAttempt({ xp: 2 })])],
       2,
@@ -810,32 +715,36 @@ describe("buildSessionCommit", () => {
       lastPracticeAt: NOW,
       frozenDays: 0,
       completedSessions: 8,
-      streakCount: 3,
-      bestStreak: 5,
-      lastStreakDate: TODAY,
       careTokens: 1,
       sessionsSinceLastToken: 0,
     })
+    expect(payload.profile).not.toHaveProperty("streakCount")
+    expect(payload.profile).not.toHaveProperty("bestStreak")
+    expect(payload.profile).not.toHaveProperty("lastStreakDate")
     expect(payload.profile.lastMonthlyReviewAt).toBeUndefined()
     expect(payload.metrics).toMatchObject({
       [METRIC_NAMES.sessionCompleted]: 1,
       [METRIC_NAMES.wordLearned]: 1,
-      [METRIC_NAMES.stageUp]: 1,
       [METRIC_NAMES.xpEarned]: 7,
     })
+    expect(payload.metrics[METRIC_NAMES.stageUp]).toBeUndefined()
   })
 
-  it("records one stage-up per threshold crossed", () => {
-    // 40 + 260 answer XP + 5 completion = 305: egg → juvenile.
+  it("does not move the buddy stage from session XP", () => {
+    // 40 + 260 answer XP + 5 completion = 305 wallet XP, but the buddy's
+    // fed XP stays at 40, so no stage-up is recorded by the session commit.
     const result = makeResult([], 260)
-    const { payload } = buildSessionCommit(
+    const { payload, summary } = buildSessionCommit(
       result,
-      makeProfile({ xp: 40 }),
+      makeProfile({ xp: 40, buddyFedXp: 40 }),
       [],
       NOW,
     )
 
-    expect(payload.metrics[METRIC_NAMES.stageUp]).toBe(2)
+    expect(payload.profile.xp).toBe(305)
+    expect(payload.metrics[METRIC_NAMES.stageUp]).toBeUndefined()
+    expect(summary.stageBefore).toBe("egg")
+    expect(summary.stageAfter).toBe("egg")
   })
 
   it("records no stage-up when the stage does not change", () => {
@@ -985,7 +894,7 @@ describe("monthly review commit", () => {
     expect(payload.metrics[METRIC_NAMES.wordMastered]).toBeUndefined()
   })
 
-  it("counts the review as a completed session and a streak day", () => {
+  it("counts the review as a completed session without touching the server-owned streak", () => {
     const result = makeResult(
       [makeWord("w-bag", [makeAttempt({ wordId: "w-bag", xp: 2 })])],
       2,
@@ -1001,9 +910,10 @@ describe("monthly review commit", () => {
     expect(payload.profile).toMatchObject({
       lastPracticeAt: NOW,
       completedSessions: 8,
-      streakCount: 3,
-      lastStreakDate: TODAY,
     })
+    expect(payload.profile).not.toHaveProperty("streakCount")
+    expect(payload.profile).not.toHaveProperty("bestStreak")
+    expect(payload.profile).not.toHaveProperty("lastStreakDate")
     expect(payload.xpEarned).toBe(7)
     expect(payload.metrics).toMatchObject({
       [METRIC_NAMES.sessionCompleted]: 1,

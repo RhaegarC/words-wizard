@@ -21,6 +21,7 @@ import type { Profile } from "@shared/types"
 
 import { progressProvider } from "../api/provider"
 import { getWordsByTopic } from "../content"
+import { checkProfileAfterSession } from "../db/lifecycle"
 import { useLocale } from "../i18n/LocaleProvider"
 import { useRouter } from "../router/RouterContext"
 import { speakAsync } from "../speech"
@@ -70,9 +71,14 @@ const DictationContext = createContext<DictationContextValue | null>(null)
  */
 export function DictationProvider({
   profile,
+  onProfileUpdated,
+  onProfileLost,
   children,
 }: {
   profile: Profile
+  /** Feature 60: a saved dictation can advance the server-owned streak. */
+  onProfileUpdated?: (profile: Profile) => void
+  onProfileLost?: () => void
   children: ReactNode
 }) {
   const { t } = useLocale()
@@ -317,13 +323,25 @@ export function DictationProvider({
         photo,
       })
       setPhase("saved")
+
+      void checkProfileAfterSession(progressProvider)
+        .then((check) => {
+          if (check.status === "present") {
+            onProfileUpdated?.(check.profile)
+          } else {
+            onProfileLost?.()
+          }
+        })
+        .catch((reason: unknown) => {
+          console.warn("[dictation] Could not re-read the profile", reason)
+        })
     } catch (error) {
       console.error("[dictation] Could not save the run", error)
       setSaveError(true)
     } finally {
       setSaving(false)
     }
-  }, [photo, recordId, saving, selected, topicId])
+  }, [onProfileLost, onProfileUpdated, photo, recordId, saving, selected, topicId])
 
   // A run in progress or an unsaved summary is one confirm away from being
   // discarded; the forward move to the summary never asks.

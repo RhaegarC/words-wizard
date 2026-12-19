@@ -42,7 +42,6 @@ export const config = {
     { id: 'legendary', minXp: 2000 },
   ],
   dormancy: { sleepyDay: 4, sleepDay: 7, vitalityPerDay: 15 },
-  streak: { graceDays: 7, tokenCoversDays: 1 },
   careTokens: { sessionsPerToken: 5, cap: 3 },
   session: {
     newWords: 5,
@@ -77,6 +76,7 @@ export const config = {
 | **Mission 4** | Free Practice (feature 34), Exam Mode (35), Topic Status (36), and Badges (37) per this amendment. |
 | **Mission 5** | Session and Home defects (39–40), pack validation (41), paper dictation with its review (42–43), and Free Practice word lists (44) per this amendment. |
 | **Mission 6** | Random Free Practice (45), quiz word images (46), Free Practice word icons (47), and dictation picture/meaning clues (48) per this amendment. |
+| **Mission 9** | Random Practice (62) replaces the Free Practice picker with a landing and a shuffled 40-puzzle (32 without voice) word × mode deck unlocked at two complete packs. |
 | **Mission 7** | Numbered dictation word lists (49), full-screen dictation photos (50), thirty words and five seconds (51), dictation difficulty levels (52), and the timed challenge (53) per this amendment. |
 | **Phase 2** | Tricky Words; additional topics/packs; richer stage animations; spaced-repetition refinements; notification-free reminders. |
 | **Phase 3** | Facilitator panel (focus list, custom words, import); story mode; timed challenges; speaking practice; phrases and sentences; native packaging. |
@@ -102,7 +102,7 @@ export const config = {
 | 12 | Mastery demotion | Strength < 0.5. |
 | 13 | Repository visibility | Child-facing; no facilitator UI. |
 | 14 | Multi-profile | One profile per Entra identity; no profile switcher. `users.oid` is the key. |
-| 15 | Streak reset | 7-day grace; token covers one missed day; best streak kept. |
+| 15 | Streak reset | Superseded by decision 35: the streak is a strict daily-task streak with no grace or token cover; best streak kept. |
 | 16 | Word Detail language | Meaning and definition appear in both English and Chinese; surrounding labels follow the UI language. Feature 20 reverses feature 19's English-only detail. |
 | 17 | Daily word limit | One five-word set introduced per local day **per pack**; after it commits, the same five can be practised again until midnight, but no new words from that pack. A pack larger than five continues on later days. Feature 20; per-pack scope in decision 18. |
 | 18 | Vocabulary model (Mission 2, 2026-10-29) | Four D1 tables (`topics`, `packs`, `words`, `pack_words`); one row per headword; a word may belong to packs of several topics and is introduced anew per pack; sequential pack unlock when the previous pack is fully introduced; soft delete via `archivedAt`; no fixed counts; `image` is a URL (R2 later) with `emoji` fallback. Replaces the bundled JSON and 20-slot shape. |
@@ -114,12 +114,15 @@ export const config = {
 | 24 | Admin write model (Mission 3, 2026-11-06) | Topics and packs are created, edited, ordered, archived, and restored through `/v1/admin` routes. Ids are server-generated (`slugify(title)`; packs `<topicId>-<n>`) and immutable; a collision suffixes `-2`, `-3`, … across live and archived rows. The body is parsed against an allowlist before any database access. A request may send `If-Match: "<contentVersion>"`; a stale version is `409 conflict`. The change is validated against the shared validator in memory before writing — structural errors are `422` with an `issues` array, and `topic-no-packs`/`pack-no-words` are warnings because editing is incremental. The row write and the `content_version` bump share one `db.batch`, so the public `ETag` changes exactly when content does; a rejected or no-op change bumps nothing. Archive is soft and idempotent, and an archived row refuses edits (`409 archived`). Ordering is a full permutation of the live ids renumbered 1..N. |
 | 25 | Word library and membership (Mission 3, 2026-11-06) | Words are master records shared by every pack: `POST /v1/admin/words` (optional `packId` places the word in that pack in the same atomic batch) and `PATCH /v1/admin/words/:id` (rejects `id` and `image`). Word ids are `w-<slugify(headword)>`, suffixed on collision across live and archived rows and never reused. The headword is unique case-insensitively across all words including archived ones; a duplicate is `409 conflict` naming the colliding id, not a server error. Words are never deleted or archived — no such route exists — and a word in no live pack is omitted from `/v1/content` while remaining in the admin snapshot. `PUT /v1/admin/packs/:id/membership` takes the full ordered id list and replaces membership delete-then-insert at positions `1..N` in one atomic batch; duplicate ids, unknown or archived words, an archived pack or topic, and a list over 500 are rejected with nothing written. Every accepted change bumps the pack's `updated_at` and the content version; a no-op save bumps nothing. |
 | 26 | Word images (Mission 3, 2026-11-06) | Word pictures live in a dedicated R2 bucket, `words-wizard-images` (`WORD_IMAGES`), separate from avatars. `POST /v1/admin/words/:id/image` takes multipart `file` (JPEG/PNG/WebP by magic bytes, ≤2 MiB), stores `word-images/<wordId>/<uuid>.<ext>`, sets `words.image` to `<request origin>/v1/images/<key>`, deletes the previous object after the row update, and bumps the content version; `DELETE` clears the field and removes the object (a no-op without one). `GET /v1/images/*` is public, validates the key shape before reading R2, and serves the stored type with a one-year immutable cache. Create and edit still reject `image`, so only these routes write it. The child app caches `/v1/images/` cache-first. |
-| 27 | Free Practice (Mission 4, 2026-11-19) | The Practice nav opens a hub: Daily, Free Practice, Topic Exam. Free Practice selects **one unlocked pack of the current topic**, uses only its **introduced** words (no introductions, no daily-quota effect), rotates all five modes, caps at 40 words, and stores `sessions.kind = 'free'`. It counts fully: strength and next review, XP including +5 completion, streak, completed sessions and Care Token cadence. Home keeps a one-tap daily Practice button. |
+| 27 | Free Practice (Mission 4, 2026-11-19) | Superseded by decision 33 (Random Practice). The Practice nav opens a hub: Daily, Free Practice, Topic Exam. Free Practice selects **one unlocked pack of the current topic**, uses only its **introduced** words (no introductions, no daily-quota effect), rotates all five modes, caps at 40 words, and stores `sessions.kind = 'free'`. It counts fully: strength and next review, XP including +5 completion, streak, completed sessions and Care Token cadence. Home keeps a one-tap daily Practice button. |
 | 28 | Exam Mode (Mission 4, 2026-11-19) | One exam per topic over **every topic word**, spelling only, gated on **every distinct word having an introduction** (all packs unlocked). Parts hold **fewer than 50 words**, balanced and deterministically ordered; parts are taken in order and resume server-side. **One clean typed attempt per word**, no tiles, hints or reveal; a wrong spelling fails the part, which restarts from its first word, while earlier parts stay passed. **Assessment only**: no progress, scheduling, XP, streak, completed sessions or Care Token change. Passing every part marks the topic Completed (sticky); retakes are allowed and keep it Completed. A completed topic survives content growth; an unfinished exam resets when the content version changes. State lives in `topic_exam_progress`/`exam_attempts`; typed answers are never stored. |
 | 29 | Topic Status (Mission 4, 2026-11-19) | Topics are **None**, **Learning**, or **Completed**. None and Learning are derived from introductions; Completed is the exam's sticky `completed_at`. No status column or second table. The status appears on the topic picker and the hub exam card. |
-| 30 | Badges (Mission 4, 2026-11-19) | **Twenty badges**: 15 medals (Collection 10/50/100, Mastery 1/10/50, Streak 3/7/30, Sessions 10/50/100, Reviews 1/5/12) plus **one trophy per topic** (currently five), earned when the topic is Completed. Derived from monotonic counters and sticky completion — **no achievements table, earned dates or badge currency**. Session and exam summaries show newly earned badges. Per-topic trophies mean content growth adds a trophy and never re-locks one. |
+| 30 | Badges (Mission 4, 2026-11-19) | Superseded in part by decision 35 (six streak medals). **Twenty badges**: 15 medals (Collection 10/50/100, Mastery 1/10/50, Streak 3/7/30, Sessions 10/50/100, Reviews 1/5/12) plus **one trophy per topic** (currently five), earned when the topic is Completed. Derived from monotonic counters and sticky completion — **no achievements table, earned dates or badge currency**. Session and exam summaries show newly earned badges. Per-topic trophies mean content growth adds a trophy and never re-locks one. |
 | 31 | Profile cleanup (Mission 4, 2026-11-23) | Settings is presented as **Profile** (the `#/settings` route and `settings.*` keys stay). **Export my data** and **Diagnostics** are removed with their implementation. Home's settings gear is replaced by a top-right photo/initial link, and the shared shell chip becomes the same link. worker.md gains a database-initialisation section. |
 | 32 | Badges page (2026-11-24) | The full badge catalogue lives on a dedicated `#/badges` page, reached from the link beside the **Profile** title. Profile no longer embeds the shelf; Home has no badge card, and `NewBadgeStrip` stays on session and exam summaries. |
+| 33 | Random Practice (Mission 9, feature 62) | Free Practice is renamed **Random Practice**: the hub card opens a landing with **Start** and **Back to practice**, and the old one-pack picker is removed. It unlocks when the current topic has at least **two fully-introduced packs** (every word has a pack-introduction row); the pool is every introduced and learned word in all completed packs of the current topic. Each run samples up to **8 distinct words** uniformly at random and builds one puzzle per available mode for each — **8 × 5 = 40 puzzles** in one pure-shuffled deck, or **32** without an English voice (listen & choose dropped; the feature stays enabled). Every puzzle is one real attempt under normal session accounting: **8 progress rows**, no `word.learned`, answer XP +2/+1, completion +5, mastery +10 once per word, and normal streak/Care Token/badge updates; `kind = 'free'` and the internal `session-free*` routes stay, with no schema, API or migration change. |
+| 34 | Daily tasks (Mission 9, feature 59) | Home shows three tasks per fixed **UTC+8** day, derived from existing rows with no new table: **New words or Random Practice** (a completed daily session `kind = 'daily'`, or a completed Random Practice run `kind = 'free'` only when every live pack word of the current topic is introduced), **Dictation** (a saved dictation record), and **Timed challenge** (a completed challenge with at least one answer). Each row has a shortcut and mark; the header shows `x/3`, all three done shows a completed state, and no extra reward is granted. `GET /v1/me/daily-tasks` returns `day`, the three booleans, `completedCount`, `done` and `noNewWords`; deleting a dictation stops counting; zero-answer challenges never count. |
+| 35 | Daily-task streak (Mission 9, feature 60) | The streak is now a strict **daily-task streak**: a streak day is a fixed **UTC+8** day with all three daily tasks of feature 59 complete. Current streak is consecutive complete days ending today or yesterday (0 if older); best streak is the longest ever; no 7-day grace and no Care Token freeze cover (freeze changes buddy dormancy `frozenDays` only). Migration `0008_daily_task_streak` drops `profiles.streak_count`/`best_streak`/`last_streak_date` and adds `daily_streak_count`, `daily_best_streak` and `daily_last_complete_date`, starting every profile at 0/0/null with no backfill. Saving the day's third task (daily or Random Practice session commit, dictation save, challenge commit with answers) advances the streak atomically in the same D1 batch using the pure `advanceDailyStreak` helper, checking only that activity's day; same-day saves are idempotent, consecutive days add one, a gap resets to 1. Session commit payloads no longer send or accept streak fields; `GET /v1/me` returns effective `streakCount` and `bestStreak`. The old 3/7/30 streak medals and copy are replaced by six ordered streak tiers at 7/14/30/90/180/365 best-streak days (18 medals total, 23 badges with five topic trophies). |
 
 **Additional v0.3 decisions:**
 
@@ -133,7 +136,7 @@ export const config = {
 - Per-user counters in D1; no telemetry.
 - Vitest unit, model, database, host, and remote tiers; manual E2E.
 - Flat bilingual word schema.
-- Content is AI-assisted and teacher-reviewed.
+- Content is authored and reviewed by teachers in the admin portal and validated against the Cambridge allowlist.
 
 ---
 
@@ -151,7 +154,7 @@ signed-in user. Product decisions rely on moderated testing and observed evidenc
 | Collection and Word Book opens | Whether "seeing what you earned" motivates. |
 | Monthly Reviews offered / completed | Checkpoint engagement. |
 | Strength delta after Monthly Review | Whether the review catches decay in time. |
-| Free practice sessions | Whether children revisit packs beyond the daily plan. |
+| Random Practice sessions (`kind = 'free'`) | Whether children revisit completed packs beyond the daily plan. |
 | Exam parts passed / failed | Where the spelling gate bites, and how often a part is retried. |
 | Topics completed | How many topics have been proved by exam. |
 | Revivals (session vs quick wake) | Dormancy recovery rate. |
@@ -175,7 +178,7 @@ reporting. There is no aggregate view across users.
 | 1 | **Character Creation** | Name + avatar | No profile after sign-in | MVP |
 | 2 | **Install Prompt** | Add to Home Screen | After creation; each boot until installed | MVP |
 | 3 | **Topic Picker** | Choose a topic; shows None/Learning/Completed (Mission 4) | After install; Home "change topic" | MVP |
-| 4 | **Home** | Hub: character, streak, today's session, cards | After setup / boot | MVP |
+| 4 | **Home** | Hub: character, streak, today's session, Daily tasks card (`x/3` with three task shortcuts), cards | After setup / boot | MVP |
 | 5 | **Session Intro** | Preview of today's session | Home "Practice" or the Practice hub | MVP |
 | 6 | **Word Introduction** | Card: word, IPA, audio, image, bilingual meaning/example | Within session | MVP |
 | 7 | **Practice Exercise** | One of the five exercise modules | Within session | MVP |
@@ -184,15 +187,15 @@ reporting. There is no aggregate view across users.
 | 10 | **My Words — Collection** | Learned-word count, filters, per-word detail | Home card | MVP |
 | 11 | **My Words — Word Book** | Illustrated, mastered-only, browseable | My Words tab | MVP |
 | 12 | **Word Detail** | Word, IPA, audio, image, definitions, example, strength | Collection / Word Book | MVP |
-| 13 | **Character Screen** | Avatar, stage, stage progress, vitality, Care Tokens | Home avatar tap | MVP |
+| 13 | **Character Screen** | Buddy, feeding progress and wallet, collection, new-buddy picker, vitality, Care Tokens | Home buddy tap | MVP |
 | 14 | **Sleepy / Sleeping** | Gentle wake screen + how to wake | Auto when `state !== 'awake'` | MVP |
 | 15 | **Monthly Review Intro** | "20 words want a visit" | Home card, when due | MVP |
 | 16 | **Monthly Review Summary** | Strong vs needs-a-look counts | End of Monthly Review | MVP |
-| 17 | **Profile** | Locale toggle, badge shelf, re-customize, sign out | Top-right profile link or sidebar mini-profile | MVP |
+| 17 | **Profile** | Locale toggle, photo, topic, badges link, sign out | Top-right profile link or sidebar mini-profile | MVP |
 | 18 | **Tricky Words** | Auto-populated from mistakes | Home card or Profile | Phase 2 |
 | 19 | **Facilitator Panel** | Focus list, custom words, import | Profile (gated) | Phase 3 |
-| 20 | **Practice Hub** | Choose Daily session, Dictation, Timed challenge, Free Practice, or Topic Exam | Practice nav | Mission 4 |
-| 21 | **Free Practice Picker** | Choose one unlocked pack of the current topic | Practice hub | Mission 4 |
+| 20 | **Practice Hub** | Choose Daily session, Dictation, Timed challenge, Random Practice, or Topic Exam | Practice nav | Mission 4 |
+| 21 | **Random Practice** | Rules (8 words × all 5 modes = 40 puzzles; 32 without an English voice) with Start and Back to practice, then a shuffled word × mode run | Practice hub | Mission 9 |
 | 22 | **Exam Part** | Typed spelling, one clean attempt per word | Practice hub / resume | Mission 4 |
 | 23 | **Exam Summary** | Parts passed, topic status, newly earned badges | End of exam | Mission 4 |
 | 24 | **Badges** | Medals by category and one trophy per topic | Link beside the Profile title | Mission 4 |
@@ -223,7 +226,7 @@ Boot
 #/home ──> #/topics
         ──> #/session/hub ──> #/session ──> #/session/intro ──> #/session/exercise ⇄ feedback
         │                                                        └──> #/session/summary ──> #/home
-        ├──> #/session/free ──> #/session/free/:packId ──> exercise ⇄ feedback ──> summary
+        ├──> #/session/free ──> exercise ⇄ feedback ──> summary
         ├──> #/session/dictation ──> #/session/dictation/run ──> #/session/dictation/summary
         ├──> #/session/challenge ──> #/session/challenge/run ──> #/session/challenge/summary
         ├──> #/dictations ──> #/dictations/:id
@@ -251,8 +254,11 @@ Sign-in; it never falls through to Character Creation.
 | Monthly Review | ≥20 learned | "Time for a monthly check-in!" | 20-word sample per §7.4 |
 | Session | Today's five already learned | "Practice again" | Replay the same five words |
 | Session | No new words left in the topic | "You're all caught up!" | CTA → My Words or change topic |
-| Free Practice | No introduced words in the chosen pack | "Practise this pack in a daily session first." | Daily session CTA |
-| Free Practice | No unlocked pack | "A daily session unlocks your first pack." | Daily session CTA |
+| Random Practice | Fewer than two completed packs in the current topic | "Complete two packs in this topic to unlock Random Practice." | Card disabled with the reason |
+| Random Practice | No eligible words in completed packs | "Random Practice is not ready for this topic yet." | Landing with Back to practice |
+| Daily tasks | One or two of three done | "x/3" with Done/To do marks and shortcuts | Each shortcut opens its activity |
+| Daily tasks | All three done | "All done for today!" | Completed visual state; no extra reward |
+| Daily tasks | Read fails | "Could not load today's tasks." | Retry button; rest of Home unaffected |
 | Topic Exam | Gate not met | "Learn every word in this topic to unlock the exam." | Show introduced / total; card disabled |
 | Dictation | No learned word in the topic | "Learn some words in this topic first." | Card disabled with the reason |
 | Dictation | No English speech voice | "This device has no English voice." | Card disabled with the reason |

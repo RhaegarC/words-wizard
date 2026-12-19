@@ -8,11 +8,7 @@ import type {
 } from "./provider"
 
 import { deriveCondition, deriveEffectiveDaysIdle } from "./dormancy"
-import {
-  daysSinceLocal,
-  localDateKey,
-  startOfLocalDayKey,
-} from "./time"
+import { localDateKey } from "./time"
 import type {
   Profile,
   Progress,
@@ -38,12 +34,6 @@ export interface StageProgress {
   xpForNextStage: number
   /** 0–1; a full bar at the highest stage. */
   fraction: number
-}
-
-export interface StreakState {
-  streakCount: number
-  bestStreak: number
-  lastStreakDate: string
 }
 
 export interface XpAward {
@@ -192,49 +182,6 @@ export function stageProgress(xp: number): StageProgress {
 }
 
 /**
- * The streak runs on local calendar days. A gap of up to seven days pauses but
- * does not add: the next completed session still adds exactly one. A longer
- * gap starts over.
- */
-export function calcStreak(
-  profile: Pick<Profile, "streakCount" | "bestStreak" | "lastStreakDate">,
-  todayKey: string,
-): StreakState {
-  let streakCount: number
-
-  if (profile.lastStreakDate === todayKey) {
-    streakCount = profile.streakCount
-  } else {
-    const gap =
-      profile.lastStreakDate === null
-        ? null
-        : daysBetweenLocalDates(profile.lastStreakDate, todayKey)
-
-    if (gap !== null && gap <= 0) {
-      // A clock corrected backwards must not cost the child their streak;
-      // any stored date in the future is treated as today.
-      streakCount = profile.streakCount
-    } else {
-      const pauses =
-        gap !== null && gap >= 1 && gap <= config.streak.graceDays
-
-      streakCount = pauses ? profile.streakCount + 1 : 1
-    }
-  }
-
-  return {
-    streakCount,
-    bestStreak: Math.max(profile.bestStreak, streakCount),
-    lastStreakDate: todayKey,
-  }
-}
-
-/** Whole local days from one `YYYY-MM-DD` key to another. */
-export function daysBetweenLocalDates(from: string, to: string): number {
-  return daysSinceLocal(startOfLocalDayKey(from), startOfLocalDayKey(to))
-}
-
-/**
  * One token per five completed sessions, capped at three. At the cap the
  * counter holds at five so the next session after a spend grants immediately.
  */
@@ -357,11 +304,11 @@ export function buildSessionCommit(
   }
 
   const xp = awardXp(result, mastered)
-  const streak = calcStreak(profile, localDateKey(now))
   const care = applyCareTokenGrant(profile)
-  const stageBefore = deriveStage(profile.xp)
-  const stageAfter = deriveStage(profile.xp + xp.total)
-  const stageUps = stageIndex(stageAfter) - stageIndex(stageBefore)
+  // Feature 57: session XP goes to the wallet; the buddy's stage only moves
+  // when that XP is fed, so the summary keeps showing the current buddy stage.
+  const stageBefore = deriveStage(profile.buddyFedXp)
+  const stageAfter = stageBefore
 
   const metrics: Partial<Record<MetricName, number>> = {
     [METRIC_NAMES.sessionCompleted]: 1,
@@ -374,10 +321,6 @@ export function buildSessionCommit(
 
   if (mastered > 0) {
     metrics[METRIC_NAMES.wordMastered] = mastered
-  }
-
-  if (stageUps > 0) {
-    metrics[METRIC_NAMES.stageUp] = stageUps
   }
 
   // Completing a session is the free revival path (PRD §7.5): the character
@@ -393,9 +336,6 @@ export function buildSessionCommit(
     lastPracticeAt: now,
     frozenDays: 0,
     completedSessions: profile.completedSessions + 1,
-    streakCount: streak.streakCount,
-    bestStreak: streak.bestStreak,
-    lastStreakDate: streak.lastStreakDate,
     careTokens: care.careTokens,
     sessionsSinceLastToken: care.sessionsSinceLastToken,
   }
@@ -432,9 +372,9 @@ export function buildSessionCommit(
       xpEarned: xp.total,
       stageBefore,
       stageAfter,
-      progress: stageProgress(profile.xp + xp.total),
-      streakCount: streak.streakCount,
-      bestStreak: streak.bestStreak,
+      progress: stageProgress(profile.buddyFedXp),
+      streakCount: profile.streakCount,
+      bestStreak: profile.bestStreak,
       careTokens: care.careTokens,
       sessionsSinceLastToken: care.sessionsSinceLastToken,
       review:

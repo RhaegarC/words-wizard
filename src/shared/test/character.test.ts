@@ -10,18 +10,10 @@ import {
   spendOnFreeze,
   spendOnQuickWake,
 } from "../character"
-import { localDateKey, startOfLocalDay } from "../time"
 import type { Profile, SessionResult } from "../types"
 
 const NOW = new Date(2026, 9, 21, 12, 0, 0).getTime()
 const DAY = 86_400_000
-
-function dayKey(offset: number): string {
-  return localDateKey(startOfLocalDay(NOW) + offset * DAY)
-}
-
-const TODAY = dayKey(0)
-const YESTERDAY = dayKey(-1)
 
 function makeProfile(overrides: Partial<Profile> = {}): Profile {
   return {
@@ -40,9 +32,10 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
     completedSessions: 7,
     streakCount: 4,
     bestStreak: 6,
-    lastStreakDate: dayKey(-2),
     lastMonthlyReviewAt: null,
     locale: "en",
+    buddyFedXp: 45,
+    buddies: [],
     ...overrides,
   }
 }
@@ -165,7 +158,7 @@ describe("deriveCharacterState", () => {
     expect(state.vitality).toBe(100)
   })
 
-  it("derives the stage from XP", () => {
+  it("derives the stage from the current buddy's fed XP", () => {
     const cases: Array<[number, string]> = [
       [0, "egg"],
       [49, "egg"],
@@ -178,15 +171,23 @@ describe("deriveCharacterState", () => {
       [2000, "legendary"],
     ]
 
-    for (const [xp, stage] of cases) {
-      expect(deriveCharacterState(makeProfile({ xp }), NOW).stage).toBe(stage)
+    for (const [fedXp, stage] of cases) {
+      expect(
+        deriveCharacterState(makeProfile({ xp: 0, buddyFedXp: fedXp }), NOW)
+          .stage,
+      ).toBe(stage)
     }
+
+    // A large wallet does not move the stage until it is fed.
+    expect(
+      deriveCharacterState(makeProfile({ xp: 5_000, buddyFedXp: 0 }), NOW)
+        .stage,
+    ).toBe("egg")
   })
 
   it("returns to awake after a completed session", () => {
     const sleeping = makeProfile({
       lastPracticeAt: NOW - 10 * DAY,
-      lastStreakDate: dayKey(-10),
     })
     const { payload } = buildSessionCommit(makeResult(), sleeping, [], NOW)
     const next = { ...sleeping, ...payload.profile }
@@ -272,86 +273,34 @@ describe("spendOnFreeze", () => {
     expect(outcome.profile.sessionsSinceLastToken).toBe(3)
   })
 
-  it("counts a covered missed day inside the grace window", () => {
+  it("leaves the daily-task streak untouched when freezing a day", () => {
     const profile = makeProfile({
       lastPracticeAt: NOW - 3 * DAY,
-      lastStreakDate: dayKey(-3),
+      frozenDays: 1,
       streakCount: 4,
       bestStreak: 6,
     })
     const outcome = spendOnFreeze(profile, NOW)
 
     expect(outcome.spent).toBe(true)
-    expect(outcome.profile.streakCount).toBe(5)
+    expect(outcome.profile.frozenDays).toBe(2)
+    expect(outcome.profile.streakCount).toBe(4)
     expect(outcome.profile.bestStreak).toBe(6)
-    expect(outcome.profile.lastStreakDate).toBe(YESTERDAY)
   })
 
-  it("raises the best streak when the covered day sets a new record", () => {
+  it("does not advance or reset the streak while awake after missed days", () => {
     const profile = makeProfile({
       lastPracticeAt: NOW - 3 * DAY,
-      lastStreakDate: dayKey(-3),
-      streakCount: 6,
-      bestStreak: 6,
+      frozenDays: 0,
+      streakCount: 5,
+      bestStreak: 9,
     })
     const outcome = spendOnFreeze(profile, NOW)
 
     expect(outcome.spent).toBe(true)
-    expect(outcome.profile.streakCount).toBe(7)
-    expect(outcome.profile.bestStreak).toBe(7)
-  })
-
-  it("leaves the streak unchanged when the child practiced today", () => {
-    const profile = makeProfile({
-      lastPracticeAt: NOW - 60_000,
-      lastStreakDate: TODAY,
-      streakCount: 4,
-    })
-    const outcome = spendOnFreeze(profile, NOW)
-
-    expect(outcome.spent).toBe(true)
-    expect(outcome.profile.streakCount).toBe(4)
-    expect(outcome.profile.lastStreakDate).toBe(TODAY)
     expect(outcome.profile.frozenDays).toBe(1)
-  })
-
-  it("leaves the streak unchanged when the child practiced yesterday", () => {
-    const profile = makeProfile({
-      lastPracticeAt: NOW - DAY,
-      lastStreakDate: YESTERDAY,
-      streakCount: 4,
-    })
-    const outcome = spendOnFreeze(profile, NOW)
-
-    expect(outcome.spent).toBe(true)
-    expect(outcome.profile.streakCount).toBe(4)
-    expect(outcome.profile.lastStreakDate).toBe(YESTERDAY)
-  })
-
-  it("leaves the streak unchanged when there is no recorded streak day", () => {
-    const profile = makeProfile({
-      lastPracticeAt: NOW - 2 * DAY,
-      lastStreakDate: null,
-      streakCount: 0,
-    })
-    const outcome = spendOnFreeze(profile, NOW)
-
-    expect(outcome.spent).toBe(true)
-    expect(outcome.profile.streakCount).toBe(0)
-    expect(outcome.profile.lastStreakDate).toBeNull()
-  })
-
-  it("leaves the streak unchanged outside the grace window", () => {
-    const profile = makeProfile({
-      lastPracticeAt: NOW - 2 * DAY,
-      lastStreakDate: dayKey(-10),
-      streakCount: 4,
-    })
-    const outcome = spendOnFreeze(profile, NOW)
-
-    expect(outcome.spent).toBe(true)
-    expect(outcome.profile.streakCount).toBe(4)
-    expect(outcome.profile.lastStreakDate).toBe(dayKey(-10))
+    expect(outcome.profile.streakCount).toBe(5)
+    expect(outcome.profile.bestStreak).toBe(9)
   })
 
   it("rejects a freeze while sleeping without changing anything", () => {
@@ -434,7 +383,6 @@ describe("spendOnQuickWake", () => {
     expect(outcome.profile.xp).toBe(profile.xp)
     expect(outcome.profile.streakCount).toBe(profile.streakCount)
     expect(outcome.profile.bestStreak).toBe(profile.bestStreak)
-    expect(outcome.profile.lastStreakDate).toBe(profile.lastStreakDate)
     expect(outcome.profile.completedSessions).toBe(profile.completedSessions)
     expect(outcome.profile.lastMonthlyReviewAt).toBe(
       profile.lastMonthlyReviewAt,

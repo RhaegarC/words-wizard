@@ -35,6 +35,8 @@ import {
   readDictation,
   type DictationRow,
 } from "./db/dictation"
+import { readDailyTasks } from "./db/dailyTasks"
+import { streakUpdateForActivity } from "./db/dailyStreak"
 import { registerOwnerDictationReviewRoutes } from "./dictationReview"
 import { readExamStates, readTopicExam, submitExam } from "./db/exams"
 import {
@@ -43,6 +45,8 @@ import {
   commitChallenge,
   commitSession,
   createProfile,
+  feedBuddy,
+  selectBuddy,
   listChallenges,
   ensureUser,
   importLegacyData,
@@ -61,6 +65,7 @@ import {
   ValidationFailedError,
 } from "./errors"
 import {
+  parseBuddySelect,
   parseCareEvent,
   parseCreateProfile,
   parseMetricEvent,
@@ -144,9 +149,6 @@ export function registerMeRoutes(
     await ensureUser(db, oid, principal, Date.now())
     if ((await readProfile(db, oid)) === null) throw new ProfileNotFoundError()
 
-    if (patch.avatar !== undefined && !(await avatarExists(db, patch.avatar))) {
-      throw new ValidationFailedError("Unknown avatar.")
-    }
     if (
       patch.currentTopicId !== undefined &&
       patch.currentTopicId !== null &&
@@ -158,6 +160,29 @@ export function registerMeRoutes(
     const profile = await patchProfile(db, oid, patch)
     if (profile === null) throw new ProfileNotFoundError()
     return c.json(profile)
+  })
+
+  app.post("/v1/me/buddy/feed", async (c) => {
+    const db = requireDb(c.env)
+    const principal = c.get("principal")
+    const now = Date.now()
+
+    await ensureUser(db, principal.oid, principal, now)
+    return c.json(await feedBuddy(db, principal.oid, now))
+  })
+
+  app.post("/v1/me/buddy/select", async (c) => {
+    const parsed = parseBuddySelect(await readBody(c))
+    if (!parsed.ok) throw new ValidationFailedError(describe(parsed.issues))
+
+    const db = requireDb(c.env)
+    const principal = c.get("principal")
+    const now = Date.now()
+
+    await ensureUser(db, principal.oid, principal, now)
+    return c.json(
+      await selectBuddy(db, principal.oid, parsed.value.avatarId, now),
+    )
   })
 
   app.post("/v1/me/sessions", async (c) => {
@@ -195,6 +220,21 @@ export function registerMeRoutes(
     await ensureUser(db, oid, principal, now)
     return c.json(
       await commitChallenge(db, oid, payload as ServerChallengePayload, now),
+    )
+  })
+
+  app.get("/v1/me/daily-tasks", async (c) => {
+    const db = requireDb(c.env)
+    const principal = c.get("principal")
+    const oid = principal.oid
+    const now = Date.now()
+
+    await ensureUser(db, oid, principal, now)
+    const profile = await readProfile(db, oid)
+    if (profile === null) throw new ProfileNotFoundError()
+
+    return c.json(
+      await readDailyTasks(db, oid, profile.current_topic_id, now),
     )
   })
 
@@ -433,8 +473,25 @@ export function registerMeRoutes(
       created_at: now,
     }
 
+    const profile = await readProfile(db, oid)
+    const streakUpdate =
+      profile === null
+        ? null
+        : await streakUpdateForActivity(
+            db,
+            oid,
+            profile.current_topic_id,
+            {
+              count: profile.daily_streak_count,
+              best: profile.daily_best_streak,
+              lastDate: profile.daily_last_complete_date,
+            },
+            row.created_at,
+            { dictation: true },
+          )
+
     try {
-      if (await insertDictation(db, row)) {
+      if (await insertDictation(db, row, streakUpdate)) {
         return c.json(toDictationRecord(row), 201)
       }
     } catch (caught) {

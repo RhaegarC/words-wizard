@@ -1,4 +1,4 @@
-import type { Locale, ProgressStatus, Role } from "./types"
+import type { BuddyRecord, Locale, ProgressStatus, Role } from "./types"
 
 /**
  * The wire shapes `/v1/me` returns (feature 23).
@@ -23,15 +23,19 @@ export interface ServerProfile {
   careTokens: number
   sessionsSinceLastToken: number
   completedSessions: number
+  /** Feature 60: effective current daily-task streak. */
   streakCount: number
+  /** Feature 60: best daily-task streak ever. */
   bestStreak: number
-  lastStreakDate: string | null
   lastMonthlyReviewAt: number | null
   locale: Locale
   /** From the token's `roles` claim; `user` when none is recognised. */
   role: Role
   /** R2 key of the uploaded photo; null until one is uploaded. */
   userAvatarKey: string | null
+  /** Feature 57: current buddy's fed XP and all buddy rows. */
+  buddyFedXp: number
+  buddies: BuddyRecord[]
 }
 
 export interface ServerProgress {
@@ -93,8 +97,6 @@ export interface CreateProfileInput {
 
 /** `PATCH /v1/me/profile`: only the fields a screen may change. */
 export interface ProfilePatchInput {
-  characterName?: string
-  avatar?: string
   currentTopicId?: string | null
   locale?: Locale
 }

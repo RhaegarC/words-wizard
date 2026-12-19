@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 
 import { AvatarStage } from "../components/AvatarStage"
+import { DailyTasksCard } from "../components/DailyTasksCard"
 import { Icon } from "../components/Icon"
 import { InstallPromptSlot } from "../components/InstallPromptSlot"
 import { ProfileLink } from "../components/ProfileLink"
@@ -94,6 +95,9 @@ export function HomeScreen({
       ? avatar.nameZh
       : avatar.name
     : profile.characterName
+  const buddyName =
+    profile.buddies.find((buddy) => buddy.avatarId === profile.avatar)?.name ??
+    avatarName
   const stageName = t(stageMessageKey(view.character.stage))
   const stageStatus =
     view.stage.nextStage === null
@@ -157,7 +161,7 @@ export function HomeScreen({
           <AvatarStage
             avatar={avatar}
             stage={view.character.stage}
-            alt={`${avatarName} — ${stageName}`}
+            alt={`${buddyName} — ${stageName}`}
             stageLabel={stageName}
             className="hero-stage"
           />
@@ -169,7 +173,7 @@ export function HomeScreen({
             {stageName}
           </span>
           <h2 id="home-buddy-name" className="hero-name">
-            {profile.characterName}
+            {buddyName}
           </h2>
           <p className={`hero-state character-state-${view.character.state}`}>
             {t(STATE_KEYS[view.character.state])}
@@ -338,6 +342,8 @@ export function HomeScreen({
           )}
         </article>
       </section>
+
+      <DailyTasksCard profile={profile} />
 
       <section className="feature-grid">
         <button

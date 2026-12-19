@@ -62,9 +62,7 @@ export interface SessionSeed {
   localDate: string
   kind: SessionKind
   contentVersion: string
-  /** The chosen pack for a free session; absent for daily and monthly. */
-  scope?: string
-  /** Free Practice only: distinguishes one run from another on the same day. */
+  /** Random Practice only: distinguishes one run from another on the same day. */
   nonce?: string
 }
 
@@ -131,7 +129,6 @@ export function sessionSeed(
   now: number,
   kind: SessionKind,
   contentVersion: string,
-  scope?: string,
   nonce?: string,
 ): SessionSeed {
   return {
@@ -139,7 +136,6 @@ export function sessionSeed(
     localDate: localDateKey(now),
     kind,
     contentVersion,
-    ...(scope === undefined ? {} : { scope }),
     ...(nonce === undefined ? {} : { nonce }),
   }
 }
@@ -189,21 +185,9 @@ export function buildSession(input: BuildSessionInput): SessionPlan {
  */
 export function assignSessionWords(
   entries: readonly { wordId: string; kind: SessionWordKind }[],
-  seed: SessionSeed,
   speechAvailable: boolean,
-  /** Free Practice re-samples the mode rotation on every run. */
-  randomizeModes = false,
 ): SessionWord[] {
-  const available = availableModes(speechAvailable)
-  const modes =
-    randomizeModes && available.length > 1
-      ? shuffle(
-          available,
-          createRng(hashString(`${sessionSeedKey(seed)}|modes`)),
-        )
-      : available
-
-  return assignModes(entries, modes)
+  return assignModes(entries, availableModes(speechAvailable))
 }
 
 /** Counts for Home and the session landing, without assigning modes. */
@@ -508,13 +492,10 @@ export function buildSessionResult(state: SessionState): SessionResult | null {
     })
   }
 
-  const scope = state.seed.scope === undefined ? [] : [state.seed.scope]
-
   return {
     id: [
       state.seed.profileId,
       state.seed.kind,
-      ...scope,
       state.seed.localDate,
       state.startedAt,
     ].join(":"),
@@ -634,8 +615,8 @@ function unlockedPacks(input: BuildSessionInput): Pack[] {
  * open; each later pack opens once every word of the pack before it has been
  * introduced to this user in that pack.
  *
- * Exported for the free-practice picker, which applies the same unlock rule
- * without building a daily session.
+ * Exported for callers that apply the same sequential unlock rule without
+ * building a daily session.
  */
 export function unlockedPacksFor(
   topicId: string | null,
@@ -803,7 +784,6 @@ export function sessionSeedKey(seed: SessionSeed): string {
     seed.localDate,
     seed.kind,
     seed.contentVersion,
-    ...(seed.scope === undefined ? [] : [seed.scope]),
     ...(seed.nonce === undefined ? [] : [seed.nonce]),
   ].join("|")
 }

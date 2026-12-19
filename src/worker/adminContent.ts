@@ -32,6 +32,7 @@ export function toAdminSnapshot(rows: ContentRows): AdminSnapshot {
       description: row.description,
       descriptionZh: row.description_zh,
       sortOrder: row.sort_order,
+      status: row.status,
       archivedAt: row.archived_at,
     }))
 

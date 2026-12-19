@@ -27,6 +27,7 @@ function topic(
   id: string,
   sortOrder: number,
   archivedAt: number | null = null,
+  status: "draft" | "active" = "active",
 ): TopicRow {
   return {
     id,
@@ -37,6 +38,7 @@ function topic(
     description_zh: `${id} 描述`,
     sort_order: sortOrder,
     archived_at: archivedAt,
+    status,
   }
 }
 
@@ -185,6 +187,40 @@ describe("toContentBundle", () => {
     const bundle = toContentBundle(rows())
 
     expect(bundle.topics.map((item) => item.id)).toEqual(["t1", "t2"])
+  })
+
+  it("omits draft topics, their packs, memberships and draft-only words", () => {
+    const base = rows()
+    const bundle = toContentBundle({
+      ...base,
+      topics: [...base.topics, topic("td", 4, null, "draft")],
+      packs: [...base.packs, pack("pd", "td", 1)],
+      words: [
+        ...base.words,
+        word("wd", {
+          phonetic: null,
+          part_of_speech: null,
+          meaning_en: null,
+          meaning_zh: null,
+          definition_en: null,
+          definition_zh: null,
+          examples: null,
+          emoji: null,
+          tags: null,
+        }),
+      ],
+      packWords: [
+        ...base.packWords,
+        membership("pd", "wd", 1),
+        // A live word also listed in a draft pack gains no draft topic.
+        membership("pd", "w1", 2),
+      ],
+    })
+
+    expect(bundle.topics.map((item) => item.id)).toEqual(["t1", "t2"])
+    expect(bundle.packs.map((item) => item.id)).toEqual(["p1", "p2", "p3"])
+    expect(bundle.words.map((item) => item.id)).toEqual(["w1", "w2", "w3", "w4"])
+    expect(bundle.words.find((item) => item.id === "w1")?.topicIds).toEqual(["t1"])
   })
 
   it("omits archived packs and packs under an archived topic", () => {

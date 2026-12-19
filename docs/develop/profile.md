@@ -21,8 +21,9 @@ The schema is defined in `src/worker/db/schema.ts` and applied by the forward-on
 - **Content is referenced, never cascaded.** User rows point at `topics`, `packs`, and `words` with
   `ON DELETE no action`. Content is archived with `archived_at`, so a row named by a queued session
   commit stays valid.
-- **Timestamps are Unix epoch milliseconds** (`Date.now()`). Calendar facts are local-date strings
-  in `YYYY-MM-DD`, computed with `src/shared/time.ts` — a local day, never a UTC one.
+- **Timestamps are Unix epoch milliseconds** (`Date.now()`). Calendar facts are date strings in
+  `YYYY-MM-DD`: session `local_date` uses `src/shared/time.ts`; daily-task days and the streak use
+  the fixed **UTC+8** keys in `src/shared/dailyTasks.ts`, never the device timezone.
 - **Booleans are `INTEGER` 0/1.**
 - **Idempotency is a primary key plus a guarded update.** A replay inserts no second marker and
   changes no counter.
@@ -30,6 +31,7 @@ The schema is defined in `src/worker/db/schema.ts` and applied by the forward-on
 ```
 users (oid)
  ├─1 profiles (user_id)                              → topics (current_topic_id)
+ ├─* buddies (user_id, avatar_id)
  ├─* progress (user_id, word_id)                     → words
  ├─* pack_introductions (user_id, pack_id, word_id)  → packs, words
  ├─* sessions (user_id, id)
@@ -40,7 +42,7 @@ users (oid)
  └─* exam_attempts (user_id, attempt_id)             → topics, words
 ```
 
-Ten tables, all keyed by `oid` either directly or through `profiles`/`sessions`. Badges add no
+Eleven tables, all keyed by `oid` either directly or through `profiles`/`sessions`. Badges add no
 table: they are derived from `metrics`, `progress`, `sessions`, and the exam rows.
 
 ## `users`
@@ -67,7 +69,7 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 | `character_name` | `TEXT` | Display name; 1–16 code points, trimmed, no control characters |
 | `avatar` | `TEXT` | Buddy avatar id; validated against `avatars`, not a D1 foreign key |
 | `current_topic_id` | `TEXT NULL` | FK `topics.id`; null until the topic picker completes |
-| `xp` | `INTEGER` | Cumulative XP; stage is derived, never stored |
+| `xp` | `INTEGER` | The child's unspent XP wallet (feature 57); the buddy's stage derives from `buddies.fed_xp` |
 | `created_at` | `INTEGER` | Profile creation |
 | `last_practice_at` | `INTEGER` | Seeded with `created_at`; moved by a session commit |
 | `last_wake_at` | `INTEGER NULL` | Last quick wake |
@@ -75,9 +77,9 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 | `care_tokens` | `INTEGER` | Held tokens, 0–3 |
 | `sessions_since_last_token` | `INTEGER` | 0–5; one token per five completed sessions |
 | `completed_sessions` | `INTEGER` | Lifetime count |
-| `streak_count` | `INTEGER` | Current local-day streak |
-| `best_streak` | `INTEGER` | Highest streak reached |
-| `last_streak_date` | `TEXT NULL` | Local date key, e.g. `2026-10-21` |
+| `daily_streak_count` | `INTEGER` | Consecutive complete daily-task days (feature 60; default 0) |
+| `daily_best_streak` | `INTEGER` | Longest daily-task streak ever (default 0, monotonic) |
+| `daily_last_complete_date` | `TEXT NULL` | Last complete UTC+8 day key, e.g. `2026-12-18` |
 | `last_monthly_review_at` | `INTEGER NULL` | Last monthly review |
 | `locale` | `TEXT` | `en` or `zh`; CHECK |
 | `role` | `TEXT` | `user`, `teacher`, or `admin`; CHECK, default `user` |
@@ -87,11 +89,37 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
   request and authorization reads the token, never this column, so a stale or tampered row cannot
   grant access. Only a token from the home tenant can carry `teacher` or `admin`; every other tenant
   maps to `user`.
-- **`avatar` is the buddy**, `user_avatar_key` is the child's own photo. The key is shaped
+- **`avatar` is the current buddy**, `user_avatar_key` is the child's own photo. The key is shaped
   `avatars/<oid>/<uuid>.<png|jpg|webp>` and points at R2, not at a URL. The object is outside D1 and
   is therefore **not** removed by the database cascade; the deletion procedure removes it separately.
 - `masteryXpAwarded` lives on `progress`, not here. `vitality` and `characterStage` are derived on
-  every render.
+  every render. The buddy's stage derives from the current buddy row's `fed_xp`; `profile.xp` is
+  the wallet.
+- **Daily-task streak (feature 60, migration `0008_daily_task_streak`):** the old `streak_count`,
+  `best_streak` and `last_streak_date` columns are dropped with their data; the three `daily_*`
+  columns start at 0/0/null for every profile with no backfill. The Worker advances them atomically
+  when a day's third task is saved; `/v1/me` still returns `streakCount` and `bestStreak`, computed
+  as the effective current streak (stored count while `daily_last_complete_date` is today or
+  yesterday UTC+8, else 0) and `daily_best_streak`. Session commits carry no streak fields.
+
+## `buddies`
+
+One row per buddy the child has started (feature 57, migration `0007_buddy_collection`); the
+current buddy is `profiles.avatar`. Reaching 2,000 fed XP sets `legendary_at` and makes the row
+part of the derived collection; selecting an uncollected avatar inserts a row and moves
+`profiles.avatar`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | `TEXT` | Part of PK; FK `users.oid`, cascade |
+| `avatar_id` | `TEXT` | Part of PK; a bundled avatar id (validated, no D1 FK) |
+| `name` | `TEXT NULL` | Custom name for the first/legacy buddy; null = avatar's built-in name |
+| `fed_xp` | `INTEGER` | XP fed to this buddy, `>= 0` CHECK; stage derives from it |
+| `created_at` | `INTEGER` | When the buddy row was created |
+| `legendary_at` | `INTEGER NULL` | When it reached 2,000 fed XP |
+
+Migration `0007` backfills one row per existing profile from `avatar`, `character_name` and `xp`
+(setting `legendary_at` when that XP is already ≥ 2,000) and then resets `profiles.xp` to 0.
 
 ## `progress`
 

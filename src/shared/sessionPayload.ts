@@ -107,9 +107,6 @@ export interface ServerProfileCommit {
   careTokens: number
   sessionsSinceLastToken: number
   completedSessions: number
-  streakCount: number
-  bestStreak: number
-  lastStreakDate: string | null
   lastMonthlyReviewAt?: number | null
 }
 
@@ -246,10 +243,14 @@ export function validateServerSessionPayload(
     "careTokens",
     "sessionsSinceLastToken",
     "completedSessions",
-    "streakCount",
-    "bestStreak",
   ] as const) {
     if (!isNonNegativeNumber(profile[key])) add("profile-value-invalid")
+  }
+
+  // Feature 60: the server owns the daily-task streak; old streak fields are
+  // no longer part of the commit and are refused if a stale client sends them.
+  for (const key of ["streakCount", "bestStreak", "lastStreakDate"] as const) {
+    if (profile[key] !== undefined) add("profile-value-invalid")
   }
 
   if (!inClockWindow(profile.lastPracticeAt, serverNow)) {
@@ -264,14 +265,6 @@ export function validateServerSessionPayload(
     } else if (!inClockWindow(value, serverNow)) {
       add("clock-out-of-range")
     }
-  }
-
-  if (
-    profile.lastStreakDate !== null &&
-    profile.lastStreakDate !== undefined &&
-    !isLocalDate(profile.lastStreakDate)
-  ) {
-    add("profile-value-invalid")
   }
 
   if (!Array.isArray(payload.progress)) {

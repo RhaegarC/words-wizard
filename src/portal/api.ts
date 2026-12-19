@@ -42,6 +42,9 @@ export interface TopicWriteResult {
   readonly contentVersion: string
   readonly warnings: ContentIssue[]
   readonly topic?: AdminTopic
+  readonly packs?: AdminPack[]
+  readonly words?: AdminWord[]
+  readonly skipped?: string[]
 }
 
 export interface PackWriteResult {
@@ -85,6 +88,15 @@ export interface AdminApi {
     archived: boolean,
     contentVersion: string,
   ): Promise<TopicWriteResult>
+  activateTopic(
+    topicId: string,
+    contentVersion: string,
+  ): Promise<TopicWriteResult>
+  discardTopic(
+    topicId: string,
+    contentVersion: string,
+  ): Promise<TopicWriteResult>
+  downloadUpdateScript(topicId: string): Promise<Blob>
   orderTopics(
     ids: readonly string[],
     contentVersion: string,
@@ -233,7 +245,7 @@ export function createAdminApi(
       jsonInit(method, body, contentVersion),
     )
 
-  const photo = async (path: string): Promise<Blob> => {
+  const blob = async (path: string, fallback: string): Promise<Blob> => {
     let response: Response
 
     try {
@@ -248,13 +260,16 @@ export function createAdminApi(
       const payload = await readError(response)
       throw new AdminRequestError(
         response.status,
-        payload.message ?? "The photo could not be loaded.",
+        payload.message ?? fallback,
         payload.code,
       )
     }
 
     return response.blob()
   }
+
+  const photo = (path: string): Promise<Blob> =>
+    blob(path, "The photo could not be loaded.")
 
   return {
     access: () => get<AdminAccess>("/v1/admin/access"),
@@ -275,6 +290,25 @@ export function createAdminApi(
         "POST",
         {},
         contentVersion,
+      ),
+    activateTopic: (topicId, contentVersion) =>
+      write<TopicWriteResult>(
+        `/v1/admin/topics/${topicId}/activate`,
+        "POST",
+        {},
+        contentVersion,
+      ),
+    discardTopic: (topicId, contentVersion) =>
+      write<TopicWriteResult>(
+        `/v1/admin/topics/${topicId}/discard`,
+        "POST",
+        {},
+        contentVersion,
+      ),
+    downloadUpdateScript: (topicId) =>
+      blob(
+        `/v1/admin/topics/${encodeURIComponent(topicId)}/words-update.sql`,
+        "The UPDATE script could not be downloaded.",
       ),
     orderTopics: (ids, contentVersion) =>
       write<TopicWriteResult>(

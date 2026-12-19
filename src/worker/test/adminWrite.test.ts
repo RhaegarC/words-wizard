@@ -72,6 +72,8 @@ describe("the write gate", () => {
       ["PATCH", "/v1/admin/topics/topic-a"],
       ["POST", "/v1/admin/topics/topic-a/archive"],
       ["POST", "/v1/admin/topics/topic-a/restore"],
+      ["POST", "/v1/admin/topics/topic-a/activate"],
+      ["POST", "/v1/admin/topics/topic-a/discard"],
       ["PUT", "/v1/admin/topics/order"],
       ["POST", "/v1/admin/packs"],
       ["PATCH", "/v1/admin/packs/pack-a"],
@@ -93,6 +95,14 @@ describe("the write gate", () => {
       expect(response.status, `${method} ${path}`).toBe(401)
       expect((await errorOf(response)).code).toBe("unauthorized")
     }
+
+    const script = await createApp().request(
+      "/v1/admin/topics/topic-a/words-update.sql",
+      { method: "GET" },
+      TEST_ENV,
+    )
+    expect(script.status).toBe(401)
+    expect((await errorOf(script)).code).toBe("unauthorized")
   })
 
   it("answers 403 for a signed-in user before the body is read", async () => {

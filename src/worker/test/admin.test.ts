@@ -309,6 +309,23 @@ async function createTopic(
   return (await response.json()) as WriteResult<AdminTopic>
 }
 
+/** Test setup for active-content flows; new topics themselves are drafts. */
+async function createActiveTopic(
+  title: string,
+  overrides: Partial<{
+    titleZh: string
+    icon: string
+    description: string
+    descriptionZh: string
+  }> = {},
+): Promise<WriteResult<AdminTopic>> {
+  const result = await createTopic(title, overrides)
+  worker.query(
+    `UPDATE topics SET status = 'active' WHERE id = '${result.topic!.id}'`,
+  )
+  return result
+}
+
 async function createPack(
   topicId: string,
   title: string,
@@ -500,7 +517,7 @@ async function removeWordImage(
 }
 
 describe("creating topics", () => {
-  it("derives the id, stores the row, and bumps the content version", async () => {
+  it("derives the id, stores a draft row, and leaves the version alone", async () => {
     const before = await currentVersion()
     const result = await createTopic("Craft & Build", {
       titleZh: "手工与建造",
@@ -508,11 +525,10 @@ describe("creating topics", () => {
     })
 
     expect(result.topic?.id).toBe("craft-build")
+    expect(result.topic?.status).toBe("draft")
     expect(result.topic?.archivedAt).toBeNull()
-    expect(result.contentVersion).not.toBe(before)
-    expect(result.warnings.every((issue) => issue.severity === "warning")).toBe(
-      true,
-    )
+    expect(result.contentVersion).toBe(before)
+    expect(result.warnings).toEqual([])
 
     const snapshot = await snapshotFor(teacherToken)
     expect(
@@ -521,13 +537,16 @@ describe("creating topics", () => {
       title: "Craft & Build",
       titleZh: "手工与建造",
       icon: "🔨",
+      status: "draft",
       archivedAt: null,
     })
 
-    expect(await currentVersion()).toBe(result.contentVersion)
+    expect(await currentVersion()).toBe(before)
 
     const content = await call("/v1/content")
-    expect(content.headers.get("etag")).toBe(`"${result.contentVersion}"`)
+    const bundle = (await content.json()) as PublicBundle
+    expect(bundle.topics.map((topic) => topic.id)).not.toContain("craft-build")
+    expect(content.headers.get("etag")).toBe(`"${before}"`)
   })
 
   it("suffixes a duplicate title instead of colliding", async () => {
@@ -538,21 +557,17 @@ describe("creating topics", () => {
     expect(second.topic?.id).toBe("duplicate-topic-2")
   })
 
-  it("returns the downgraded empty-topic warning without blocking", async () => {
+  it("creates an empty draft topic without a validator warning", async () => {
     const result = await createTopic("Empty Topic")
 
-    expect(result.warnings.map((issue) => issue.code)).toContain(
-      "topic-no-packs",
-    )
-    expect(
-      result.warnings.find((issue) => issue.code === "topic-no-packs")?.severity,
-    ).toBe("warning")
+    expect(result.topic?.status).toBe("draft")
+    expect(result.warnings).toEqual([])
   })
 })
 
 describe("creating packs", () => {
   it("derives <topicId>-<n> and skips numbers used by archived packs", async () => {
-    const topic = (await createTopic("Pack Numbers")).topic!
+    const topic = (await createActiveTopic("Pack Numbers")).topic!
 
     const first = (await createPack(topic.id, "First")).pack!
     expect(first.id).toBe(`${topic.id}-1`)
@@ -573,7 +588,7 @@ describe("creating packs", () => {
   })
 
   it("returns the downgraded empty-pack warning without blocking", async () => {
-    const topic = (await createTopic("Warning Topic")).topic!
+    const topic = (await createActiveTopic("Warning Topic")).topic!
     const result = await createPack(topic.id, "Empty Pack")
 
     expect(result.warnings.map((issue) => issue.code)).toContain(
@@ -643,7 +658,7 @@ describe("editing topics and packs", () => {
 
 describe("ordering", () => {
   it("renumbers packs contiguously and the child app sees the new order", async () => {
-    const topic = (await createTopic("Order Topic")).topic!
+    const topic = (await createActiveTopic("Order Topic")).topic!
     const first = (await createPack(topic.id, "First")).pack!
     const second = (await createPack(topic.id, "Second")).pack!
     const third = (await createPack(topic.id, "Third")).pack!
@@ -681,8 +696,8 @@ describe("ordering", () => {
   })
 
   it("renumbers topics and rejects an order list that omits a live topic", async () => {
-    const first = (await createTopic("Order Topic A")).topic!
-    const second = (await createTopic("Order Topic B")).topic!
+    const first = (await createActiveTopic("Order Topic A")).topic!
+    const second = (await createActiveTopic("Order Topic B")).topic!
 
     const version = await currentVersion()
     const rejected = await call("/v1/admin/topics/order", {
@@ -722,7 +737,7 @@ describe("ordering", () => {
 
 describe("archiving and restoring", () => {
   it("hides an archived topic, its packs, and its words from /v1/content", async () => {
-    const topic = (await createTopic("Hidden Topic")).topic!
+    const topic = (await createActiveTopic("Hidden Topic")).topic!
     const pack = (await createPack(topic.id, "Hidden Pack")).pack!
 
     insertWord("t-w-hidden")
@@ -767,7 +782,7 @@ describe("archiving and restoring", () => {
   })
 
   it("archiving a pack hides only that pack and keeps its words in the library", async () => {
-    const topic = (await createTopic("Pack Archive Topic")).topic!
+    const topic = (await createActiveTopic("Pack Archive Topic")).topic!
     const archivedPack = (await createPack(topic.id, "Archived Pack")).pack!
     const livePack = (await createPack(topic.id, "Live Pack")).pack!
 
@@ -803,7 +818,7 @@ describe("archiving and restoring", () => {
   })
 
   it("refuses to edit an archived row until it is restored", async () => {
-    const topic = (await createTopic("Archived Edit Topic")).topic!
+    const topic = (await createActiveTopic("Archived Edit Topic")).topic!
 
     await call(`/v1/admin/topics/${topic.id}/archive`, {
       token: teacherToken,
@@ -838,7 +853,7 @@ describe("archiving and restoring", () => {
   })
 
   it("does not bump the version for a no-op archive or restore", async () => {
-    const topic = (await createTopic("No-op Topic")).topic!
+    const topic = (await createActiveTopic("No-op Topic")).topic!
 
     const first = await call(`/v1/admin/topics/${topic.id}/archive`, {
       token: teacherToken,
@@ -862,7 +877,8 @@ describe("archiving and restoring", () => {
 describe("concurrency", () => {
   it("rejects a write carrying a stale content version", async () => {
     const stale = await currentVersion()
-    await createTopic("Stale First")
+    const first = await createActiveTopic("Stale First")
+    await createPack(first.topic!.id, "Bump Version")
 
     const response = await call("/v1/admin/topics", {
       token: teacherToken,
@@ -1038,7 +1054,7 @@ describe("editing words", () => {
 
 describe("pack membership", () => {
   it("create-with-pack appends the word and serves it", async () => {
-    const topic = await createTopic("Feature 30 Create With Pack")
+    const topic = await createActiveTopic("Feature 30 Create With Pack")
     const pack = await createPack(topic.topic!.id, "First Pack")
 
     const before = await currentVersion()
@@ -1061,7 +1077,7 @@ describe("pack membership", () => {
   })
 
   it("replaces membership in the given order", async () => {
-    const topic = await createTopic("Feature 30 Membership Order")
+    const topic = await createActiveTopic("Feature 30 Membership Order")
     const pack = await createPack(topic.topic!.id, "Ordered Pack")
     const alpha = await createWord("Xylophone")
     const beta = await createWord("Yacht")
@@ -1086,7 +1102,7 @@ describe("pack membership", () => {
   })
 
   it("removing every word hides it from children, keeping it in the library", async () => {
-    const topic = await createTopic("Feature 30 Membership Empty")
+    const topic = await createActiveTopic("Feature 30 Membership Empty")
     const pack = await createPack(topic.topic!.id, "Emptied Pack")
     const word = await createWord("Wombat")
 
@@ -1120,7 +1136,7 @@ describe("pack membership", () => {
   })
 
   it("rejects unknown, archived, and duplicate ids without writing", async () => {
-    const topic = await createTopic("Feature 30 Membership Rejections")
+    const topic = await createActiveTopic("Feature 30 Membership Rejections")
     const pack = await createPack(topic.topic!.id, "Guarded Pack")
     const word = await createWord("Vicuna")
     insertArchivedWord("f30-w-dodo", "Dodo")
@@ -1146,7 +1162,7 @@ describe("pack membership", () => {
   })
 
   it("rejects a membership save on an archived pack", async () => {
-    const topic = await createTopic("Feature 30 Archived Pack")
+    const topic = await createActiveTopic("Feature 30 Archived Pack")
     const pack = await createPack(topic.topic!.id, "Hidden Pack")
 
     const archived = await call(`/v1/admin/packs/${pack.pack!.id}/archive`, {
@@ -1169,7 +1185,7 @@ describe("pack membership", () => {
   })
 
   it("leaves the version alone when the list is unchanged", async () => {
-    const topic = await createTopic("Feature 30 Membership No Op")
+    const topic = await createActiveTopic("Feature 30 Membership No Op")
     const pack = await createPack(topic.topic!.id, "Settled Pack")
     const word = await createWord("Tapir")
     const ids = [word.word!.id]
@@ -1188,7 +1204,7 @@ describe("pack membership", () => {
 
 describe("topic duplicate words", () => {
   it("rejects membership that duplicates a word from another live pack in the topic", async () => {
-    const topic = await createTopic("Feature 41 Membership Duplicate")
+    const topic = await createActiveTopic("Feature 41 Membership Duplicate")
     const first = await createPack(topic.topic!.id, "First Pack")
     const second = await createPack(topic.topic!.id, "Second Pack")
     const word = await createWord("Numbat")
@@ -1227,8 +1243,8 @@ describe("topic duplicate words", () => {
   })
 
   it("allows the same word in a pack of another topic", async () => {
-    const topicA = await createTopic("Feature 41 Share A")
-    const topicB = await createTopic("Feature 41 Share B")
+    const topicA = await createActiveTopic("Feature 41 Share A")
+    const topicB = await createActiveTopic("Feature 41 Share B")
     const packA = await createPack(topicA.topic!.id, "A Pack")
     const packB = await createPack(topicB.topic!.id, "B Pack")
     const word = await createWord("Raccoon")
@@ -1249,7 +1265,7 @@ describe("topic duplicate words", () => {
   })
 
   it("refuses to restore an archived pack that would duplicate a word", async () => {
-    const topic = await createTopic("Feature 41 Restore Pack")
+    const topic = await createActiveTopic("Feature 41 Restore Pack")
     const live = await createPack(topic.topic!.id, "Live Pack")
     const word = await createWord("Salamander")
 
@@ -1289,7 +1305,7 @@ describe("topic duplicate words", () => {
   })
 
   it("restores an archived pack when its only finding is a warning", async () => {
-    const topic = await createTopic("Feature 41 Restore Warnings")
+    const topic = await createActiveTopic("Feature 41 Restore Warnings")
     const pack = await createPack(topic.topic!.id, "Empty Pack")
 
     const archived = await call(`/v1/admin/packs/${pack.pack!.id}/archive`, {

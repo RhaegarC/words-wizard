@@ -30,9 +30,6 @@ function payload(): ServerChallengePayload {
       careTokens: 0,
       sessionsSinceLastToken: 1,
       completedSessions: 5,
-      streakCount: 1,
-      bestStreak: 2,
-      lastStreakDate: "2026-10-30",
       lastMonthlyReviewAt: null,
     },
     progress: [

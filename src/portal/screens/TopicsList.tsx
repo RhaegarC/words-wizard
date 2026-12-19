@@ -1,11 +1,15 @@
 import { useState } from "react"
 
 import type { AdminPack, AdminSnapshot, AdminTopic } from "../../shared/admin"
+import { saveBlob } from "../download"
 import {
   DANGER_BUTTON,
+  IssueList,
   PageHeading,
   PRIMARY_BUTTON,
   Panel,
+  SECONDARY_BUTTON,
+  issueMessages,
 } from "./shared"
 import type { ScreenProps } from "./types"
 
@@ -20,7 +24,8 @@ export function TopicsList({
   refresh,
   report,
 }: ScreenProps) {
-  const [busyId, setBusyId] = useState<string | null>(null)
+  const [busy, setBusy] = useState<{ id: string; action: string } | null>(null)
+  const [activationIssues, setActivationIssues] = useState<string[]>([])
 
   const topics = snapshot.topics
     .filter((topic) => topic.archivedAt === null)
@@ -33,7 +38,8 @@ export function TopicsList({
     )
     if (!confirmed) return
 
-    setBusyId(topic.id)
+    setActivationIssues([])
+    setBusy({ id: topic.id, action: "archive" })
 
     try {
       await api.setTopicArchived(topic.id, true, snapshot.contentVersion)
@@ -41,7 +47,55 @@ export function TopicsList({
     } catch (caught) {
       report(caught)
     } finally {
-      setBusyId(null)
+      setBusy(null)
+    }
+  }
+
+  async function downloadScript(topic: AdminTopic): Promise<void> {
+    setActivationIssues([])
+    setBusy({ id: topic.id, action: "script" })
+
+    try {
+      const blob = await api.downloadUpdateScript(topic.id)
+      saveBlob(blob, `draft-${topic.id}-words.sql`)
+    } catch (caught) {
+      report(caught)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function activate(topic: AdminTopic): Promise<void> {
+    setBusy({ id: topic.id, action: "active" })
+    setActivationIssues([])
+
+    try {
+      await api.activateTopic(topic.id, snapshot.contentVersion)
+      await refresh()
+    } catch (caught) {
+      setActivationIssues(issueMessages(caught))
+      report(caught)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function discard(topic: AdminTopic): Promise<void> {
+    const confirmed = window.confirm(
+      `Discard “${topic.title}”? This permanently deletes the draft topic, its packs and its draft-only words. Active topics and shared words are not affected.`,
+    )
+    if (!confirmed) return
+
+    setActivationIssues([])
+    setBusy({ id: topic.id, action: "discard" })
+
+    try {
+      await api.discardTopic(topic.id, snapshot.contentVersion)
+      await refresh()
+    } catch (caught) {
+      report(caught)
+    } finally {
+      setBusy(null)
     }
   }
 
@@ -60,6 +114,8 @@ export function TopicsList({
           </button>
         }
       />
+
+      <IssueList issues={activationIssues} />
 
       {topics.length === 0 ? (
         <Panel>
@@ -90,9 +146,16 @@ export function TopicsList({
                     {topic.icon}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h2 className="text-lg font-extrabold text-[var(--admin-ink)]">
-                      {topic.title}
-                    </h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-extrabold text-[var(--admin-ink)]">
+                        {topic.title}
+                      </h2>
+                      {topic.status === "draft" ? (
+                        <span className="rounded-md bg-[var(--admin-amber-pale)] px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-[var(--admin-amber)]">
+                          Draft
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="text-xs text-[var(--admin-muted)]">
                       {topic.titleZh}
                     </p>
@@ -124,14 +187,51 @@ export function TopicsList({
                     >
                       View packs
                     </button>
-                    <button
-                      type="button"
-                      className={`${DANGER_BUTTON} px-2.5 py-1.5 text-xs`}
-                      disabled={busyId === topic.id}
-                      onClick={() => void archive(topic)}
-                    >
-                      {busyId === topic.id ? "Archiving…" : "Archive"}
-                    </button>
+                    {topic.status === "draft" ? (
+                      <>
+                        <button
+                          type="button"
+                          className={`${SECONDARY_BUTTON} px-2.5 py-1.5 text-xs`}
+                          disabled={busy?.id === topic.id}
+                          onClick={() => void downloadScript(topic)}
+                        >
+                          {busy?.id === topic.id && busy.action === "script"
+                            ? "Downloading…"
+                            : "Download UPDATE script"}
+                        </button>
+                        <button
+                          type="button"
+                          className={`${PRIMARY_BUTTON} px-2.5 py-1.5 text-xs`}
+                          disabled={busy?.id === topic.id}
+                          onClick={() => void activate(topic)}
+                        >
+                          {busy?.id === topic.id && busy.action === "active"
+                            ? "Activating…"
+                            : "Active"}
+                        </button>
+                        <button
+                          type="button"
+                          className={`${DANGER_BUTTON} px-2.5 py-1.5 text-xs`}
+                          disabled={busy?.id === topic.id}
+                          onClick={() => void discard(topic)}
+                        >
+                          {busy?.id === topic.id && busy.action === "discard"
+                            ? "Discarding…"
+                            : "Discard draft"}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`${DANGER_BUTTON} px-2.5 py-1.5 text-xs`}
+                        disabled={busy?.id === topic.id}
+                        onClick={() => void archive(topic)}
+                      >
+                        {busy?.id === topic.id && busy.action === "archive"
+                          ? "Archiving…"
+                          : "Archive"}
+                      </button>
+                    )}
                   </div>
                 </div>
               </li>

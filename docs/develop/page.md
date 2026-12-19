@@ -124,37 +124,51 @@ including how to re-apply migrations and reset the local database, is in
 name and photo; role and email are server-owned and are never rendered.
 
 **Profile link.** `AppShell` renders the top-right identity chip as a link to the Profile page
-(`#/settings`) on every route except Home, where the shell chip is omitted so Home shows only its
-own greeting and compact avatar link in `.top-stats`; on desktop the empty shell top bar collapses
-on Home, while the brand row remains on compact widths. The sidebar mini-profile is the second
-entry. The avatar photo or initial is a locked square in every variant: `flex: 0 0 auto`,
-`aspect-ratio: 1 / 1`, fixed 38 px / 34 px / 46 px sizes and `object-fit: cover` on photos, so a
-changing viewport cannot shrink or distort it. All variants show the stored photo when
-`userAvatarKey` is set, otherwise the display name's first code point. `ProfileLink` reuses the
-helpers in `src/page/avatar.ts`: `avatarUrl(baseUrl, key)` returns `null` for a missing or
-malformed key, so a bad value degrades to initials instead of a broken image, and
+(`#/settings`) on every route except Home and the four main pages — Practice hub (`session-hub`),
+My Words (`words`), My Buddy (`character`) and Profile (`settings`) — where `hidesProfileChip` in
+`src/page/shell/chrome.ts` omits the shell chip. On desktop the empty `.shell-topbar-quiet` bar
+collapses so those pages show no blank row; the brand row remains on compact widths. Every other
+route (session family, word detail, badges, dictations, challenges, etc.) keeps the chip. The
+sidebar mini-profile is the second entry. The avatar photo or initial is a locked square in every
+variant: `flex: 0 0 auto`, `aspect-ratio: 1 / 1`, fixed 38 px / 34 px / 46 px sizes and
+`object-fit: cover` on photos, so a changing viewport cannot shrink or distort it. All variants
+show the stored photo when `userAvatarKey` is set, otherwise the display name's first code point.
+`ProfileLink` reuses the helpers in `src/page/avatar.ts`: `avatarUrl(baseUrl, key)` returns `null`
+for a missing or malformed key, so a bad value degrades to initials instead of a broken image, and
 `avatarInitials(name)` handles CJK and empty names.
 
 **Profile photo.** The photo field accepts JPEG, PNG, or WebP. The browser preview comes from
 `URL.createObjectURL` and is revoked when the file changes or the screen unmounts. Choosing a
-new file replaces the pending preview; **Remove** marks the stored photo for deletion. Neither
-action calls the API on its own.
+new file replaces the pending preview; **Remove** marks the stored photo for deletion. The photo
+has its own Save button and saves only the photo (`uploadAvatar` or `removeAvatar`), then
+`onProfileUpdated(...)` and `navigate("#/home")`; a refused upload leaves the stored profile
+untouched.
 
-**Save order.** A single save runs photo first, then name:
-
-1. `uploadAvatar(file)` (multipart `POST /v1/me/avatar`) or `removeAvatar()`
-   (`DELETE /v1/me/avatar`) when the photo changed;
-2. `updateProfile(profile.id, patch)` for the display name;
-3. `onProfileUpdated(...)` and `navigate("#/home")`.
-
-If the photo step fails, the name is not sent and the screen stays put. If the name step fails
-after a successful photo step, the photo change is already stored, so the message says the photo
-saved and the name did not (`settings.photoSavedNameFailed`) rather than asking for the photo
-again. A refused upload (for example a type or size rejected by the Worker) leaves the stored
-profile untouched.
+Feature 57 removed the buddy name and avatar controls from Profile: the buddy can only change
+through reaching Legendary and selecting an uncollected avatar on My Buddy. `PATCH /v1/me/profile`
+accepts only `currentTopicId` and `locale`; `characterName` and `avatar` are unknown fields.
 
 Multipart requests deliberately omit `Content-Type`: the browser sets the boundary. The API
 client's one `401` refresh-retry applies to them like any other request.
+
+## My Buddy: feeding and collection (feature 57)
+
+`GET /v1/me` carries `profile.buddyFedXp` and `profile.buddies` (`avatarId`, optional custom
+`name`, `fedXp`, `createdAt`, `legendaryAt`); `profile.xp` is the unspent wallet and `avatar` is
+the current buddy. Stage and progress on Home/My Buddy derive from the current buddy's fed XP
+with the existing `config.stages` thresholds (`buddyGrowth` in `src/shared/buddy.ts`).
+
+- **Feeding:** My Buddy shows `feedXp / target` (Egg x/50, Hatchling x/300, Juvenile x/900, Adult
+  x/2000, Legendary 2000/2000), the wallet and a **Feed** button. One click calls
+  `progressProvider.feedBuddy()` → `POST /v1/me/buddy/feed`, moving
+  `min(target − fedXp, wallet)`; the button is disabled when the wallet is empty or Legendary.
+  The server sets `legendary_at` at 2,000 and records `stage.up`.
+- **Collection:** `collectionBuddies(profile.buddies)` lists Legendary buddies view-only with
+  their names (custom name or built-in avatar name) out of 8.
+- **Select new buddy:** when the current buddy is Legendary and `uncollectedAvatarIds(...)` is
+  non-empty, the picker offers only avatars with no buddy row. Choosing one calls
+  `progressProvider.selectBuddy(avatarId)` → `POST /v1/me/buddy/select`; the new buddy starts at
+  Egg with `name: null` (built-in name), fresh dormancy clock and becomes current.
 
 ## Paper dictation
 
@@ -228,17 +242,30 @@ Feature 53 adds the timed spelling game beside dictation:
 `profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
 (`challengePool`) and creates the shuffled cycle queue (`createChallengeQueue`). The pure rules live
 in `src/shared/challenge.ts`: the clock deltas (`CHALLENGE_START_SECONDS`,
-`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), the input helpers
-(`appendChallengeLetter`, `removeChallengeLetter`, `challengeTypedLetter`),
+`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`),
 `formatChallengeClock`, `gradeChallengeAnswer`, `buildChallengeResult`,
-`challengeDurationSeconds`, and the keyset cursor.
+`challengeDurationSeconds`, and the keyset cursor. The shared spelling-input helpers live in
+`src/shared/spellingInput.ts` (`appendSpellingLetter`, `removeSpellingLetter`,
+`spellingTypedLetter`); `challenge.ts` re-exports them under its feature 54 names.
 
 The landing wraps Start challenge and Back to practice in one no-wrap `.challenge-actions` row.
 On the run, the answer field is read-only with `inputMode="none"` so it never opens the system
-keyboard; `ChallengeKeyboard` (`src/page/components/ChallengeKeyboard.tsx`) renders QWERTY letter
-rows, Backspace and Check and edits the provider's same `input` state. Pointer presses on the keys
-keep focus on the field, and hardware letters, Backspace and Enter are handled on the field
-(Ctrl/Meta/Alt are ignored).
+keyboard; `SpellingKeyboard` (`src/page/components/SpellingKeyboard.tsx`) renders QWERTY letter
+rows, Backspace and the challenge's Check key and edits the provider's same `input` state.
+Pointer presses on the keys keep focus on the field; `useSpellingKeys`
+(`src/page/components/useSpellingKeys.ts`) handles hardware letters, Backspace and Enter
+(Ctrl/Meta/Alt are ignored). The keyboard labels are `common.keyboardLabel` and
+`common.backspace`; the confirm key's label comes from the screen.
+
+## Topic Exam part keyboard
+
+The Topic Exam part (`ExamPartScreen`) uses the same shared keyboard (feature 58). Its answer field
+is read-only with `inputMode="none"` and keeps the exam's autocomplete/spellcheck attributes; the
+letters, Backspace and the confirm key (`exam.submit`) edit the exam answer through
+`src/shared/spellingInput.ts`. The confirm key is disabled while submitting or while the trimmed
+answer is empty; submitting disables the keys, and hardware letters/Backspace/Enter work while the
+part is active through `useSpellingKeys`. The letter-tile spelling builder and the choice-based
+modes do not use the keyboard.
 
 The run uses a wall-clock deadline, so a throttled background tab resumes at the real remaining
 time. Each word is read once through `speakAsync`; a failed reading is ignored and never replayed.
@@ -255,22 +282,51 @@ stores only the session and history rows. The summary auto-saves, retries with t
 `NewBadgeStrip`, and enables Done only after the save succeeds. The leave guard and `beforeunload`
 prompt cover the run and an unsaved summary.
 
-## Free Practice runs
+## Random Practice runs
 
-`SessionProvider` builds a Free Practice plan from
-`sessionSeed(profile, now, "free", contentVersion, packId, nonce)`. The nonce is generated once per
-mount of the Free Practice family, so every entry into a pack draws a fresh sample; a re-render or
-resume keeps it. `buildFreePractice` passes `randomizeModes: true` to `assignSessionWords`, which
-shuffles the available modes from `sessionSeedKey(seed)`. Daily sessions and monthly reviews pass
-no nonce and keep their deterministic plan for the local day.
+`SessionProvider` builds a Random Practice plan from
+`sessionSeed(profile, now, "free", contentVersion, undefined, nonce)`. The nonce is generated once
+per mount of the Random Practice family (`session-free`, `session-free-exercise`,
+`session-free-summary`), so every entry draws a fresh sample and deck; a re-render or resume keeps
+them. `buildRandomPractice` (`src/shared/randomPractice.ts`) unlocks when the current topic has two
+fully introduced packs (`completedPacksFor`), pools eligible introduced and learned words from all
+completed packs, samples up to 8 distinct words with a seed-derived RNG, and pairs each with every
+available mode (five with an English voice; four without `listenChoose`). The 40/32 `(word, mode)`
+entries are shuffled as one deck and stored as single-mode `SessionWord` entries; the reducer walks
+the deck in order while `buildSessionResult` and `buildSessionCommit` aggregate each word's five
+attempts into its one progress row. Daily sessions and monthly reviews pass no nonce and keep their
+deterministic plan for the local day.
+
+## Home Daily tasks card (feature 59)
+
+`DailyTasksCard` (`src/page/components/DailyTasksCard.tsx`) sits on Home between the today's-practice
+section and the feature cards. It calls `progressProvider.getDailyTasks()` on mount (`GET
+/v1/me/daily-tasks`) and shows loading or an error with retry; returning to Home remounts the screen
+and re-reads the endpoint. The Worker derives completion from existing rows on a fixed UTC+8 day; the
+client only renders `x/3`, each row's done mark, and shortcuts: task 1 opens `#/session`, or
+`#/session/free` when `noNewWords` is true and the current topic has at least two live packs
+(`taskOneRoute` in `src/shared/dailyTasks.ts`); Dictation opens `#/session/dictation` and Timed
+challenge opens `#/session/challenge`. All three done shows a completed label with no extra reward
+claim. The card's copy lives under the `dailyTasks.*` locale keys in both languages.
+
+## Daily-task streak and badges (feature 60)
+
+Home's top streak stat and My Buddy's streak card display the server's effective daily-task streak
+from `/v1/me` (`streakCount`/`bestStreak`): consecutive UTC+8 days whose three daily tasks are
+complete, ending today or yesterday (0 if older). The client no longer computes a streak in
+`buildSessionCommit` and does not send streak fields; the Worker owns advancement. After a session,
+challenge or dictation save the page re-reads `/v1/me` (the dictation save refreshes the snapshot
+and calls `onProfileUpdated`) so returning to Home shows the new effective streak. A Care Token
+freeze changes buddy dormancy only. The Badges page renders the six ordered streak tiers
+(7/14/30/90/180/365 best-streak days, 18 medals plus topic trophies) from the same `bestStreak`.
 
 ## Word visuals
 
 The child app renders every word visual through `WordArtwork`: the authored image when one exists,
 the emoji as the fallback. The portal's pack history and picker use `wordThumbnail`
-(`src/portal/thumbnail.ts`) through one `WordThumb`, with the same image-first rule. The Free
-Practice word chips use the same `WordArtwork` rule at a 16px size. The session intro/landing is
-unchanged; feature 46 did not add artwork there.
+(`src/portal/thumbnail.ts`) through one `WordThumb`, with the same image-first rule. Feature 62
+removed the Free Practice picker and its word chips; the Random Practice landing shows no word
+artwork. The session intro/landing is unchanged; feature 46 did not add artwork there.
 
 ## Deploy
 

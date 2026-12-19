@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest"
 import {
   avatarStages,
   avatars,
+  buddies,
   challengeSessions,
   contentMeta,
   examAttempts,
@@ -84,6 +85,32 @@ describe("content model", () => {
     expect(words.image.notNull).toBe(false)
     expect(words.archivedAt.notNull).toBe(false)
     expect(words.level.getSQLType()).toBe("integer")
+  })
+
+  it("allows nullable draft word fields and defaults level to 1", () => {
+    expect(words.phonetic.notNull).toBe(false)
+    expect(words.partOfSpeech.notNull).toBe(false)
+    expect(words.meaningEn.notNull).toBe(false)
+    expect(words.meaningZh.notNull).toBe(false)
+    expect(words.definitionEn.notNull).toBe(false)
+    expect(words.definitionZh.notNull).toBe(false)
+    expect(words.examples.notNull).toBe(false)
+    expect(words.emoji.notNull).toBe(false)
+    expect(words.tags.notNull).toBe(false)
+    expect(words.level.notNull).toBe(true)
+    expect(words.level.default).toBe(1)
+    expect(words.text.notNull).toBe(true)
+  })
+
+  it("gives topics a draft/active status defaulting to active", () => {
+    expect(columnNames(topics)).toContain("status")
+    expect(topics.status.notNull).toBe(true)
+    expect(topics.status.default).toBe("active")
+    expect(
+      getTableConfig(topics)
+        .checks.map((check) => check.name)
+        .sort(),
+    ).toEqual(["topics_status"])
   })
 
   it("does not model removed tables or unlock columns", () => {
@@ -163,6 +190,7 @@ describe("user model", () => {
   const userTables = [
     users,
     profiles,
+    buddies,
     progress,
     packIntroductions,
     metrics,
@@ -199,10 +227,11 @@ describe("user model", () => {
     }))
   }
 
-  it("declares the ten user tables", () => {
+  it("declares the eleven user tables", () => {
     expect(userTables.map((table) => getTableConfig(table).name)).toEqual([
       "users",
       "profiles",
+      "buddies",
       "progress",
       "pack_introductions",
       "metrics",
@@ -217,6 +246,7 @@ describe("user model", () => {
   it("keys every user row by the identity it belongs to", () => {
     expect(primaryKey(users)).toEqual(["oid"])
     expect(primaryKey(profiles)).toEqual(["user_id"])
+    expect(primaryKey(buddies)).toEqual(["user_id", "avatar_id"])
     expect(primaryKey(progress)).toEqual(["user_id", "word_id"])
     expect(primaryKey(packIntroductions)).toEqual([
       "user_id",
@@ -251,6 +281,35 @@ describe("user model", () => {
     expect(profiles.role.notNull).toBe(true)
     expect(profiles.role.default).toBe("user")
     expect(profiles.userAvatarKey.notNull).toBe(false)
+  })
+
+  it("stores the daily-task streak columns instead of the old streak fields", () => {
+    expect(columnNames(profiles)).toEqual([
+      "user_id",
+      "character_name",
+      "avatar",
+      "current_topic_id",
+      "xp",
+      "created_at",
+      "last_practice_at",
+      "last_wake_at",
+      "frozen_days",
+      "care_tokens",
+      "sessions_since_last_token",
+      "completed_sessions",
+      "daily_streak_count",
+      "daily_best_streak",
+      "daily_last_complete_date",
+      "last_monthly_review_at",
+      "locale",
+      "role",
+      "user_avatar_key",
+    ])
+    expect(profiles.dailyStreakCount.notNull).toBe(true)
+    expect(profiles.dailyStreakCount.default).toBe(0)
+    expect(profiles.dailyBestStreak.notNull).toBe(true)
+    expect(profiles.dailyBestStreak.default).toBe(0)
+    expect(profiles.dailyLastCompleteDate.notNull).toBe(false)
   })
 
   it("constrains the locale, role, progress status and strength, and session kind", () => {
@@ -290,6 +349,12 @@ describe("user model", () => {
     ).toEqual([
       { target: "topics", onDelete: undefined },
       { target: "users", onDelete: "cascade" },
+    ])
+    expect(foreignKeys(buddies)).toEqual([
+      { target: "users", onDelete: "cascade" },
+    ])
+    expect(getTableConfig(buddies).checks.map((check) => check.name)).toEqual([
+      "buddies_fed_xp",
     ])
     expect(foreignKeys(metrics)).toEqual([
       { target: "users", onDelete: "cascade" },
@@ -478,6 +543,73 @@ describe("committed migrations", () => {
     expect(migration).toContain('CONSTRAINT "challenge_incorrect"')
     expect(migration).toContain('CONSTRAINT "challenge_duration"')
     expect(migration).toMatch(/ON DELETE cascade/i)
+  })
+
+  it("writes the buddy migration's table, check, backfill and wallet reset", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0007_buddy_collection.sql"),
+      "utf8",
+    )
+
+    expect(migration).toMatch(/CREATE TABLE `buddies`/)
+    expect(migration).toContain('CONSTRAINT "buddies_fed_xp"')
+    expect(migration).toMatch(/PRIMARY KEY\(`user_id`, `avatar_id`\)/)
+    expect(migration).toMatch(/ON DELETE cascade/i)
+    expect(migration).toMatch(/INSERT INTO `buddies`/)
+    expect(migration).toContain("CASE WHEN `xp` >= 2000")
+    expect(migration).toMatch(/UPDATE `profiles` SET `xp` = 0/)
+  })
+
+  it("writes the daily-task streak migration without backfilling the old fields", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0008_daily_task_streak.sql"),
+      "utf8",
+    )
+
+    expect(migration).toMatch(/CREATE TABLE `__new_profiles`/)
+    expect(migration).toContain(
+      "`daily_streak_count` integer DEFAULT 0 NOT NULL",
+    )
+    expect(migration).toContain(
+      "`daily_best_streak` integer DEFAULT 0 NOT NULL",
+    )
+    expect(migration).toContain("`daily_last_complete_date` text")
+    expect(migration).not.toMatch(/`streak_count`/)
+    expect(migration).not.toMatch(/`best_streak`/)
+    expect(migration).not.toMatch(/`last_streak_date`/)
+    expect(migration).toMatch(/INSERT INTO `__new_profiles`/)
+    expect(migration).toMatch(/DROP TABLE `profiles`/)
+    expect(migration).toMatch(/ALTER TABLE `__new_profiles` RENAME TO `profiles`/)
+    expect(migration).toMatch(/profiles_locale/)
+    expect(migration).toMatch(/profiles_role/)
+    expect(migration).toMatch(/ON DELETE cascade/i)
+  })
+
+  it("writes the topic-draft migration with nullable word fields and status CHECK", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0009_topic_drafts.sql"),
+      "utf8",
+    )
+
+    expect(migration).toContain(
+      "ALTER TABLE `topics` ADD COLUMN `status` text DEFAULT 'active' NOT NULL CHECK (`status` IN ('draft', 'active'))",
+    )
+    expect(migration).toMatch(/CREATE TABLE `__new_words`/)
+    expect(migration).toMatch(/`phonetic` text,/)
+    expect(migration).toMatch(/`level` integer DEFAULT 1 NOT NULL/)
+    expect(migration).toContain(
+      'CONSTRAINT "words_examples_json" CHECK(json_valid("__new_words"."examples"))',
+    )
+    expect(migration).toContain(
+      'CONSTRAINT "words_tags_json" CHECK(json_valid("__new_words"."tags"))',
+    )
+    expect(migration).toMatch(/CREATE UNIQUE INDEX `words_text_nocase`/)
+    expect(migration).toMatch(/DROP TABLE `words`/)
+    expect(migration).toMatch(/ALTER TABLE `__new_words` RENAME TO `words`/)
+    expect(migration).toMatch(/CREATE TABLE `pack_words`/)
+    expect(migration).toMatch(/CREATE TABLE `progress`/)
+    expect(migration).toMatch(/CREATE TABLE `pack_introductions`/)
+    expect(migration).toMatch(/CREATE TABLE `exam_attempts`/)
   })
 
   it("has a migration file for every journal entry", () => {

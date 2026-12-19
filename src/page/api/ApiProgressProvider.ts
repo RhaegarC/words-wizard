@@ -18,6 +18,7 @@ import type {
   DictationSaveInput,
 } from "@shared/dictation"
 import type { ChallengePage } from "@shared/challenge"
+import type { DailyTasks } from "@shared/dailyTasks"
 import type {
   ChallengeCommitPayload,
   ChallengeCommitResult,
@@ -185,6 +186,12 @@ export class ApiProgressProvider implements ProgressProvider {
     })
   }
 
+  async getDailyTasks(): Promise<DailyTasks> {
+    this.requireIdentity()
+
+    return this.client.request<DailyTasks>("/v1/me/daily-tasks")
+  }
+
   async getMetrics(profileId: string): Promise<Metric[]> {
     if (profileId !== this.requireIdentity()) {
       return []
@@ -313,6 +320,36 @@ export class ApiProgressProvider implements ProgressProvider {
     return mapProfile(response.profile, oid)
   }
 
+  async feedBuddy(): Promise<Profile> {
+    const oid = this.requireIdentity()
+    const response = await this.client.request<MeResponse>(
+      "/v1/me/buddy/feed",
+      { method: "POST" },
+    )
+
+    this.snapshot = response
+    if (response.profile === null) {
+      throw new Error("No profile exists for this identity")
+    }
+
+    return mapProfile(response.profile, oid)
+  }
+
+  async selectBuddy(avatarId: string): Promise<Profile> {
+    const oid = this.requireIdentity()
+    const response = await this.client.request<MeResponse>(
+      "/v1/me/buddy/select",
+      { method: "POST", body: { avatarId } },
+    )
+
+    this.snapshot = response
+    if (response.profile === null) {
+      throw new Error("No profile exists for this identity")
+    }
+
+    return mapProfile(response.profile, oid)
+  }
+
   async saveDictation(
     input: DictationSaveInput,
   ): Promise<DictationRecord> {
@@ -322,10 +359,22 @@ export class ApiProgressProvider implements ProgressProvider {
     form.append("words", JSON.stringify(input.wordIds))
     form.append("file", input.photo, "paper.jpg")
 
-    return this.client.requestMultipart<DictationRecord>(
+    const record = await this.client.requestMultipart<DictationRecord>(
       "/v1/me/dictations",
       form,
     )
+
+    // Feature 60: saving a dictation can complete the day's third task and
+    // advance the server-owned streak. Refresh the snapshot so the return to
+    // Home/Badges reads the new effective streak; a failed refresh must not
+    // turn a saved record into a save error.
+    try {
+      await this.refresh()
+    } catch (reason) {
+      console.warn("[dictation] Could not refresh the profile after save", reason)
+    }
+
+    return record
   }
 
   async listDictations(
@@ -487,8 +536,6 @@ function mapProfile(profile: ServerProfile, id: string): Profile {
 function toProfilePatch(patch: ProfilePatch): Record<string, unknown> {
   const body: Record<string, unknown> = {}
 
-  if (patch.characterName !== undefined) body.characterName = patch.characterName
-  if (patch.avatar !== undefined) body.avatar = patch.avatar
   if (patch.currentTopicId !== undefined) body.currentTopicId = patch.currentTopicId
   if (patch.locale !== undefined) body.locale = patch.locale
 
@@ -510,9 +557,7 @@ function toServerPayload(
       | "frozenDays"
       | "careTokens"
       | "sessionsSinceLastToken"
-      | "completedSessions"
-      | "streakCount"
-      | "bestStreak",
+      | "completedSessions",
   ): number => {
     const value = patch[key]
 
@@ -533,9 +578,6 @@ function toServerPayload(
       careTokens: required("careTokens"),
       sessionsSinceLastToken: required("sessionsSinceLastToken"),
       completedSessions: required("completedSessions"),
-      streakCount: required("streakCount"),
-      bestStreak: required("bestStreak"),
-      lastStreakDate: patch.lastStreakDate ?? null,
       ...(patch.lastWakeAt === undefined
         ? {}
         : { lastWakeAt: patch.lastWakeAt }),

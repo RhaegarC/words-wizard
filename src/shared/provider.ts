@@ -19,12 +19,18 @@ import type {
   DictationRecord,
   DictationSaveInput,
 } from "./dictation"
+import type { DailyTasks } from "./dailyTasks"
 
 /** A profile as created by feature 06; the API fixes the id from the token. */
 export type NewProfile = Omit<Profile, "id">
 
-/** Fields a screen or the session commit may change; id and createdAt are fixed. */
-export type ProfilePatch = Partial<Omit<Profile, "id" | "createdAt">>
+/**
+ * Fields a screen or the session commit may change; id and createdAt are
+ * fixed, and the daily-task streak is server-owned (feature 60).
+ */
+export type ProfilePatch = Partial<
+  Omit<Profile, "id" | "createdAt" | "streakCount" | "bestStreak">
+>
 
 /** One word introduced in one pack, as the commit writes it. */
 export interface IntroductionWrite {
@@ -103,6 +109,8 @@ export interface ProgressProvider {
   saveChallenge(payload: ChallengeCommitPayload): Promise<ChallengeCommitResult>
   /** The caller's challenge history, newest first; `before` is the cursor. */
   listChallenges(before?: string | null): Promise<ChallengePage>
+  /** Feature 59: today's derived daily tasks on the Worker's UTC+8 day. */
+  getDailyTasks(): Promise<DailyTasks>
   /** Best-effort counter write; a failure is not surfaced to the child. */
   incrementMetric(
     profileId: string,
@@ -118,6 +126,10 @@ export interface ProgressProvider {
   submitExam(submission: ExamSubmission): Promise<ExamResult>
   /** The server applies the same pure Care rules as the page. */
   applyCare(action: CareAction): Promise<Profile>
+  /** Feature 57: move capped XP from the wallet to the current buddy. */
+  feedBuddy(): Promise<Profile>
+  /** Feature 57: start an uncollected avatar after Legendary. */
+  selectBuddy(avatarId: string): Promise<Profile>
   /** Store one completed dictation run and its required photo (feature 42). */
   saveDictation(input: DictationSaveInput): Promise<DictationRecord>
   /** The owner's records, newest first; `before` is the opaque cursor. */

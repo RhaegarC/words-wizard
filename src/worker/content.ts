@@ -36,6 +36,7 @@ export interface TopicRow {
   description_zh: string
   sort_order: number
   archived_at: number | null
+  status: "draft" | "active"
 }
 
 export interface PackRow {
@@ -50,17 +51,17 @@ export interface PackRow {
 export interface WordRow {
   id: string
   text: string
-  phonetic: string
-  part_of_speech: string
-  meaning_en: string
-  meaning_zh: string
-  definition_en: string
-  definition_zh: string
-  examples: string
+  phonetic: string | null
+  part_of_speech: string | null
+  meaning_en: string | null
+  meaning_zh: string | null
+  definition_en: string | null
+  definition_zh: string | null
+  examples: string | null
   image: string | null
   emoji: string | null
   level: number
-  tags: string
+  tags: string | null
   archived_at: number | null
 }
 
@@ -113,7 +114,7 @@ export function toContentBundle(rows: ContentRows): ContentBundle {
   }
 
   const topics: Topic[] = rows.topics
-    .filter((row) => row.archived_at === null)
+    .filter((row) => row.archived_at === null && row.status === "active")
     .sort(bySortOrder)
     .map((row) => ({
       id: row.id,
@@ -224,22 +225,24 @@ export function toWord(row: WordRow, topicIds: readonly string[]): Word {
   return {
     id: row.id,
     text: row.text,
-    phonetic: row.phonetic,
-    partOfSpeech: row.part_of_speech,
-    meaningEn: row.meaning_en,
-    meaningZh: row.meaning_zh,
-    definitionEn: row.definition_en,
-    definitionZh: row.definition_zh,
+    phonetic: row.phonetic ?? "",
+    partOfSpeech: row.part_of_speech ?? "",
+    meaningEn: row.meaning_en ?? "",
+    meaningZh: row.meaning_zh ?? "",
+    definitionEn: row.definition_en ?? "",
+    definitionZh: row.definition_zh ?? "",
     examples: parseExamples(row.examples, row.id),
     image: row.image,
     ...(row.emoji === null ? {} : { emoji: row.emoji }),
-    level: row.level as Word["level"],
+    level: (row.level === 2 || row.level === 3 ? row.level : 1) as Word["level"],
     tags: parseTags(row.tags, row.id),
     topicIds: [...topicIds],
   }
 }
 
-function parseExamples(value: string, wordId: string): WordExample[] {
+function parseExamples(value: string | null, wordId: string): WordExample[] {
+  if (value === null || value.trim() === "") return []
+
   try {
     const parsed: unknown = JSON.parse(value)
     if (!Array.isArray(parsed)) throw new Error("not an array")
@@ -258,7 +261,9 @@ function parseExamples(value: string, wordId: string): WordExample[] {
   }
 }
 
-function parseTags(value: string, wordId: string): string[] {
+function parseTags(value: string | null, wordId: string): string[] {
+  if (value === null || value.trim() === "") return []
+
   try {
     const parsed: unknown = JSON.parse(value)
     if (!Array.isArray(parsed)) throw new Error("not an array")
@@ -329,7 +334,7 @@ export function ifNoneMatchMatches(header: string | undefined, etag: string): bo
 const SELECT = {
   meta: "SELECT schema_version, dataset, content_version FROM content_meta WHERE id = 1",
   topics:
-    "SELECT id, title, title_zh, icon, description, description_zh, sort_order, archived_at FROM topics",
+    "SELECT id, title, title_zh, icon, description, description_zh, sort_order, archived_at, status FROM topics",
   packs:
     "SELECT id, topic_id, title, title_zh, sort_order, archived_at FROM packs",
   words:

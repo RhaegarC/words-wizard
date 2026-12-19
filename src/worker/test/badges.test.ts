@@ -171,9 +171,6 @@ async function commitIntroducedPack(oid: string): Promise<MeResponse> {
         careTokens: 0,
         sessionsSinceLastToken: 1,
         completedSessions: 2,
-        streakCount: 1,
-        bestStreak: 1,
-        lastStreakDate: "2026-10-30",
         lastMonthlyReviewAt: null,
       },
       progress: WORDS.map(([wordId], index) => ({
@@ -259,7 +256,7 @@ describe("badge facts", () => {
     expect(after).toMatchObject({
       wordsLearned: 10,
       wordsMastered: 1,
-      bestStreak: 1,
+      bestStreak: 0,
       completedSessions: 2,
       monthlyReviews: 0,
     })

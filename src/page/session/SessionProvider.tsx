@@ -22,7 +22,7 @@ import { DEVICE_KEYS } from "@shared/device"
 import { checkProfileAfterSession } from "../db/lifecycle"
 import { METRIC_NAMES } from "@shared/metrics"
 import { buildReview, isMonthlyReviewDue } from "@shared/monthlyReview"
-import { buildFreePractice } from "@shared/freePractice"
+import { buildRandomPractice } from "@shared/randomPractice"
 import {
   buildSessionCommit,
   type SessionSummary,
@@ -59,19 +59,18 @@ import { commitSessionResult } from "./commit"
  */
 function forwardHashes(
   kind: SessionKind,
-  freePackId?: string,
 ): Partial<Record<SessionState["phase"], ReadonlySet<string>>> {
   const exercise =
     kind === "monthly"
       ? buildHash({ id: "review-exercise" })
-      : kind === "free" && freePackId !== undefined
-        ? buildHash({ id: "session-free-exercise", packId: freePackId })
+      : kind === "free"
+        ? buildHash({ id: "session-free-exercise" })
         : buildHash({ id: "session-exercise" })
   const summary =
     kind === "monthly"
       ? buildHash({ id: "review-summary" })
-      : kind === "free" && freePackId !== undefined
-        ? buildHash({ id: "session-free-summary", packId: freePackId })
+      : kind === "free"
+        ? buildHash({ id: "session-free-summary" })
         : buildHash({ id: "session-summary" })
 
   return {
@@ -83,16 +82,15 @@ function forwardHashes(
 
 function phaseRoutes(
   kind: SessionKind,
-  freePackId: string,
 ): Record<SessionState["phase"], Route> {
   if (kind === "free") {
     return {
-      idle: { id: "session-free-pack", packId: freePackId },
-      // A free session starts directly on its first review exercise.
-      intro: { id: "session-free-pack", packId: freePackId },
-      exercise: { id: "session-free-exercise", packId: freePackId },
-      feedback: { id: "session-free-exercise", packId: freePackId },
-      complete: { id: "session-free-summary", packId: freePackId },
+      idle: { id: "session-free" },
+      // Random Practice starts directly on its first review exercise.
+      intro: { id: "session-free" },
+      exercise: { id: "session-free-exercise" },
+      feedback: { id: "session-free-exercise" },
+      complete: { id: "session-free-summary" },
     }
   }
 
@@ -128,13 +126,13 @@ function isFreeRoute(
   Route,
   {
     id:
-      | "session-free-pack"
+      | "session-free"
       | "session-free-exercise"
       | "session-free-summary"
   }
 > {
   return (
-    route.id === "session-free-pack" ||
+    route.id === "session-free" ||
     route.id === "session-free-exercise" ||
     route.id === "session-free-summary"
   )
@@ -239,16 +237,13 @@ export function SessionProvider({
     : isFreeRoute(route)
       ? "free"
       : "daily"
-  const freePackId = isFreeRoute(route) ? route.packId : null
-  // Each mount of the free-practice family is one fresh run. The nonce keeps a
-  // re-render or a resume on the same plan, while a new entry draws a new mix.
-  const [freeNonce] = useState<string | undefined>(() =>
+  // Each mount of the Random Practice family is one fresh run. The nonce keeps
+  // a re-render or a resume on the same sample and deck, while a new entry
+  // draws a new mix.
+  const [practiceNonce] = useState<string | undefined>(() =>
     kind === "free" ? crypto.randomUUID() : undefined,
   )
-  const routes = useMemo(
-    () => phaseRoutes(kind, freePackId ?? ""),
-    [kind, freePackId],
-  )
+  const routes = useMemo(() => phaseRoutes(kind), [kind])
   const reviewDue =
     progress !== null &&
     isMonthlyReviewDue(profile, progress, sessionNow.current)
@@ -260,10 +255,9 @@ export function SessionProvider({
         sessionNow.current,
         kind,
         getContentMeta().contentVersion,
-        kind === "free" ? (freePackId ?? undefined) : undefined,
-        kind === "free" ? freeNonce : undefined,
+        kind === "free" ? practiceNonce : undefined,
       ),
-    [kind, profile.id, freePackId, freeNonce],
+    [kind, profile.id, practiceNonce],
   )
 
   const plan = useMemo(() => {
@@ -272,17 +266,12 @@ export function SessionProvider({
     }
 
     if (kind === "free") {
-      if (freePackId === null) {
-        return EMPTY_PLAN
-      }
-
-      return buildFreePractice({
+      return buildRandomPractice({
         profile,
         progress,
         packs: getAllPacks(),
         words: getAllWords(),
         introductions,
-        packId: freePackId,
         seed,
         speechAvailable,
       })
@@ -312,7 +301,6 @@ export function SessionProvider({
       introductions,
     })
   }, [
-    freePackId,
     introductions,
     kind,
     progress,
@@ -450,14 +438,14 @@ export function SessionProvider({
   }, [navigate, route, routes, state.phase])
 
   useEffect(() => {
-    const forward = forwardHashes(kind, freePackId ?? undefined)
+    const forward = forwardHashes(kind)
     const ownFamily =
       kind === "monthly"
         ? [buildHash({ id: "review" }), buildHash({ id: "review-exercise" })]
-        : kind === "free" && freePackId !== null
+        : kind === "free"
           ? [
-              buildHash({ id: "session-free-pack", packId: freePackId }),
-              buildHash({ id: "session-free-exercise", packId: freePackId }),
+              buildHash({ id: "session-free" }),
+              buildHash({ id: "session-free-exercise" }),
             ]
           : [
               buildHash({ id: "session" }),
@@ -494,7 +482,7 @@ export function SessionProvider({
     })
 
     return () => leaveGuard.setBeforeLeave(null)
-  }, [commit.status, freePackId, kind, leaveGuard, state.phase])
+  }, [commit.status, kind, leaveGuard, state.phase])
 
   const start = useCallback(() => {
     discarded.current = false

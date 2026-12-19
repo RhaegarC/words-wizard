@@ -19,9 +19,18 @@ const PROFILE: Profile = {
   completedSessions: 8,
   streakCount: 3,
   bestStreak: 5,
-  lastStreakDate: "2026-10-20",
   lastMonthlyReviewAt: null,
   locale: "zh",
+  buddyFedXp: 120,
+  buddies: [
+    {
+      avatarId: "luma",
+      name: "Luma",
+      fedXp: 120,
+      createdAt: 1_759_000_000_000,
+      legendaryAt: null,
+    },
+  ],
 }
 
 describe("profileAtBoot", () => {

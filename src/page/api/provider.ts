@@ -40,6 +40,7 @@ export const progressProvider: ProgressProvider = {
   commitSession: (payload) => requireProvider().commitSession(payload),
   saveChallenge: (payload) => requireProvider().saveChallenge(payload),
   listChallenges: (before) => requireProvider().listChallenges(before),
+  getDailyTasks: () => requireProvider().getDailyTasks(),
   incrementMetric: (profileId, name, delta) =>
     requireProvider().incrementMetric(profileId, name, delta),
   getMetrics: (profileId) => requireProvider().getMetrics(profileId),
@@ -47,6 +48,8 @@ export const progressProvider: ProgressProvider = {
   getExam: (topicId) => requireProvider().getExam(topicId),
   submitExam: (submission) => requireProvider().submitExam(submission),
   applyCare: (action) => requireProvider().applyCare(action),
+  feedBuddy: () => requireProvider().feedBuddy(),
+  selectBuddy: (avatarId) => requireProvider().selectBuddy(avatarId),
   saveDictation: (input) => requireProvider().saveDictation(input),
   listDictations: (before) => requireProvider().listDictations(before),
   getDictation: (id) => requireProvider().getDictation(id),

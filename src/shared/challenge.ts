@@ -114,20 +114,12 @@ export function formatChallengeClock(seconds: number): string {
   return `${minutes}:${String(rest).padStart(2, "0")}`
 }
 
-/** Feature 54: a letter key appends one lowercase letter to the answer. */
-export function appendChallengeLetter(input: string, letter: string): string {
-  return input + letter.toLowerCase()
-}
-
-/** Feature 54: Backspace removes the last character; an empty answer stays empty. */
-export function removeChallengeLetter(input: string): string {
-  return input.slice(0, -1)
-}
-
-/** Feature 54: a physical keyboard letter maps to its lowercase answer letter. */
-export function challengeTypedLetter(key: string): string | null {
-  return /^[a-zA-Z]$/.test(key) ? key.toLowerCase() : null
-}
+/** Feature 54/58: aliases of the shared typed-spelling input helpers. */
+export {
+  appendSpellingLetter as appendChallengeLetter,
+  removeSpellingLetter as removeChallengeLetter,
+  spellingTypedLetter as challengeTypedLetter,
+} from "./spellingInput"
 
 export type ChallengeGrade = "empty" | "correct" | "incorrect"
 

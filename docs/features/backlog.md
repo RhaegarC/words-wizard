@@ -6,9 +6,11 @@ Open ideas that are not yet features. Completed items are removed once their fea
 
 | No | Priority | Title | Description |
 |---|---|---|---|
-| 01 | L | **Remove Buddy** | Buddy is a live online feature (Home hero, Character screen, portraits, Care Tokens). Removal is deferred and is not part of Mission 4; it needs a separate scope decision. |
-| 04 | L | **Daily Checkin** | User get points on daily checkin and practice. Achievements for consencutive check-ins, week,month, year and so on. |
-| 07 | L | **Words import** | Import new words in admin portal with duplication vaidation, and AI generated contents such as icons, meanings and examples. |
+| 01 | M | **Tabpage for Profile** | Too many elements in user's profile. Use taps for different ones. |
+| 02 | M | **Buddy Managenet** | Add buddy management in admin portal for users with teacher/admin roles. |
+| 03 | M | **Badge Managenet** | Add badge management in admin portal for users with teacher/admin roles. |
+| 04 | M | **Shop** | Add a shop, and children purchase items in it with their own xp. Items and prices are managed in admin portal. |
+| 05 | M | **Virtual Keyboard** | Use the virtual in timed challenge for all the spelling features. |
 | 10 | L | **Notification-free reminders** | A reminder needs a return-visit hook without push permission. |
 | 11 | L | **Co-op / team mode** | Requires a social design and consent model. |
 | 12 | L | **Parent dashboard** | Requires a reporting model, an admin portal, and a privacy review. |

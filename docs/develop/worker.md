@@ -46,6 +46,7 @@ migration:
 ```bash
 cd src
 pnpm exec wrangler d1 migrations apply DB --local --config worker/wrangler.jsonc
+npx wrangler d1 execute words-wizard-prd --local --file=../docs/develop/content/scripts/initData.sql
 ```
 
 - Only unapplied migrations run, so the command is safe to repeat.
@@ -145,9 +146,11 @@ The merge is done in SQL in `src/worker/db/queries.ts`, never read-then-write:
 - `progress` — one `INSERT ... ON CONFLICT(user_id, word_id) DO UPDATE`; the `CASE` keeps the row
   with the higher status rank (`new < learning < mastered`), then higher `strength`, then earlier
   `next_review_at`; a full tie keeps the stored row. `mastery_xp_awarded` is the OR of both.
-- `profiles` — one `UPDATE` using `MAX` for counters and non-null timestamps, a `CASE` that keeps
-  the stored value when the incoming one is `NULL` (otherwise `MAX`) for the nullable timestamps,
-  and a lexicographic `MAX` for `last_streak_date`. Identity columns are absent from the statement.
+- `profiles` — one `UPDATE` using `MAX` for counters and non-null timestamps and a `CASE` that
+  keeps the stored value when the incoming one is `NULL` (otherwise `MAX`) for the nullable
+  timestamps. Feature 60 removed the old streak fields from the payload merge; the daily-task
+  streak columns are never written by a legacy import. Identity columns are absent from the
+  statement.
 - `metrics` — one `INSERT ... ON CONFLICT(user_id, name) DO UPDATE` with `MAX` for the value and a
   conditional `updated_at`.
 
@@ -155,6 +158,31 @@ Every statement is idempotent, so replaying the same payload changes nothing. Pr
 share one atomic `db.batch` (≤33 statements); progress is written in chunks of **90** statements
 because D1 caps bound parameters at 100. Progress is therefore not one atomic batch: a failed run
 leaves a valid prefix and the retry converges.
+
+### Buddy collection and feeding
+
+Feature 57 adds `buddies` (migration `0007_buddy_collection`): one row per started avatar, keyed
+`(user_id, avatar_id)`, with nullable custom `name` (null = built-in avatar name), `fed_xp`
+(`>= 0`), `created_at` and `legendary_at`. The migration backfills a row for every existing
+profile from `avatar`, `character_name` and `xp` (Legendary when `xp >= 2000`) and resets
+`profiles.xp` to 0. `profiles.xp` is now the unspent XP wallet; practice/session commits only add
+to it. `GET /v1/me` and every profile read return `buddyFedXp` (the current buddy's fed XP, the
+input to stage/progress) and `buddies` (all rows); `profiles.avatar` is the current buddy.
+
+- `POST /v1/me/buddy/feed` — authenticated owner, no body. Reads the wallet and current buddy,
+  moves `min(next threshold − fed_xp, wallet)` 1:1 to the buddy in one atomic D1 batch (guarded so
+  concurrent clicks cannot double-spend), sets `legendary_at` at 2,000, records `stage.up` once
+  per threshold crossed, and returns the updated `/v1/me` shape. A 0 wallet or Legendary buddy is a
+  no-op returning the current state.
+- `POST /v1/me/buddy/select` — body `{ avatarId }` only. Requires the current buddy to be
+  Legendary, an existing avatar id from `avatars`, and no existing buddy row for that avatar
+  (422 otherwise). Inserts the new row (`fed_xp = 0`, `name = NULL`, `created_at = now`), switches
+  `profiles.avatar` and `character_name` to the built-in avatar name, clears `frozen_days` and sets
+  `last_wake_at = now` so the new buddy starts awake with a fresh dormancy clock, and returns the
+  updated `/v1/me` shape.
+- `PATCH /v1/me/profile` accepts only `currentTopicId` and `locale`; `characterName`/`avatar` are
+  unknown fields. Initial profile creation still sets the first buddy and also inserts its
+  `buddies` row; deleting the user cascades the buddy rows.
 
 ### Dictation
 
@@ -229,6 +257,115 @@ on `(finished_at, id)`:
 `limit` defaults to 20 and is capped at 50; a malformed cursor or non-positive limit is `422`.
 `xpEarned` comes from the session row. There is no staff read and no delete route.
 
+### Daily tasks
+
+Feature 59 adds one owner-scoped read under the existing `/v1/me/*` authentication:
+
+`GET /v1/me/daily-tasks` returns `Cache-Control: no-store` and:
+
+```json
+{
+  "day": "2026-12-18",
+  "newWords": true,
+  "dictation": false,
+  "challenge": false,
+  "completedCount": 1,
+  "done": false,
+  "noNewWords": false
+}
+```
+
+- **UTC+8 day:** `src/shared/dailyTasks.ts` defines `utc8DayKey` and `utc8DayRange` (fixed +08:00,
+  no DST). The Worker computes the range from `Date.now()`; the device timezone and client
+  `localDate` are not used.
+- **Completion:** task 1 (`newWords`) is true when `sessions` has a `kind = 'daily'` row with
+  `finished_at` in `[start, end)`, or a `kind = 'free'` row in that range when `noNewWords` is
+  true. `dictation` is true when the owner has a `dictation_sessions` row with `created_at` in the
+  range (deleting the record removes it). `challenge` is true when a `challenge_sessions` row has
+  `finished_at` in the range and `correct_count + incorrect_count > 0`. `kind = 'monthly'` and
+  abandoned runs never count. `completedCount` counts the three booleans and `done` is all three.
+- **`noNewWords`:** true only when the profile has a current topic and every live pack word of that
+  topic (`topics.archived_at`, `packs.archived_at` and `words.archived_at` all null) has a
+  `pack_introductions` row for the caller. A missing profile answers `404 profile_not_found`.
+- **Storage:** derived on every read from existing tables; no new table, migration or save-payload
+  change. `src/worker/db/dailyTasks.ts` owns the queries; `src/worker/me.ts` owns the route.
+
+### Daily-task streak
+
+Feature 60 replaces the practice-based streak with a strict daily-task streak on the fixed UTC+8
+day.
+
+- **Schema — migration `0008_daily_task_streak`:** rebuilds `profiles` without `streak_count`,
+  `best_streak` and `last_streak_date`, preserving every other column and row, and adds
+  `daily_streak_count` (`DEFAULT 0 NOT NULL`), `daily_best_streak` (`DEFAULT 0 NOT NULL`) and
+  `daily_last_complete_date` (nullable). No old data is backfilled: every profile starts at
+  0/0/null.
+- **Pure helper:** `src/shared/dailyStreak.ts` — `advanceDailyStreak` handles same-day idempotency,
+  earlier/future-day no-ops, consecutive +1, gap reset to 1, and monotonic `best`;
+  `effectiveDailyStreak` returns the current count while the last complete day is today or
+  yesterday UTC+8, otherwise 0, and always the stored best.
+- **Atomic advancement:** when a daily or Random Practice (`kind = 'free'`) session commit, a
+  dictation save, or a challenge commit with at least one answer is written, the Worker reads the
+  existing facts for that activity's UTC+8 day plus the incoming activity, applies the feature 59
+  completion rule (`readDayFacts`/`buildDailyTasks`), and appends a streak `UPDATE profiles` to the
+  same `db.batch` as the activity write. A failed batch advances nothing. Only the activity's own
+  day is checked, so pre-release history is never scanned. The dictation insert guards its streak
+  update with `changes() = 1` so a concurrent duplicate insert cannot advance it.
+- **Read:** `GET /v1/me` keeps returning `streakCount` (effective current) and `bestStreak`; the
+  old `lastStreakDate` field is gone. `readDailyTasks` and `/v1/me/daily-tasks` are unchanged in
+  shape.
+- **Session payload:** `streakCount`, `bestStreak` and `lastStreakDate` are removed from the
+  server profile commit; the server validator refuses them (`profile-value-invalid`) if a stale
+  client sends them. The client `ProfileCommit` no longer constructs them. The server is the only
+  writer of the streak columns.
+- **Care Tokens:** `spendOnFreeze` changes `frozenDays` and the token counters only; it no longer
+  touches the streak. Quick wake is unchanged.
+- **Badges:** `MEDAL_DEFINITIONS` has 18 medals; the streak category uses six ordered tiers
+  (`week1`/`week2`/`month1`/`month3`/`month6`/`year1`) at 7/14/30/90/180/365 best-streak days, and
+  the old three streak medals/copy are removed.
+
+### Draft topics and words import (feature 61)
+
+Feature 61 removes AI drafting and makes every new topic a draft with an import-to-Active
+workflow.
+
+- **Schema — migration `0009_topic_drafts`:**
+  - `topics.status text NOT NULL DEFAULT 'active'` with `CHECK (status IN ('draft', 'active'))`;
+    existing topics are active and `archived_at` remains the archive flag for active topics.
+  - `words` fillable content columns (`phonetic`, `part_of_speech`, `meaning_en`, `meaning_zh`,
+    `definition_en`, `definition_zh`, `examples`, `emoji`, `tags`) become nullable for draft
+    words; `level` stays `INTEGER NOT NULL DEFAULT 1` with the 1–3 CHECK; existing JSON checks,
+    the global case-insensitive headword unique index and the shared word/pack membership model
+    stay. Imported words insert `NULL` in fillable columns, `level = 1`, `image = NULL`.
+- **Public isolation:** `/v1/content` and child content reads filter
+  `topics.status = 'active' AND archived_at IS NULL` and include only words in active packs.
+  Live-content validation/admin writes ignore draft-only topics/words so incomplete drafts cannot
+  block active saves.
+- **Admin draft routes:** `POST /v1/admin/topics` creates a draft topic and accepts optional
+  `words` headwords (parse/dedupe/cap rules, packs of 5 with numbered titles, empty draft words,
+  ordered membership) in one batch without bumping `content_version`. Existing topic, pack, word,
+  membership and ordering routes operate on draft rows too; edits to draft topics skip full live
+  validation and the version bump. `GET /v1/admin/content` includes drafts with `status`; the
+  portal filters draft-only words out of the Words library. Feature 61 adds
+  `POST /v1/admin/topics/:id/activate` (re-reads D1, validates every topic word and at least one
+  non-empty pack; 422 per-word/field issues on failure; 409 if active; on success sets status
+  `active` and bumps `content_version` once in one batch),
+  `POST /v1/admin/topics/:id/discard` (deletes the draft topic/packs/membership and draft-only
+  words, keeps shared words, no version bump), and `GET /v1/admin/topics/:id/words-update.sql`
+  (authenticated `application/sql` attachment, no-store).
+- **UPDATE script:** one `UPDATE words SET <missing fillable columns> WHERE id = '<wordId>';` per
+  incomplete draft word with `-- word:` labels and a header command hint; text/emoji missing values
+  are `''`, `examples`/`tags` are `'[]'` (valid JSON for the CHECK constraints), `level` is
+  omitted (default 1), and `updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000`; complete
+  columns/words are omitted and no status/version is changed. The header notes the script is a
+  snapshot to re-download after portal edits.
+- **Active validation:** requires non-empty text fields, at least one example with non-empty
+  `en`/`zh`, one non-empty `emoji`, level 1–3, valid tags JSON array (empty allowed), `image`
+  optional, at least one pack and every pack non-empty. Editorial warnings are returned but do not
+  block; structural errors reject before any write.
+- **No AI/LLM:** no DeepSeek adapter, `LLM_API_ENDPOINT`, `LLM_API_KEY`, chunking, retries or
+  external-service tier exist.
+
 ### Admin routes
 
 `src/worker/admin.ts` owns the staff boundary. Every route under `/v1/admin` runs the same ordered
@@ -246,13 +383,16 @@ The role comes from the **verified token's** `roles` claim (`admin` > `teacher` 
 |---|---|---|
 | `GET /v1/admin/access` | teacher, admin | `{ role }` for the signed-in caller |
 | `GET /v1/admin/content` | teacher, admin | one content snapshot (see below) |
-| `POST /v1/admin/topics` | teacher, admin | create a topic; the id is derived (`201`) |
-| `PATCH /v1/admin/topics/:id` | teacher, admin | edit bilingual title, icon, descriptions |
-| `POST /v1/admin/topics/:id/archive` · `/restore` | teacher, admin | flip `archived_at` |
+| `POST /v1/admin/topics` | teacher, admin | create a **draft** topic (optional imported `words`); the id is derived (`201`) |
+| `PATCH /v1/admin/topics/:id` | teacher, admin | edit bilingual title, icon, descriptions (draft edits skip the version bump) |
+| `POST /v1/admin/topics/:id/archive` · `/restore` | teacher, admin | flip `archived_at` (active topics only) |
+| `GET /v1/admin/topics/:id/words-update.sql` | teacher, admin | download the draft UPDATE script (`application/sql`, attachment, no-store) |
+| `POST /v1/admin/topics/:id/activate` | teacher, admin | **Active**: validate current rows and flip draft to active + bump version once |
+| `POST /v1/admin/topics/:id/discard` | teacher, admin | delete a draft topic's rows and draft-only words (no version bump) |
 | `PUT /v1/admin/topics/order` | teacher, admin | renumber `sort_order` 1..N |
 | `POST /v1/admin/packs` | teacher, admin | create a pack under a topic (`201`) |
 | `PATCH /v1/admin/packs/:id` | teacher, admin | edit the bilingual title; the topic is immutable |
-| `POST /v1/admin/packs/:id/archive` · `/restore` | teacher, admin | flip `archived_at` |
+| `POST /v1/admin/packs/:id/archive` · `/restore` | teacher, admin | flip `archived_at` (pack under an active topic only; draft packs return `409`) |
 | `PUT /v1/admin/packs/order` | teacher, admin | renumber within a topic |
 | `POST /v1/admin/words` | teacher, admin | create a word; the id is derived (`201`); an optional `packId` adds it to that pack in the same batch |
 | `PATCH /v1/admin/words/:id` | teacher, admin | edit the word record; the id and `image` are not accepted |
@@ -264,8 +404,8 @@ child app cannot see:
 | Field | Contents |
 |---|---|
 | `contentVersion`, `dataset` | the same values `/v1/content` reports |
-| `topics`, `packs` | **archived rows included**, each with `archivedAt`; ordered by `sortOrder` (packs grouped by their topic's order) |
-| `words` | every word, including words assigned to no pack, each with `archivedAt`; ordered by id |
+| `topics`, `packs` | **archived rows included**, each with `archivedAt` and topics with `status` (`draft`/`active`); ordered by `sortOrder` (packs grouped by their topic's order) |
+| `words` | every word, including words assigned to no pack and nullable draft words, each with `archivedAt`; ordered by id |
 | `memberships` | one entry **per pack**, including empty packs, with `wordIds` in `position` order |
 
 The pure mapper is `toAdminSnapshot(rows)` in `src/worker/adminContent.ts`; it shares the row reader,
@@ -290,9 +430,10 @@ the Worker agree on them:
   validation_failed` with an `issues` array in the error envelope, and nothing is written.
   Editorial warnings are returned in the successful response. `topic-no-packs` and `pack-no-words`
   are downgraded to warnings because the editor is incremental.
-- **Atomic version bump.** The row write and
+- **Atomic version bump.** For active topics, the row write and
   `UPDATE content_meta SET content_version = <patch+1>` share one `db.batch`, so the public `ETag`
-  changes exactly when content does. A rejected or no-op write bumps nothing.
+  changes exactly when content does. A rejected or no-op write bumps nothing. Feature 61: writes
+  to draft topics skip live validation and do not bump the version; activation bumps it once.
 - **Archive is soft and idempotent.** Only `archived_at` changes; a pack under an archived topic
   keeps `archivedAt: null` and is hidden by its ancestor in the read model. Archiving or restoring
   a row already in that state is a no-op. Editing an archived row is `409 archived`.

@@ -1,5 +1,7 @@
 import type { DictationCursor, DictationProfile } from "../../shared/dictation"
+import type { DailyStreakState } from "../../shared/dailyStreak"
 
+import { streakUpdateStatement } from "./dailyStreak"
 import type { D1Database } from "./d1"
 
 export interface DictationRow {
@@ -28,12 +30,17 @@ export async function readDictation(
     .first<DictationRow>()
 }
 
-/** False when another request already inserted this id. */
+/**
+ * False when another request already inserted this id. A successful insert
+ * carries the daily-task streak update in the same batch; `changes() = 1`
+ * keeps a concurrent duplicate insert from advancing the streak.
+ */
 export async function insertDictation(
   db: D1Database,
   row: DictationRow,
+  streakUpdate: DailyStreakState | null = null,
 ): Promise<boolean> {
-  const result = await db
+  const insert = db
     .prepare(
       `INSERT INTO dictation_sessions (${COLUMNS})
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -51,9 +58,20 @@ export async function insertDictation(
       row.photo_bytes,
       row.created_at,
     )
-    .run()
 
-  return (result.meta?.changes ?? 0) === 1
+  if (streakUpdate === null) {
+    const result = await insert.run()
+    return (result.meta?.changes ?? 0) === 1
+  }
+
+  const results = await db.batch([
+    insert,
+    streakUpdateStatement(db, row.user_id, streakUpdate, {
+      requirePreviousChange: true,
+    }),
+  ])
+
+  return (results[0]?.meta?.changes ?? 0) === 1
 }
 
 export interface DictationListRow extends DictationRow {

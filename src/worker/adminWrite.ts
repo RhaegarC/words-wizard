@@ -24,7 +24,14 @@ import {
   wordIdFor,
 } from "../shared/adminWrite"
 import type { ParsedWrite } from "../shared/adminWrite"
+import { validateContent } from "../shared/content/validate"
 import type { ContentIssue } from "../shared/content/types"
+import {
+  activationIssues,
+  generateWordsUpdateScript,
+  previewWordImportTokens,
+  updateScriptFilename,
+} from "../shared/wordImport"
 
 import {
   readContentRows,
@@ -73,7 +80,10 @@ interface WriteResponse {
   readonly warnings: readonly ContentIssue[]
   readonly topic?: AdminTopic
   readonly pack?: AdminPack
+  readonly packs?: AdminPack[]
   readonly word?: AdminWord
+  readonly words?: AdminWord[]
+  readonly skipped?: string[]
   readonly membership?: AdminMembership
 }
 
@@ -86,6 +96,7 @@ function topicToAdmin(row: TopicRow): AdminTopic {
     description: row.description,
     descriptionZh: row.description_zh,
     sortOrder: row.sort_order,
+    status: row.status,
     archivedAt: row.archived_at,
   }
 }
@@ -353,6 +364,61 @@ function findPack(rows: ContentRows, id: string): PackRow {
   return row
 }
 
+function topicIsDraft(rows: ContentRows, topicId: string): boolean {
+  return rows.topics.some(
+    (topic) => topic.id === topicId && topic.status === "draft",
+  )
+}
+
+function packIsDraft(rows: ContentRows, pack: PackRow): boolean {
+  return topicIsDraft(rows, pack.topic_id)
+}
+
+/**
+ * Draft-only means the word has at least one pack membership and every pack
+ * it belongs to sits under a draft topic. Shared/live-library words stay on
+ * the active path.
+ */
+function isDraftOnlyWord(rows: ContentRows, wordId: string): boolean {
+  const packById = new Map(rows.packs.map((pack) => [pack.id, pack]))
+  const memberships = rows.packWords.filter(
+    (membership) => membership.word_id === wordId,
+  )
+
+  if (memberships.length === 0) return false
+
+  return memberships.every((membership) => {
+    const pack = packById.get(membership.pack_id)
+    return pack !== undefined && packIsDraft(rows, pack)
+  })
+}
+
+const NO_WARNINGS: readonly ContentIssue[] = []
+
+function activationBundle(rows: ContentRows, topicId: string) {
+  const topic = rows.topics.find((row) => row.id === topicId)
+  if (topic === undefined) throw new ContentNotFoundError("The topic does not exist.")
+
+  const packs = rows.packs
+    .filter((pack) => pack.topic_id === topicId && pack.archived_at === null)
+    .sort(bySortOrder)
+  const packIds = new Set(packs.map((pack) => pack.id))
+  const memberships = rows.packWords
+    .filter((membership) => packIds.has(membership.pack_id))
+    .sort((left, right) => {
+      const packOrder = new Map(packs.map((pack, index) => [pack.id, index]))
+      return (
+        (packOrder.get(left.pack_id) ?? 0) -
+          (packOrder.get(right.pack_id) ?? 0) ||
+        left.position - right.position
+      )
+    })
+  const wordIds = new Set(memberships.map((membership) => membership.word_id))
+  const words = rows.words.filter((word) => wordIds.has(word.id))
+
+  return { topic, packs, memberships, words }
+}
+
 export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
   app.post("/v1/admin/topics", async (c) => {
     const input = requireParsed(parseTopicCreate(await readBody(c)))
@@ -365,6 +431,24 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       input.title,
       new Set(rows.topics.map((row) => row.id)),
     )
+    const existingHeadwords = rows.words.map((word) => word.text)
+    const preview =
+      input.words === undefined
+        ? null
+        : previewWordImportTokens(input.words, existingHeadwords)
+
+    if (preview !== null) {
+      if (preview.invalidTokens.length > 0) {
+        throw new ValidationFailedError(
+          `Invalid word tokens: ${preview.invalidTokens.join(", ")}.`,
+        )
+      }
+      if (preview.overflow.length > 0) {
+        throw new ValidationFailedError(
+          "At most 30 new words can be imported at once.",
+        )
+      }
+    }
 
     const row: TopicRow = {
       id,
@@ -375,18 +459,68 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       description_zh: input.descriptionZh,
       sort_order: nextTopicOrder(rows),
       archived_at: null,
+      status: "draft",
     }
 
-    const warnings = requireValidProposal({
+    const takenPacks = new Set(rows.packs.map((pack) => pack.id))
+    const takenWords = new Set(rows.words.map((word) => word.id))
+    const packs: PackRow[] = []
+    const words: WordRow[] = []
+    const packWords = [...rows.packWords]
+
+    for (const [index, packPreview] of (preview?.packs ?? []).entries()) {
+      const packId = packIdFor(id, takenPacks)
+      takenPacks.add(packId)
+
+      packs.push({
+        id: packId,
+        topic_id: id,
+        title: packPreview.title,
+        title_zh: packPreview.titleZh,
+        sort_order: index + 1,
+        archived_at: null,
+      })
+
+      for (const [position, text] of packPreview.words.entries()) {
+        const wordId = wordIdFor(text, takenWords)
+        takenWords.add(wordId)
+
+        words.push({
+          id: wordId,
+          text,
+          phonetic: null,
+          part_of_speech: null,
+          meaning_en: null,
+          meaning_zh: null,
+          definition_en: null,
+          definition_zh: null,
+          examples: null,
+          image: null,
+          emoji: null,
+          level: 1,
+          tags: null,
+          archived_at: null,
+        })
+        packWords.push({
+          pack_id: packId,
+          word_id: wordId,
+          position: position + 1,
+        })
+      }
+    }
+
+    const proposed: ContentRows = {
       ...rows,
       topics: [...rows.topics, row],
-    })
-    const nextVersion = bumpContentVersion(version)
+      packs: [...rows.packs, ...packs],
+      words: [...rows.words, ...words],
+      packWords,
+    }
 
-    await db.batch([
+    const statements: D1PreparedStatement[] = [
       db
         .prepare(
-          "INSERT INTO topics (id, title, title_zh, icon, description, description_zh, sort_order, created_at, updated_at, archived_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+          "INSERT INTO topics (id, title, title_zh, icon, description, description_zh, sort_order, created_at, updated_at, archived_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'draft')",
         )
         .bind(
           row.id,
@@ -399,13 +533,55 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
           now,
           now,
         ),
-      versionStatement(db, nextVersion),
-    ])
+      ...packs.map((pack) =>
+        db
+          .prepare(
+            "INSERT INTO packs (id, topic_id, title, title_zh, sort_order, created_at, updated_at, archived_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)",
+          )
+          .bind(
+            pack.id,
+            pack.topic_id,
+            pack.title,
+            pack.title_zh,
+            pack.sort_order,
+            now,
+            now,
+          ),
+      ),
+      ...words.map((word) =>
+        db
+          .prepare(
+            "INSERT INTO words (id, text, level, created_at, updated_at) VALUES (?, ?, 1, ?, ?)",
+          )
+          .bind(word.id, word.text, now, now),
+      ),
+      ...packWords
+        .slice(rows.packWords.length)
+        .map((membership) =>
+          db
+            .prepare(
+              "INSERT INTO pack_words (pack_id, word_id, position) VALUES (?, ?, ?)",
+            )
+            .bind(membership.pack_id, membership.word_id, membership.position),
+        ),
+    ]
+
+    await db.batch(statements)
 
     const body: WriteResponse = {
-      contentVersion: nextVersion,
-      warnings,
+      contentVersion: version,
+      warnings: NO_WARNINGS,
       topic: topicToAdmin(row),
+      packs: packs.map(packToAdmin),
+      words: words.map((word) => wordToAdmin(proposed, word)),
+      ...(preview === null
+        ? {}
+        : {
+            skipped: [
+              ...preview.skippedExisting,
+              ...preview.duplicateInput,
+            ],
+          }),
     }
 
     return c.json(body, 201)
@@ -430,11 +606,14 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       description_zh: input.descriptionZh ?? existing.description_zh,
     }
 
-    const warnings = requireValidProposal({
-      ...rows,
-      topics: rows.topics.map((topic) => (topic.id === row.id ? row : topic)),
-    })
-    const nextVersion = bumpContentVersion(version)
+    const draft = existing.status === "draft"
+    const warnings = draft
+      ? NO_WARNINGS
+      : requireValidProposal({
+          ...rows,
+          topics: rows.topics.map((topic) => (topic.id === row.id ? row : topic)),
+        })
+    const nextVersion = draft ? version : bumpContentVersion(version)
 
     await db.batch([
       db
@@ -450,7 +629,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
           now,
           row.id,
         ),
-      versionStatement(db, nextVersion),
+      ...(draft ? [] : [versionStatement(db, nextVersion)]),
     ])
 
     const body: WriteResponse = {
@@ -505,23 +684,31 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       )
     }
 
-    const warnings = warningsOnly(rows)
-
     if (live.every((id, index) => id === input.ids[index])) {
-      return c.json({ contentVersion: version, warnings } satisfies WriteResponse)
+      return c.json({
+        contentVersion: version,
+        warnings: warningsOnly(rows),
+      } satisfies WriteResponse)
     }
 
-    const nextVersion = bumpContentVersion(version)
+    const topicById = new Map(rows.topics.map((topic) => [topic.id, topic]))
+    const activeOrder = (ids: readonly string[]) =>
+      ids.filter((id) => topicById.get(id)?.status === "active")
+    const affectsLive = !sameOrder(activeOrder(live), activeOrder(input.ids))
+    const warnings = affectsLive ? warningsOnly(rows) : NO_WARNINGS
+    const nextVersion = affectsLive ? bumpContentVersion(version) : version
     const now = Date.now()
-
-    await db.batch([
+    const statements: D1PreparedStatement[] = [
       ...input.ids.map((id, index) =>
         db
           .prepare("UPDATE topics SET sort_order = ?, updated_at = ? WHERE id = ?")
           .bind(index + 1, now, id),
       ),
-      versionStatement(db, nextVersion),
-    ])
+    ]
+
+    if (affectsLive) statements.push(versionStatement(db, nextVersion))
+
+    await db.batch(statements)
 
     return c.json({ contentVersion: nextVersion, warnings } satisfies WriteResponse)
   })
@@ -548,13 +735,14 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       )
     }
 
-    const warnings = warningsOnly(rows)
+    const draft = topic.status === "draft"
+    const warnings = draft ? NO_WARNINGS : warningsOnly(rows)
 
     if (live.every((id, index) => id === input.ids[index])) {
       return c.json({ contentVersion: version, warnings } satisfies WriteResponse)
     }
 
-    const nextVersion = bumpContentVersion(version)
+    const nextVersion = draft ? version : bumpContentVersion(version)
     const now = Date.now()
 
     await db.batch([
@@ -563,7 +751,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
           .prepare("UPDATE packs SET sort_order = ?, updated_at = ? WHERE id = ?")
           .bind(index + 1, now, id),
       ),
-      versionStatement(db, nextVersion),
+      ...(draft ? [] : [versionStatement(db, nextVersion)]),
     ])
 
     return c.json({ contentVersion: nextVersion, warnings } satisfies WriteResponse)
@@ -595,11 +783,14 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       archived_at: null,
     }
 
-    const warnings = requireValidProposal({
-      ...rows,
-      packs: [...rows.packs, row],
-    })
-    const nextVersion = bumpContentVersion(version)
+    const draft = topic.status === "draft"
+    const warnings = draft
+      ? NO_WARNINGS
+      : requireValidProposal({
+          ...rows,
+          packs: [...rows.packs, row],
+        })
+    const nextVersion = draft ? version : bumpContentVersion(version)
 
     await db.batch([
       db
@@ -615,7 +806,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
           now,
           now,
         ),
-      versionStatement(db, nextVersion),
+      ...(draft ? [] : [versionStatement(db, nextVersion)]),
     ])
 
     const body: WriteResponse = {
@@ -643,11 +834,14 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       title_zh: input.titleZh ?? existing.title_zh,
     }
 
-    const warnings = requireValidProposal({
-      ...rows,
-      packs: rows.packs.map((pack) => (pack.id === row.id ? row : pack)),
-    })
-    const nextVersion = bumpContentVersion(version)
+    const draft = packIsDraft(rows, existing)
+    const warnings = draft
+      ? NO_WARNINGS
+      : requireValidProposal({
+          ...rows,
+          packs: rows.packs.map((pack) => (pack.id === row.id ? row : pack)),
+        })
+    const nextVersion = draft ? version : bumpContentVersion(version)
 
     await db.batch([
       db
@@ -655,7 +849,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
           "UPDATE packs SET title = ?, title_zh = ?, updated_at = ? WHERE id = ?",
         )
         .bind(row.title, row.title_zh, now, row.id),
-      versionStatement(db, nextVersion),
+      ...(draft ? [] : [versionStatement(db, nextVersion)]),
     ])
 
     const body: WriteResponse = {
@@ -731,8 +925,9 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
             ],
           }
 
-    const warnings = requireValidProposal(proposed)
-    const nextVersion = bumpContentVersion(version)
+    const draft = pack !== undefined && packIsDraft(rows, pack)
+    const warnings = draft ? NO_WARNINGS : requireValidProposal(proposed)
+    const nextVersion = draft ? version : bumpContentVersion(version)
 
     const statements: D1PreparedStatement[] = [
       db
@@ -767,7 +962,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       )
     }
 
-    statements.push(versionStatement(db, nextVersion))
+    if (!draft) statements.push(versionStatement(db, nextVersion))
     await db.batch(statements)
 
     const body: WriteResponse = {
@@ -821,11 +1016,14 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       tags: input.tags === undefined ? existing.tags : JSON.stringify(input.tags),
     }
 
-    const warnings = requireValidProposal({
-      ...rows,
-      words: rows.words.map((word) => (word.id === row.id ? row : word)),
-    })
-    const nextVersion = bumpContentVersion(version)
+    const draft = isDraftOnlyWord(rows, existing.id)
+    const warnings = draft
+      ? NO_WARNINGS
+      : requireValidProposal({
+          ...rows,
+          words: rows.words.map((word) => (word.id === row.id ? row : word)),
+        })
+    const nextVersion = draft ? version : bumpContentVersion(version)
 
     await db.batch([
       db
@@ -847,7 +1045,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
           now,
           row.id,
         ),
-      versionStatement(db, nextVersion),
+      ...(draft ? [] : [versionStatement(db, nextVersion)]),
     ])
 
     const body: WriteResponse = {
@@ -929,15 +1127,16 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       ...rows,
       words: rows.words.map((word) => (word.id === row.id ? row : word)),
     }
-    const warnings = warningsOnly(proposed)
-    const nextVersion = bumpContentVersion(version)
+    const draft = isDraftOnlyWord(rows, existing.id)
+    const warnings = draft ? NO_WARNINGS : warningsOnly(proposed)
+    const nextVersion = draft ? version : bumpContentVersion(version)
 
     try {
       await db.batch([
         db
           .prepare("UPDATE words SET image = ?, updated_at = ? WHERE id = ?")
           .bind(image, now, row.id),
-        versionStatement(db, nextVersion),
+        ...(draft ? [] : [versionStatement(db, nextVersion)]),
       ])
     } catch (caught) {
       await bucket.delete(key).catch(() => undefined)
@@ -971,7 +1170,9 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
     if (existing.image === null) {
       return c.json({
         contentVersion: version,
-        warnings: warningsOnly(rows),
+        warnings: isDraftOnlyWord(rows, existing.id)
+          ? NO_WARNINGS
+          : warningsOnly(rows),
         word: wordToAdmin(rows, existing),
       } satisfies WriteResponse)
     }
@@ -981,14 +1182,15 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       ...rows,
       words: rows.words.map((word) => (word.id === row.id ? row : word)),
     }
-    const warnings = warningsOnly(proposed)
-    const nextVersion = bumpContentVersion(version)
+    const draft = isDraftOnlyWord(rows, existing.id)
+    const warnings = draft ? NO_WARNINGS : warningsOnly(proposed)
+    const nextVersion = draft ? version : bumpContentVersion(version)
 
     await db.batch([
       db
         .prepare("UPDATE words SET image = NULL, updated_at = ? WHERE id = ?")
         .bind(Date.now(), row.id),
-      versionStatement(db, nextVersion),
+      ...(draft ? [] : [versionStatement(db, nextVersion)]),
     ])
 
     const key = keyFromImageUrl(existing.image)
@@ -1038,7 +1240,8 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
     }
 
     const proposed = replaceMembership(rows, pack.id, input.ids)
-    const warnings = requireValidProposal(proposed)
+    const draft = topic.status === "draft"
+    const warnings = draft ? NO_WARNINGS : requireValidProposal(proposed)
     const current = membershipIds(rows, pack.id)
 
     if (sameOrder(current, input.ids)) {
@@ -1049,7 +1252,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       } satisfies WriteResponse)
     }
 
-    const nextVersion = bumpContentVersion(version)
+    const nextVersion = draft ? version : bumpContentVersion(version)
 
     await db.batch([
       db.prepare("DELETE FROM pack_words WHERE pack_id = ?").bind(pack.id),
@@ -1057,13 +1260,160 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       db
         .prepare("UPDATE packs SET updated_at = ? WHERE id = ?")
         .bind(Date.now(), pack.id),
-      versionStatement(db, nextVersion),
+      ...(draft ? [] : [versionStatement(db, nextVersion)]),
     ])
 
     return c.json({
       contentVersion: nextVersion,
       warnings,
       membership: { packId: pack.id, wordIds: [...input.ids] },
+    } satisfies WriteResponse)
+  })
+
+  app.get("/v1/admin/topics/:id/words-update.sql", async (c) => {
+    const db = requireDb(c.env)
+    const rows = await readContentRows(db)
+    const topic = findTopic(rows, c.req.param("id"))
+
+    if (topic.archived_at !== null) throw new ArchivedError()
+    if (topic.status !== "draft") {
+      throw new ConflictError("Only a draft topic has an update script.")
+    }
+
+    const bundle = activationBundle(rows, topic.id)
+    const wordById = new Map(bundle.words.map((word) => [word.id, word]))
+    const seen = new Set<string>()
+    const words: WordRow[] = []
+
+    for (const membership of bundle.memberships) {
+      if (seen.has(membership.word_id)) continue
+      seen.add(membership.word_id)
+      const word = wordById.get(membership.word_id)
+      if (word !== undefined) words.push(word)
+    }
+
+    const script = generateWordsUpdateScript(topic.id, topic.title, words)
+
+    return c.body(script, 200, {
+      "Content-Type": "application/sql; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${updateScriptFilename(topic.id)}"`,
+    })
+  })
+
+  app.post("/v1/admin/topics/:id/activate", async (c) => {
+    const db = requireDb(c.env)
+    const version = await currentVersion(c, db)
+    const rows = await readContentRows(db)
+    const topic = findTopic(rows, c.req.param("id"))
+
+    if (topic.archived_at !== null) throw new ArchivedError()
+    if (topic.status === "active") {
+      throw new ConflictError("The topic is already active.")
+    }
+
+    const bundle = activationBundle(rows, topic.id)
+    const packInputs = bundle.packs.map((pack) => ({
+      id: pack.id,
+      wordIds: bundle.memberships
+        .filter((membership) => membership.pack_id === pack.id)
+        .sort((left, right) => left.position - right.position)
+        .map((membership) => membership.word_id),
+    }))
+    const structural = activationIssues({
+      topicId: topic.id,
+      packs: packInputs,
+      words: bundle.words,
+    })
+
+    if (structural.length > 0) throw new ContentValidationError(structural)
+
+    const subset: ContentRows = {
+      ...rows,
+      topics: rows.topics.map((row) =>
+        row.id === topic.id ? { ...row, status: "active" as const } : row,
+      ),
+    }
+    const validation = validateContent(toContentBundle(subset))
+    const errors = validation.filter((issue) => issue.severity === "error")
+
+    if (errors.length > 0) throw new ContentValidationError(errors)
+    const warnings = validation.filter((issue) => issue.severity === "warning")
+
+    const nextVersion = bumpContentVersion(version)
+    const now = Date.now()
+
+    await db.batch([
+      db
+        .prepare(
+          "UPDATE topics SET status = 'active', updated_at = ? WHERE id = ? AND status = 'draft'",
+        )
+        .bind(now, topic.id),
+      versionStatement(db, nextVersion),
+    ])
+
+    return c.json({
+      contentVersion: nextVersion,
+      warnings,
+      topic: topicToAdmin({ ...topic, status: "active" }),
+    } satisfies WriteResponse)
+  })
+
+  app.post("/v1/admin/topics/:id/discard", async (c) => {
+    const db = requireDb(c.env)
+    const version = await currentVersion(c, db)
+    const rows = await readContentRows(db)
+    const topic = findTopic(rows, c.req.param("id"))
+
+    if (topic.status !== "draft") {
+      throw new ConflictError("Only a draft topic can be discarded.")
+    }
+
+    const packIds = new Set(
+      rows.packs
+        .filter((pack) => pack.topic_id === topic.id)
+        .map((pack) => pack.id),
+    )
+    const candidateWords = [
+      ...new Set(
+        rows.packWords
+          .filter((membership) => packIds.has(membership.pack_id))
+          .map((membership) => membership.word_id),
+      ),
+    ]
+    const statements: D1PreparedStatement[] = [
+      db
+        .prepare(
+          "DELETE FROM pack_words WHERE pack_id IN (SELECT id FROM packs WHERE topic_id = ?)",
+        )
+        .bind(topic.id),
+      db.prepare("DELETE FROM packs WHERE topic_id = ?").bind(topic.id),
+    ]
+
+    for (let start = 0; start < candidateWords.length; start += 90) {
+      const chunk = candidateWords.slice(start, start + 90)
+      statements.push(
+        db
+          .prepare(
+            `DELETE FROM words WHERE id IN (${chunk.map(() => "?").join(", ")})
+               AND NOT EXISTS (SELECT 1 FROM pack_words pw WHERE pw.word_id = words.id)
+               AND NOT EXISTS (SELECT 1 FROM progress p WHERE p.word_id = words.id)
+               AND NOT EXISTS (SELECT 1 FROM pack_introductions pi WHERE pi.word_id = words.id)
+               AND NOT EXISTS (SELECT 1 FROM exam_attempts ea WHERE ea.missed_word_id = words.id)`,
+          )
+          .bind(...chunk),
+      )
+    }
+
+    statements.push(
+      db
+        .prepare("DELETE FROM topics WHERE id = ? AND status = 'draft'")
+        .bind(topic.id),
+    )
+    await db.batch(statements)
+
+    return c.json({
+      contentVersion: version,
+      warnings: NO_WARNINGS,
     } satisfies WriteResponse)
   })
 }
@@ -1083,6 +1433,23 @@ interface ArchiveTarget<T extends TopicRow | PackRow> {
  * a no-op when the row is already in the requested state, and a bump only
  * when something changed.
  */
+function archiveDraft(rows: ContentRows, table: "topics" | "packs", row: TopicRow | PackRow): boolean {
+  if (table === "topics") {
+    if ((row as TopicRow).status === "draft") {
+      throw new ConflictError("Draft topics cannot be archived; use Discard draft.")
+    }
+    return false
+  }
+
+  if (topicIsDraft(rows, (row as PackRow).topic_id)) {
+    throw new ConflictError(
+      "Packs in a draft topic cannot be archived or restored; discard the draft instead.",
+    )
+  }
+
+  return false
+}
+
 function registerArchiveRoutes<T extends TopicRow | PackRow>(
   app: Hono<AppEnv>,
   table: "topics" | "packs",
@@ -1094,15 +1461,20 @@ function registerArchiveRoutes<T extends TopicRow | PackRow>(
     const rows = await readContentRows(db)
     const id = c.req.param("id")
     const row = findRow(target.rowsOf(rows), id, table)
+    const draft = archiveDraft(rows, table, row)
 
     if (row.archived_at !== null) {
-      return c.json(target.respond(version, warningsOnly(rows), row))
+      return c.json(
+        target.respond(version, draft ? NO_WARNINGS : warningsOnly(rows), row),
+      )
     }
 
     const now = Date.now()
     const archived: T = { ...row, archived_at: now }
-    const warnings = warningsOnly(target.replace(rows, archived))
-    const nextVersion = bumpContentVersion(version)
+    const warnings = draft
+      ? NO_WARNINGS
+      : warningsOnly(target.replace(rows, archived))
+    const nextVersion = draft ? version : bumpContentVersion(version)
 
     await db.batch([
       db
@@ -1110,7 +1482,7 @@ function registerArchiveRoutes<T extends TopicRow | PackRow>(
           `UPDATE ${table} SET archived_at = ?, updated_at = ? WHERE id = ?`,
         )
         .bind(now, now, id),
-      versionStatement(db, nextVersion),
+      ...(draft ? [] : [versionStatement(db, nextVersion)]),
     ])
 
     return c.json(target.respond(nextVersion, warnings, archived))
@@ -1122,15 +1494,20 @@ function registerArchiveRoutes<T extends TopicRow | PackRow>(
     const rows = await readContentRows(db)
     const id = c.req.param("id")
     const row = findRow(target.rowsOf(rows), id, table)
+    const draft = archiveDraft(rows, table, row)
 
     if (row.archived_at === null) {
-      return c.json(target.respond(version, warningsOnly(rows), row))
+      return c.json(
+        target.respond(version, draft ? NO_WARNINGS : warningsOnly(rows), row),
+      )
     }
 
     const now = Date.now()
     const restored: T = { ...row, archived_at: null }
-    const warnings = requireNoTopicDuplicates(target.replace(rows, restored))
-    const nextVersion = bumpContentVersion(version)
+    const warnings = draft
+      ? NO_WARNINGS
+      : requireNoTopicDuplicates(target.replace(rows, restored))
+    const nextVersion = draft ? version : bumpContentVersion(version)
 
     await db.batch([
       db
@@ -1138,7 +1515,7 @@ function registerArchiveRoutes<T extends TopicRow | PackRow>(
           `UPDATE ${table} SET archived_at = NULL, updated_at = ? WHERE id = ?`,
         )
         .bind(now, id),
-      versionStatement(db, nextVersion),
+      ...(draft ? [] : [versionStatement(db, nextVersion)]),
     ])
 
     return c.json(target.respond(nextVersion, warnings, restored))

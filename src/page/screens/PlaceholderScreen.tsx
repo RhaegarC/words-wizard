@@ -11,7 +11,6 @@ const FEATURE_FOR_ROUTE: Record<Route["id"], string> = {
   "session-summary": "09",
   "session-hub": "34",
   "session-free": "34",
-  "session-free-pack": "34",
   "session-free-exercise": "34",
   "session-free-summary": "34",
   "session-exam": "35",

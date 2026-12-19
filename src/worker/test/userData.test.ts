@@ -227,9 +227,6 @@ function commitPayload(
       careTokens: 0,
       sessionsSinceLastToken: 1,
       completedSessions: 1,
-      streakCount: 1,
-      bestStreak: 1,
-      lastStreakDate: "2026-10-30",
       lastMonthlyReviewAt: null,
       ...overrides.profile,
     },
@@ -350,7 +347,6 @@ describe("profile creation", () => {
       completedSessions: 0,
       streakCount: 0,
       bestStreak: 0,
-      lastStreakDate: null,
       lastMonthlyReviewAt: null,
       locale: "zh",
     })
@@ -433,7 +429,7 @@ describe("profile patch", () => {
     const response = await call("/v1/me/profile", {
       token: await token("user-no-profile"),
       method: "PATCH",
-      body: { avatar: "cody" },
+      body: { locale: "en" },
     })
 
     expect(response.status).toBe(404)
@@ -450,8 +446,6 @@ describe("profile patch", () => {
       token: await token(oid),
       method: "PATCH",
       body: {
-        characterName: "New name",
-        avatar: "cody",
         currentTopicId: null,
         locale: "zh",
       },
@@ -460,9 +454,9 @@ describe("profile patch", () => {
 
     expect(response.status).toBe(200)
     expect(profile).toMatchObject({
-      name: "New name",
-      characterName: "New name",
-      avatar: "cody",
+      name: "Hero",
+      characterName: "Hero",
+      avatar: "alex",
       currentTopicId: null,
       locale: "zh",
     })
@@ -487,23 +481,26 @@ describe("profile patch", () => {
     ).toBe(1)
   })
 
-  it("rejects an avatar that is not in D1", async () => {
+  it("rejects buddy changes now that the collection is protected", async () => {
     const oid = "user-patch-avatar"
     await createProfile(oid)
 
-    const response = await call("/v1/me/profile", {
-      token: await token(oid),
-      method: "PATCH",
-      body: { avatar: "no-such-avatar" },
-    })
+    for (const body of [{ avatar: "cody" }, { characterName: "Someone" }]) {
+      const response = await call("/v1/me/profile", {
+        token: await token(oid),
+        method: "PATCH",
+        body,
+      })
 
-    expect(response.status).toBe(422)
+      expect(response.status).toBe(422)
+    }
+
     expect(
       count(
         "profiles",
-        "user_id = 'user-patch-avatar' AND avatar = 'no-such-avatar'",
+        "user_id = 'user-patch-avatar' AND avatar = 'alex' AND character_name = 'Hero'",
       ),
-    ).toBe(0)
+    ).toBe(1)
   })
 })
 
@@ -1339,11 +1336,11 @@ describe("legacy import", () => {
     expect(body.me.profile).toMatchObject({
       xp: 50,
       completedSessions: 8,
-      streakCount: 3,
-      bestStreak: 5,
+      streakCount: 0,
+      bestStreak: 0,
       careTokens: 1,
-      lastStreakDate: "2026-10-30",
     })
+    expect(body.me.profile).not.toHaveProperty("lastStreakDate")
     expect(body.me.progress).toEqual([
       expect.objectContaining({
         wordId: "u-w1",

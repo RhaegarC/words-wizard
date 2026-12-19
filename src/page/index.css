@@ -1110,9 +1110,9 @@ a:focus-visible,
   display: none;
 }
 
-/* Home carries its own profile identity, so on desktop this bar is empty. */
+/* Main pages carry their own identity, so on desktop this bar is empty. */
 @media (min-width: 901px) {
-  .shell-topbar-home {
+  .shell-topbar-quiet {
     display: none;
   }
 }
@@ -1540,6 +1540,109 @@ a:focus-visible,
   font-size: 11px;
 }
 
+.daily-tasks {
+  margin-top: 28px;
+}
+
+.daily-tasks > header {
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.daily-tasks h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.daily-tasks-list {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.daily-task {
+  padding: 13px 16px;
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
+
+.daily-task-done {
+  background: #fbf9ff;
+}
+
+.daily-task-mark {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  color: white;
+}
+
+.daily-task-done .daily-task-mark {
+  border-color: var(--purple);
+  background: var(--purple);
+}
+
+.daily-task-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.daily-task-copy b {
+  font-size: 13px;
+}
+
+.daily-task-copy small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.daily-task-go {
+  min-height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.daily-tasks-loading,
+.daily-tasks-error p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.daily-tasks-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.daily-tasks-complete {
+  margin: 12px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--purple);
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .feature-grid {
   margin-top: 20px;
   display: grid;
@@ -1910,7 +2013,8 @@ a:focus-visible,
   font-weight: 800;
 }
 
-.challenge-rules {
+.challenge-rules,
+.random-practice-rules {
   margin: 2px 0 14px;
   padding-left: 18px;
   display: grid;
@@ -1922,7 +2026,8 @@ a:focus-visible,
 }
 
 .challenge-actions,
-.dictation-landing-actions {
+.dictation-landing-actions,
+.random-practice-actions {
   margin-top: 6px;
   display: flex;
   flex-wrap: nowrap;
@@ -1933,7 +2038,8 @@ a:focus-visible,
 }
 
 .challenge-actions .button,
-.dictation-landing-actions .button {
+.dictation-landing-actions .button,
+.random-practice-actions .button {
   min-width: 0;
   padding: 8px 16px;
   flex: 0 1 auto;
@@ -1973,7 +2079,7 @@ a:focus-visible,
   font-weight: 800;
 }
 
-.challenge-keyboard {
+.spelling-keyboard {
   width: 100%;
   max-width: 520px;
   margin-top: 10px;
@@ -1981,13 +2087,13 @@ a:focus-visible,
   gap: 5px;
 }
 
-.challenge-keyboard-row {
+.spelling-keyboard-row {
   display: flex;
   justify-content: center;
   gap: 4px;
 }
 
-.challenge-key {
+.spelling-key {
   flex: 1 1 0;
   min-width: 0;
   height: 46px;
@@ -2005,16 +2111,21 @@ a:focus-visible,
   user-select: none;
 }
 
-.challenge-key:active {
+.spelling-key:active {
   background: var(--pale-purple);
 }
 
-.challenge-key-backspace {
+.spelling-key:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.spelling-key-backspace {
   flex-grow: 1.6;
   font-size: 16px;
 }
 
-.challenge-key-submit {
+.spelling-key-submit {
   flex: 1 1 auto;
   max-width: 220px;
   border-color: var(--purple);
@@ -2023,7 +2134,7 @@ a:focus-visible,
   font-size: 15px;
 }
 
-.challenge-key-submit:active {
+.spelling-key-submit:active {
   background: var(--dark-purple);
 }
 
@@ -2074,32 +2185,6 @@ a:focus-visible,
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.free-pack-words {
-  margin-top: 6px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.free-pack-word {
-  padding: 2px 7px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border-radius: 999px;
-  background: #f0ecfb;
-  color: var(--purple);
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.free-pack-word .word-artwork {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  font-size: 11px;
 }
 
 .dictation-list {
@@ -3410,6 +3495,61 @@ img.buddy-stage {
   font-size: 10px;
 }
 
+.buddy-wallet {
+  margin: 10px 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.buddy-feed-button {
+  width: 100%;
+}
+
+.buddy-collection {
+  margin-top: 14px;
+}
+
+.buddy-collection-list {
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  list-style: none;
+}
+
+.buddy-collection-list li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.buddy-picker {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.buddy-picker-option {
+  padding: 8px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.buddy-picker-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .vitality {
   margin-top: 13px;
   padding: 14px 17px;
@@ -4286,8 +4426,18 @@ img.buddy-stage {
     display: none;
   }
 
-  .today h2 {
+  .today h2,
+  .daily-tasks h2 {
     font-size: 17px;
+  }
+
+  .daily-task {
+    grid-template-columns: 28px 1fr;
+  }
+
+  .daily-task-go {
+    grid-column: 1 / -1;
+    justify-content: center;
   }
 
   .quest {

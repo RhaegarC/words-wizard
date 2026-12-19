@@ -145,8 +145,11 @@ Each topic card shows:
 - the English title, with the Chinese title beneath in muted text;
 - a short description line, truncated to one line;
 - a metadata line: number of packs, number of words;
-- a status chip when archived (not shown here; archived topics live in the Archived view);
-- actions: **Edit**, **View packs**, **Archive**.
+- a **Draft** chip when the topic is a draft (draft topics are not shown to children); archived
+  topics live in the Archived view;
+- actions for active topics: **Edit**, **View packs**, **Archive**;
+- actions for draft topics: **Edit**, **View packs**, **Download UPDATE script**, **Active**,
+  **Discard draft**.
 
 Screen states:
 
@@ -170,9 +173,41 @@ Fields:
 | Chinese description | Textarea, 2–3 rows | Yes | |
 | Id | Read-only text | — | generated after save; hidden on create |
 
-Actions: **Save** (primary), **Cancel** (secondary). When editing an existing topic, a **danger
-zone** at the bottom offers **Archive topic** with the consequence spelled out: “Archived topics
-and their packs are hidden from children. You can restore them from the Archived view.”
+**Import words (New topic only).** Below the topic fields, an optional **Import words** section
+accepts pasted plain text. Parsing splits on spaces, commas or `/`, trims/lowercases, removes
+input duplicates, skips headwords already in the library (live, archived or draft), reports invalid
+tokens and the 30-word cap, and shows a **parse preview** before saving:
+
+- the new headwords in order, each with a **Remove** action;
+- skipped existing/duplicate words, invalid tokens and capped overflow;
+- the packs of 5 that will be created, with numbered bilingual titles (“Pack 1” / “第 1 包”, …).
+
+No word content fields are shown in this preview. Confirming **Create draft topic** writes the
+topic as a draft, creates its packs of 5 and empty draft words (pack of 5 words, last pack the
+remainder) and returns to the Topics list; the topic card offers **Download UPDATE script**. New
+topic without imported words also creates a draft topic (empty) that can be filled with the
+existing forms.
+
+Actions: **Save** / **Create draft topic** (primary), **Cancel** (secondary). When editing an
+existing active topic, a **danger zone** offers **Archive topic** with the consequence spelled out:
+“Archived topics and their packs are hidden from children. You can restore them from the Archived
+view.” When editing a draft topic, the danger zone offers **Discard draft** (“This permanently
+deletes the draft topic, its packs and its draft-only words. Active topics and shared words are
+not affected.”). Draft topics are saved without changing the child-facing content.
+
+**Draft topic flow.** A draft topic (marked **Draft** on the Topics list) can be edited with the
+existing topic, pack, word and pack-contents forms; draft-only words are hidden from the Words
+library and appear in the draft topic's packs/word editor. Fields for imported words start empty
+and can be completed in the draft Word form or in the downloaded script. The topic card's
+**Download UPDATE script** fetches an authenticated `.sql` attachment (for
+`draft-<topicId>-words.sql`) containing one `UPDATE words` per incomplete word with only missing
+columns: text/emoji as `''`, examples/tags as `'[]'`, `level` omitted (default 1), `updated_at`
+set; the admin fills values and runs it directly against D1. **Active** re-reads the current
+words and packs, validates every word (non-empty text fields, paired example, emoji, level 1–3,
+valid tags array; image optional) and requires at least one pack with every pack non-empty;
+structural errors are shown per word/field and block, warnings shown do not block. On success the
+topic becomes active and is live for children; an already-active topic refuses activation. Draft
+topics are never shown to children or included in the child content bundle.
 
 States: saving (button shows a spinner and is disabled), saved (return to the Topics list with a
 brief success toast), validation failed (field-level messages; see §6), server error (banner at the
@@ -226,8 +261,10 @@ words** button. Then an ordered list of word rows:
 library words with checkbox selection, showing which are already in the pack (disabled), and an
 **Add selected** button. Words can be added in bulk. A word another live pack of the same topic
 already holds is not offered, with a note under the search saying so; the same word in another
-topic remains available. Both the ordered list and the picker use the image-first thumbnail: the
-authored image when the word has one, otherwise its emoji.
+topic remains available. Draft topics also edit their packs/contents with these forms; their
+draft-only empty words are visible here and in the draft pack's Word editor but not in the normal
+Words library. Both the ordered list and the picker use the image-first thumbnail: the authored
+image when the word has one, otherwise its emoji.
 
 The list is a working draft: reordering, adding, and removing change the list immediately, and a
 sticky footer offers **Save changes** (primary) and **Discard changes** (secondary). Leaving with
@@ -259,6 +296,8 @@ Search filters as the user types, matching English headword, Chinese meaning, an
 secondary filter offers level (all, 1, 2, 3).
 
 Words that belong to no pack are marked with a muted chip: “Not in any pack — hidden from children”.
+Words that belong only to a draft topic are not listed in the normal Words library/counts until
+the topic is Active; they are reached through the draft topic's packs/Word editor.
 
 States: loading, empty library (“No words yet.”), empty search (“No words match ‘xyz’.”), error
 banner.
@@ -354,9 +393,10 @@ exist; that interim scope and its privacy review are recorded in
 
 ## 6. Shared behaviours
 
-**Live saves.** Every save takes effect immediately for children. The interface must say so in
-context, not bury it in help: a one-line note on create/edit screens — “Changes are live as soon as
-you save.” — and a success toast after each save.
+**Live saves.** Saves to active topics take effect immediately for children. The interface must
+say so in context, not bury it in help: a one-line note on create/edit screens for active content
+— “Changes are live as soon as you save.” — and a success toast after each save. Draft-topic saves
+say they are saved to the draft and are not visible to children until the topic is Active.
 
 **Validation errors versus warnings.**
 
@@ -413,8 +453,9 @@ Motion: minimal. No bounce, no confetti. Transitions under 200 ms.
 
 ## 8. Copy guidelines
 
-- Use the vocabulary's own words: **topic, pack, word, archive, restore, level, tag**.
-- Buttons are verbs: **Save**, **Create topic**, **Add words**, **Restore**, **Archive pack**.
+- Use the vocabulary's own words: **topic, pack, word, archive, restore, draft, active, level, tag**.
+- Buttons are verbs: **Save**, **Create topic**, **Create draft topic**, **Add words**, **Restore**,
+  **Archive pack**, **Active**, **Discard draft**, **Download UPDATE script**.
 - Destructive actions name their consequence rather than saying “Are you sure?”.
 - Bilingual field labels are explicit: “English title”, “Chinese title”, “English meaning”,
   “Chinese meaning”.
@@ -424,11 +465,11 @@ Motion: minimal. No bounce, no confetti. Transitions under 200 ms.
 
 ## 9. Out of scope for this design
 
-- A Release or Publish button, drafts, approval, or sign-off states.
+- A general release/publish or sign-off workflow beyond draft-topic **Active**.
 - Who changed what (audit history).
 - Managing users, teachers, or roles.
-- Deleting or archiving words.
-- Bulk import or export, CSV upload, or printing.
+- Deleting or archiving live words.
+- AI drafting, standalone library-only word import, CSV/Excel/JSON uploads, export, or printing.
 - Portal offline use or installability.
 - Child-facing screens.
 - Artwork review and approval beyond uploading an image file.

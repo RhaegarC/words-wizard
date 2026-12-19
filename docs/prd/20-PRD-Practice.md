@@ -10,7 +10,7 @@ The Practice nav opens the Practice hub. It offers five cards, in this order:
 1. Daily session — [21 Daily Session](21-PRD-DailySession.md)
 2. Dictation — [22 Dictation](22-PRD-Dictation.md)
 3. Timed challenge — [23 Timed Challenge](23-PRD-TimedChallenge.md)
-4. Free Practice — [24 Free Practice](24-PRD-FreePractice.md)
+4. Random Practice — [24 Random Practice](24-PRD-RandomPractice.md)
 5. Topic Exam — [25 Topic Exam](25-PRD-TopicExam.md)
 
 Each card's eligibility and disabled reason live in its module document. The rules below apply to
@@ -37,15 +37,23 @@ done. Both choices are deterministic for a profile, local day, and content versi
 The Monthly Review gives each selected word one mode from all five, with a
 deterministic rotation.
 
-**Mission 4 modes.** The Practice hub adds two entry points beside the daily session.
-**Free Practice** revisits the introduced words of one unlocked pack of the current
-topic and rotates all five modes; it is a normal session for XP, scheduling, streak and
-Care Tokens. **Exam Mode** is a topic-level, spelling-only assessment: every word in the
-topic, split into parts of fewer than 50 words, one typed attempt per word, no hints or
-reveal, and no progress or reward accounting. See §7.7–§7.8.
+**Practice hub modes.** The Practice hub adds two entry points beside the daily session.
+**Random Practice** (feature 62, replacing the earlier one-pack Free Practice) unlocks when
+the current topic has two fully-introduced packs, samples up to eight distinct words from all
+completed packs, and asks every available mode for each in one shuffled deck (40 puzzles; 32
+without an English voice), as a normal session for XP, scheduling, streak and Care Tokens.
+**Exam Mode** is a topic-level, spelling-only assessment: every word in the topic, split into
+parts of fewer than 50 words, one typed attempt per word, no hints or reveal, and no progress
+or reward accounting. See §7.7–§7.8.
 
 **Speech fallback:** if no English voice is available, *Listen & choose* is removed
 from the comprehensive pool and from the monthly rotation. IPA is always visible.
+
+**Daily tasks (feature 59):** Home shows three tasks per fixed **UTC+8** day, derived from
+existing activity rows with no new table: **New words or Random Practice** (a completed daily
+session, or a Random Practice run when the current topic has no new words left), **Dictation** (a
+saved dictation record) and **Timed challenge** (a completed challenge with at least one answer).
+A day is complete only when all three are done; the card grants no extra reward.
 
 ## 5.3 Feedback
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 
-import type { AdminSnapshot } from "../../shared/admin"
+import { draftOnlyWordIds, type AdminSnapshot } from "../../shared/admin"
 import { MAX_MEMBERSHIP } from "../../shared/adminWrite"
 import {
   addMembers,
@@ -53,6 +53,7 @@ export function PackContents({
       : snapshot.topics.find((candidate) => candidate.id === pack.topicId)
 
   const saved = pack === undefined ? [] : membershipOf(snapshot, pack.id)
+  const draftTopic = topic?.status === "draft"
 
   const [draft, setDraft] = useState<string[]>(() => saved)
   const [query, setQuery] = useState("")
@@ -93,12 +94,17 @@ export function PackContents({
     [snapshot.packs, snapshot.memberships, pack],
   )
 
+  const hiddenDraftWords = useMemo(
+    () => draftOnlyWordIds(snapshot),
+    [snapshot],
+  )
+
   const candidates = useMemo(
     () =>
       pack === undefined
         ? []
-        : pickerWords(snapshot, draft, query, topicAssigned),
-    [snapshot, draft, query, pack, topicAssigned],
+        : pickerWords(snapshot, draft, query, topicAssigned, hiddenDraftWords),
+    [snapshot, draft, query, pack, topicAssigned, hiddenDraftWords],
   )
 
   const words = useMemo(
@@ -172,11 +178,13 @@ export function PackContents({
       await refresh()
 
       notify(
-        result.warnings.length === 0
-          ? "Pack contents saved. Children see the change now."
-          : `Pack contents saved with ${result.warnings.length} editorial ${
-              result.warnings.length === 1 ? "warning" : "warnings"
-            }.`,
+        draftTopic
+          ? "Pack contents saved to the draft. They stay hidden from children until the topic is Active."
+          : result.warnings.length === 0
+            ? "Pack contents saved. Children see the change now."
+            : `Pack contents saved with ${result.warnings.length} editorial ${
+                result.warnings.length === 1 ? "warning" : "warnings"
+              }.`,
       )
     } catch (caught) {
       report(caught)
@@ -189,7 +197,11 @@ export function PackContents({
     <>
       <PageHeading
         title={pack.title}
-        description={`Words in this pack, in the order children meet them. ${pack.titleZh}`}
+        description={
+          draftTopic
+            ? `Words in this draft pack, hidden from children until Active. ${pack.titleZh}`
+            : `Words in this pack, in the order children meet them. ${pack.titleZh}`
+        }
         action={
           <button
             type="button"
@@ -220,8 +232,12 @@ export function PackContents({
             <p className="mt-1 text-xs text-[var(--admin-muted)]">
               {draft.length} {draft.length === 1 ? "word" : "words"} in order.
               {dirty
-                ? " Unsaved changes — children still see the saved order."
-                : " Every change is live as soon as you save."}
+                ? draftTopic
+                  ? " Unsaved changes — the draft keeps the saved order."
+                  : " Unsaved changes — children still see the saved order."
+                : draftTopic
+                  ? " Changes stay in the draft until the topic is Active."
+                  : " Every change is live as soon as you save."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -280,6 +296,15 @@ export function PackContents({
                     </span>
                   </span>
                   <span className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="rounded-lg px-2.5 py-1.5 text-xs font-bold text-[var(--admin-purple)] hover:bg-[var(--admin-purple-pale)]"
+                      onClick={() =>
+                        navigate({ screen: "word", wordId })
+                      }
+                    >
+                      Edit word
+                    </button>
                     <IconButton
                       label={`Move ${word?.text ?? wordId} up`}
                       disabled={index === 0 || busy}
@@ -446,6 +471,7 @@ function pickerWords(
   draft: readonly string[],
   query: string,
   topicAssigned: ReadonlySet<string>,
+  hiddenDraftWords: ReadonlySet<string>,
 ): AdminSnapshot["words"] {
   const key = query.trim().toLowerCase()
   const inDraft = new Set(draft)
@@ -454,6 +480,7 @@ function pickerWords(
     .filter(
       (word) =>
         word.archivedAt === null &&
+        !hiddenDraftWords.has(word.id) &&
         !inDraft.has(word.id) &&
         !topicAssigned.has(word.id),
     )
