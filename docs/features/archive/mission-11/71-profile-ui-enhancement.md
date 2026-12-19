@@ -1,6 +1,6 @@
 # Feature 71 — Profile UI enhancement
 
-> Priority: Medium · Mission 11 · **Status: Implemented**
+> Priority: Medium · Mission 11 · **Status: Done — merged in [PR #211](https://github.com/RhaegarC/words-wizard/pull/211) with follow-ups in [PR #213](https://github.com/RhaegarC/words-wizard/pull/213)**
 > Depends on: 14 (Settings/Profile), 37–38 (badges and Profile cleanup), 42–43 (dictation history and
 > detail), 53 and 64 (challenge history and Profile tabs), 66 (challenge score in history rows).
 > Blocks: none.

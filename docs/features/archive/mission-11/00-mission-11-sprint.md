@@ -1,12 +1,11 @@
 # Mission 11 — Sprint Goal: "Whole packs, phrases, and a calmer screen"
 
-> Status: **In progress — features 67–70 are merged; feature 71 is implemented.**
-> Features are archived together when the sprint is complete.
+> Status: **Mission 11 is complete.** Features 67–71 are done and archived beside this index.
 > Depends on: Mission 10 (features 63–66) complete; the session engine and progression (07–09), the
 > practice hub and Random Practice (34, 45, 62), daily tasks and their streak (59–60), words import
 > and draft topics (61, 63), the shared spelling keyboard (54, 58, 65), the Profile tabs (64),
 > dictation and its review (42–43), the timed challenge (53, 66) and badges (37, 57).
-> Source of truth: [docs/prd/00-PRD.md](../prd/00-PRD.md) as amended by this mission. Where this
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) as amended by this mission. Where this
 > file and a later Mission 11 feature doc disagree, the feature doc wins once its design is locked.
 
 ## Goal
@@ -62,8 +61,8 @@ existing shapes.
 | Practice layout | All exercise screens (Daily, Random Practice, Monthly Review, plus Timed Challenge and Topic Exam) fit one iPad-landscape screen with no scrollbar. For typed spelling, Check and the feedback action (Next/Finish, Try again, Got it) sit side by side in the keyboard's bottom row; the feedback message sits above the keyboard. |
 | Compact viewport | A short-landscape layout targets 1024×768 and 1180×820 (including reduced usable height for Safari chrome); phone and tall desktop layouts keep current spacing. |
 | Home daily tasks | Replace the Home Daily tasks list with a compact X/3 card immediately left of Streak. Clicking opens a dropdown with the three tasks, their done/todo state, shortcuts and all-done message; loading, error and retry live in the card/dropdown. |
-| Profile header | The Profile title block and five-tab strip stay pinned at the top of the content while the tab panel scrolls; PWA update status stays above the pinned region. |
-| Profile User Info | One two-column table of the four existing rows: Profile photo (preview, choose/remove, Save), Language, Topic (+ Change topic), Account (signed-in name, privacy link, Sign out); rows stack on narrow screens. |
+| Profile header | The Profile title block and five-tab strip stay pinned at the top of the viewport while the tab panel scrolls; PWA update status stays above the pinned region; the sticky block keeps the same top position across tab switches and short/long tabs. |
+| Profile User Info | One two-column table of the four existing rows with vertically centred 18px left labels: Profile photo (preview/Choose/Change/Remove; auto-saved with no Save button), Language, Topic (current topic line with inline Change button), Account (signed-in name, privacy link, Sign out); rows stack on narrow screens. |
 | Profile histories | Dictations and Challenges lose their three-line header; page size is 5; both lists use an in-memory cache for the app session, invalidated on a saved run, dictation delete, profile change or sign-out. |
 | Profile badges | Badges tab loses its three-line header; only earned medals/trophies are shown, under non-empty category headings, with a short empty state when none are earned. |
 | Dictation detail | The shell avatar/name chip is hidden on the dictation detail route and a top-left back button returns to Profile → Dictations; the rest of the detail stays. |
@@ -101,7 +100,7 @@ Mission 10 ends at feature 66, so Mission 11 claims **67 onwards**.
 | 68 | [Phrase support](68-phrase-support.md) — multi-word headwords end-to-end, import delimiters, phrase validation, keyboard space input | Done — [PR #208](https://github.com/RhaegarC/words-wizard/pull/208) merged | 07–09, 29–31, 42, 53, 61, 63, 65 |
 | 69 | [Practice one-screen layout](69-practice-one-screen-layout.md) — compact iPad-landscape exercise layout, Check and the feedback action side by side | Done — [PR #209](https://github.com/RhaegarC/words-wizard/pull/209) merged | 07–09, 53, 65, 68 |
 | 70 | [Home daily-tasks card](70-home-daily-tasks-card.md) — X/3 card left of Streak with a details dropdown, replacing the list | Done — [PR #210](https://github.com/RhaegarC/words-wizard/pull/210) merged | 11, 59 |
-| 71 | [Profile UI enhancement](71-profile-ui-enhancement.md) — pinned title/tabs, table User Info, cached 5-row histories, earned-only badges, dictation-detail back button | Implemented | 14, 37–38, 42–43, 53, 64, 66 |
+| 71 | [Profile UI enhancement](71-profile-ui-enhancement.md) — pinned title/tabs, table User Info, cached 5-row histories, earned-only badges, dictation-detail back button | Done — [PR #211](https://github.com/RhaegarC/words-wizard/pull/211) merged; follow-ups in [PR #213](https://github.com/RhaegarC/words-wizard/pull/213) | 14, 37–38, 42–43, 53, 64, 66 |
 
 ## Sequencing caveats
 
