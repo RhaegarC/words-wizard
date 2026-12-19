@@ -1,4 +1,9 @@
 import type { ContentIssue } from "./content/types"
+import {
+  headwordKey,
+  isValidHeadword,
+  normaliseHeadword,
+} from "./headword"
 
 /**
  * Feature 61. Pure helpers for pasted word import, the downloaded UPDATE
@@ -57,13 +62,13 @@ export interface ImportMissingColumn {
   value: string
 }
 
-const WORD_TOKEN = /^[a-z]+(?:['-][a-z]+)*$/
+const EXPLICIT_SEPARATOR = /[\r\n,;/]/
 
 function normaliseExisting(
   existingHeadwords: readonly string[],
 ): ReadonlySet<string> {
   return new Set(
-    existingHeadwords.map((word) => word.trim().toLowerCase()).filter(Boolean),
+    existingHeadwords.map((word) => headwordKey(word)).filter(Boolean),
   )
 }
 
@@ -81,23 +86,25 @@ function previewFromTokens(
   const overflow: string[] = []
 
   for (const raw of rawTokens) {
-    const token = raw.trim().toLowerCase()
+    const token = normaliseHeadword(raw)
 
     if (token === "") continue
 
-    if (!WORD_TOKEN.test(token)) {
+    if (!isValidHeadword(token)) {
       invalidTokens.push(token)
       continue
     }
 
-    if (seen.has(token)) {
+    const key = headwordKey(token)
+
+    if (seen.has(key)) {
       duplicateInput.push(token)
       continue
     }
 
-    seen.add(token)
+    seen.add(key)
 
-    if (existing.has(token)) {
+    if (existing.has(key)) {
       skippedExisting.push(token)
       continue
     }
@@ -120,14 +127,20 @@ function previewFromTokens(
   }
 }
 
-/** Parse pasted text on spaces, commas or `/` and preview the import. */
+/**
+ * Parse pasted text and preview the import. An explicit separator (newline,
+ * comma, semicolon or `/`) makes spaces part of a phrase; with none present,
+ * the old whitespace split still applies to plain word lists.
+ */
 export function previewWordImport(
   input: string,
   existingHeadwords: readonly string[],
   packSize: number = WORD_IMPORT_PACK_SIZE,
 ): WordImportPreview {
   return previewFromTokens(
-    input.split(/[\s,/]+/),
+    EXPLICIT_SEPARATOR.test(input)
+      ? input.split(/[\r\n,;/]+/)
+      : input.split(/\s+/),
     existingHeadwords,
     packSize,
   )

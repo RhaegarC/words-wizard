@@ -70,6 +70,15 @@ export function SpellingKeyboard({
       <div className="spelling-keyboard-row">
         <button
           type="button"
+          className="spelling-key spelling-key-space"
+          disabled={disabled}
+          onMouseDown={keepFocus}
+          onClick={() => onLetter(" ")}
+        >
+          {t("common.space")}
+        </button>
+        <button
+          type="button"
           className="spelling-key spelling-key-submit"
           disabled={submitDisabled}
           onMouseDown={keepFocus}

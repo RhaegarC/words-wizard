@@ -31,4 +31,9 @@ describe("spelling keyboard copy", () => {
     expect(en["exercise.firstLetter"]).toBe("The word starts with “{letter}”.")
     expect(zh["exercise.firstLetter"]).toBe("这个单词以“{letter}”开头。")
   })
+
+  it("labels the Space key in both locales", () => {
+    expect(en["common.space"]).toBe("Space")
+    expect(zh["common.space"]).toBe("空格")
+  })
 })

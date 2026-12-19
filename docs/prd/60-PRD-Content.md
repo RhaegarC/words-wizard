@@ -87,7 +87,13 @@ Word {
   free text and may list several senses.
 - `audioUrl` is removed. Pronunciation is synthesized from `text`.
 - Future recorded audio can add `audioUrl?: string` without breaking existing records.
-- v1 words are single words; phrases and sentences are Phase 3.
+- **Phrases (feature 68):** a headword is one to five space-separated words, each using ASCII
+  letters with internal apostrophes or hyphens, up to 60 characters (for example `New Zealand`,
+  `Eiffel Tower`, `T-shirt`). Typed casing is preserved for display; comparisons, duplicates and
+  answers are case-insensitive with whitespace collapsed to single spaces. Headwords outside the
+  shape are a structural validation error. The first English example must contain the exact phrase
+  (whitespace-normalised); the Cambridge single-word allowlist check is skipped for multi-word
+  headwords. Word ids keep the slug rule (`w-new-zealand`).
 
 ### 6.5 Topic & Pack Schema
 
@@ -138,7 +144,9 @@ Pack {
 - **Authoring:** teachers and admins author and review content through the admin portal against
   the Cambridge allowlist; reviewed rows are stored in D1. Feature 61 adds bulk word import on
   **New topic**: a pasted list is parsed into up to 200 new headwords, saved with empty fillable
-  fields in a **draft** topic and split into packs of the chosen size (5–20, default 5). The admin
+  fields in a **draft** topic and split into packs of the chosen size (5–20, default 5). When the
+  paste contains a newline, comma, semicolon or `/`, only those separate headwords and spaces stay
+  inside phrases; with none, words still split on whitespace. Typed casing is preserved. The admin
   downloads a statements-only `UPDATE words` SQL script with only the missing fields (no comments
   or blank lines; empty when every word is complete), fills it and runs it directly against D1,
   then presses **Active** in
@@ -148,12 +156,12 @@ Pack {
   drafting; draft topics/words are hidden from children until Active and draft edits do not bump
   the content version.
 - **Validation** runs against the assembled D1 bundle. Structural rules always apply: unique
-  ids, unique case-insensitive headwords, resolving references, non-empty bilingual fields,
-  paired examples, levels 1–3, every served word in at least one pack, contiguous positions, and
-  one live pack per word per topic.
-  Editorial rules apply at `dataset = 'final'`: Cambridge allowlist, abstract/emotional coverage,
-  first example containing the headword, forbidden IP terms. There are no fixed topic, pack, or
-  word counts.
+  ids, valid headword shape, unique case-insensitive/whitespace-normalised headwords, resolving
+  references, non-empty bilingual fields, paired examples, levels 1–3, every served word in at
+  least one pack, contiguous positions, and one live pack per word per topic.
+  Editorial rules apply at `dataset = 'final'`: Cambridge allowlist (single-word headwords only),
+  abstract/emotional coverage, first example containing the headword or exact phrase, forbidden IP
+  terms. There are no fixed topic, pack, or word counts.
 - **Admin portal (Mission 3):** a second front end at `wordsadmin.nioh.uk`, source
   `src/portal`, lets teachers and admins manage topics, packs, and words and own artwork approval.
   Feature 28 delivers the shell, the staff gate, and the admin read model. Feature 29 adds the

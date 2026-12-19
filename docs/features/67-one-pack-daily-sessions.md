@@ -1,6 +1,6 @@
 # Feature 67 — One-pack daily sessions
 
-> Priority: High · Mission 11 · **Status: Implemented**
+> Priority: High · Mission 11 · **Status: Done — merged in [PR #206](https://github.com/RhaegarC/words-wizard/pull/206)**
 > Depends on: 07–09 (session engine, modes and progression), 34 (practice hub), 59–60 (daily tasks
 > and streak, UTC+8 day), 61 and 63 (pack import and pack sizes), 62 (Random Practice).
 > Blocks: 68 and 69 build on the final daily plan shape.

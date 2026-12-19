@@ -32,10 +32,10 @@ INSERT INTO packs (id, topic_id, title, title_zh, sort_order, created_at, update
   ('a-p-hidden', 'a-t-archived', 'Hidden pack', '隐藏包', 1, 0, 0, NULL);
 
 INSERT INTO words (id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, image, emoji, level, tags, created_at, updated_at, archived_at) VALUES
-  ('a-w1', 'a-w1', '/w1/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see a-w1.","zh":"我看到 a-w1。"}]', NULL, NULL, 1, '[]', 0, 0, NULL),
-  ('a-w2', 'a-w2', '/w2/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see a-w2.","zh":"我看到 a-w2。"}]', NULL, NULL, 2, '[]', 0, 0, NULL),
-  ('a-w-free', 'a-w-free', '/free/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see a-w-free.","zh":"我看到 a-w-free。"}]', NULL, 'FR', 1, '["abstract"]', 0, 0, NULL),
-  ('a-w-archived', 'a-w-archived', '/old/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see a-w-archived.","zh":"我看到 a-w-archived。"}]', NULL, NULL, 3, '[]', 0, 0, 333);
+  ('a-w1', 'alpha', '/w1/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see alpha.","zh":"我看到 alpha。"}]', NULL, NULL, 1, '[]', 0, 0, NULL),
+  ('a-w2', 'beta', '/w2/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see beta.","zh":"我看到 beta。"}]', NULL, NULL, 2, '[]', 0, 0, NULL),
+  ('a-w-free', 'gamma', '/free/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see gamma.","zh":"我看到 gamma。"}]', NULL, 'FR', 1, '["abstract"]', 0, 0, NULL),
+  ('a-w-archived', 'delta', '/old/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see delta.","zh":"我看到 delta。"}]', NULL, NULL, 3, '[]', 0, 0, 333);
 
 INSERT INTO pack_words (pack_id, word_id, position) VALUES
   ('a-p-live', 'a-w2', 1),
@@ -345,9 +345,13 @@ async function createPack(
 
 function insertWord(id: string, emoji: string | null = null): void {
   const emojiSql = emoji === null ? "NULL" : `'${emoji}'`
+  const text = id
+    .split(/[^A-Za-z]+/)
+    .filter(Boolean)
+    .join(" ")
 
   worker.query(
-    `INSERT INTO words (id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, image, emoji, level, tags, created_at, updated_at, archived_at) VALUES ('${id}', '${id}', '/x/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"It is ${id}.","zh":"它。"}]', NULL, ${emojiSql}, 1, '[]', 0, 0, NULL);`,
+    `INSERT INTO words (id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, image, emoji, level, tags, created_at, updated_at, archived_at) VALUES ('${id}', '${text}', '/x/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"It is ${text}.","zh":"它。"}]', NULL, ${emojiSql}, 1, '[]', 0, 0, NULL);`,
   )
 }
 
@@ -944,6 +948,41 @@ describe("the word library", () => {
 
     expect(first.word?.id).toBe("w-ice-cream")
     expect(second.word?.id).toBe("w-ice-cream-2")
+  })
+
+  it("creates a normalised phrase headword and slugs the spaces", async () => {
+    const result = await createWord("  New   Zealand  ")
+
+    expect(result.word?.text).toBe("New Zealand")
+    expect(result.word?.id).toBe("w-new-zealand")
+  })
+
+  it("rejects a phrase duplicate that differs only by case or spacing", async () => {
+    await createWord("Eiffel Tower")
+    const before = await currentVersion()
+    const response = await call("/v1/admin/words", {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: `"${before}"`,
+      body: wordBody("  eiffel   tower  "),
+    })
+
+    expect(response.status).toBe(409)
+    expect(response.status).not.toBe(500)
+    expect(await currentVersion()).toBe(before)
+  })
+
+  it("rejects a malformed phrase headword with a validation error", async () => {
+    const before = await currentVersion()
+    const response = await call("/v1/admin/words", {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: `"${before}"`,
+      body: wordBody("Eiffel Tower 2"),
+    })
+
+    expect(response.status).toBe(422)
+    expect(await currentVersion()).toBe(before)
   })
 
   it("rejects a duplicate headword case-insensitively, writing nothing", async () => {

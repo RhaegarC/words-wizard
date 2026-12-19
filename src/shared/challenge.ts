@@ -1,5 +1,6 @@
 import { config } from "./config"
 import { shuffle } from "./random"
+import { normaliseSpellingAnswer as normaliseAnswer } from "./spellingInput"
 import {
   validateServerSessionPayload,
   type ServerSessionCommitPayload,
@@ -150,23 +151,22 @@ export function formatChallengeClock(seconds: number): string {
 export {
   appendSpellingLetter as appendChallengeLetter,
   removeSpellingLetter as removeChallengeLetter,
+  normaliseSpellingAnswer,
   spellingTypedLetter as challengeTypedLetter,
 } from "./spellingInput"
 
 export type ChallengeGrade = "empty" | "correct" | "incorrect"
 
-/** Trimmed and case-insensitive; an empty submit is not an answer. */
+/** Trimmed, case-insensitive and whitespace-normalised; empty is no answer. */
 export function gradeChallengeAnswer(
   input: string,
   expected: string,
 ): ChallengeGrade {
-  const trimmed = input.trim()
+  const normalised = normaliseAnswer(input)
 
-  if (trimmed === "") return "empty"
+  if (normalised === "") return "empty"
 
-  return trimmed.toLowerCase() === expected.trim().toLowerCase()
-    ? "correct"
-    : "incorrect"
+  return normalised === normaliseAnswer(expected) ? "correct" : "incorrect"
 }
 
 /** Every learned word across all topics, de-duplicated, in content order. */

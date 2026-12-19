@@ -16,9 +16,10 @@
 - **Run:** Start sets a 60-second wall-clock deadline. Each word shows its image (or emoji/📘) and
   Chinese meaning and is read once with the app's English voice; the English spelling is never
   shown before the answer. The child types the spelling on an in-app virtual keyboard: the answer
-  field is read-only and opens no system keyboard, and the keyboard offers the 26 letters,
-  Backspace and Check (physical keyboards still type letters, Backspace and Enter). Matching is
-  trimmed and case-insensitive, with an empty submit doing nothing. A correct answer adds 5
+  field is read-only and opens no system keyboard, and the keyboard offers the 26 letters, Space,
+  Backspace and Check (physical keyboards still type letters, space, Backspace and Enter).
+  Matching is trimmed, case-insensitive and whitespace-normalised (words or phrases), with an
+  empty submit doing nothing. A correct answer adds 5
   seconds, a wrong one subtracts 3 (no cap), the counts increment, and feedback shows the outcome
   and the correct spelling for about 1.5 seconds while the next word loads and the clock runs. The
   run ends when the deadline is reached; a submit racing the end is ignored. A TTS failure is

@@ -347,6 +347,17 @@ describe("headword uniqueness", () => {
     expect(headwordTaken(words, "  BRAVE  ")).toBe("w-brave")
   })
 
+  it("matches phrases case-insensitively with collapsed spaces", () => {
+    const phraseWords = [
+      { id: "w-new-zealand", text: "New Zealand" },
+      { id: "w-eiffel-tower", text: "Eiffel Tower" },
+    ]
+
+    expect(headwordTaken(phraseWords, "new   zealand")).toBe("w-new-zealand")
+    expect(headwordTaken(phraseWords, "  New  Zealand ")).toBe("w-new-zealand")
+    expect(headwordTaken(phraseWords, "eiffel tower")).toBe("w-eiffel-tower")
+  })
+
   it("returns null when the headword is free", () => {
     expect(headwordTaken(words, "kind")).toBeNull()
   })
@@ -365,6 +376,38 @@ describe("word request rules", () => {
     expect(parseWordCreate({ ...WORD, text: "  brave  " })).toEqual({
       ok: true,
       value: { ...WORD, text: "brave" },
+    })
+  })
+
+  it("accepts a phrase headword and preserves its typed casing", () => {
+    expect(parseWordCreate({ ...WORD, text: "  New   Zealand  " })).toEqual({
+      ok: true,
+      value: { ...WORD, text: "New Zealand" },
+    })
+  })
+
+  it("rejects a headword that breaks the phrase shape", () => {
+    for (const text of [
+      "New Zealand 2",
+      "One Two Three Four Five Six",
+      "ice--cream",
+      "ice cream?",
+    ]) {
+      const parsed = parseWordCreate({ ...WORD, text })
+
+      expect(parsed.ok, text).toBe(false)
+      expect(parsed.ok === false && parsed.issues).toContain("invalid-headword")
+    }
+  })
+
+  it("normalises and validates a phrase in a partial edit", () => {
+    expect(parseWordPatch({ text: "  Eiffel   Tower " })).toEqual({
+      ok: true,
+      value: { text: "Eiffel Tower" },
+    })
+    expect(parseWordPatch({ text: "Eiffel Tower!" })).toEqual({
+      ok: false,
+      issues: ["invalid-headword"],
     })
   })
 

@@ -24,7 +24,8 @@
   (longest edge 1600px, JPEG) and uploads it with the exact ordered word list. The photo is private:
   the owner and staff may read it, and it is never publicly addressable.
 - **Record:** one row per completed run, keyed by a client-generated id, with a frozen topic title
-  and `{wordId, text}` snapshot. A repeated save with the same id returns the same record.
+  and `{wordId, text}` snapshot. A repeated save with the same id returns the same record. A phrase
+  headword is read by TTS as the full phrase and stored in the snapshot with its text.
 - **Speech:** dictation autoplays speech; the Start tap is the user gesture. This is the one
   deliberate exception to the tap-to-hear/no-autoplay rule.
 

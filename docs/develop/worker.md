@@ -461,10 +461,16 @@ the Worker agree on them:
 - **Word ids.** `w-<slugify(headword)>`, then `w-…-2`, `w-…-3` on collision across active and
   archived rows; a headword with no ASCII slug falls back to `w-1`, `w-2`. The id is read-only and
   never reused.
-- **One headword, one word.** `text` is unique case-insensitively across every word, archived
-  included, enforced by `words_text_nocase`. The route checks it against the loaded rows first, so a
-  duplicate is `409 conflict` with the colliding id — not a constraint failure reported as a server
-  error. An edit may keep its own headword. An archived word cannot be edited (`409 archived`).
+- **One headword, one word or phrase (feature 68).** `text` is one to five space-separated words
+  of ASCII letters with internal apostrophes/hyphens, at most 60 characters; writes normalise
+  whitespace and preserve casing, and invalid heads reject with `422` (`invalid-headword`).
+  `text` is unique case-insensitively and with collapsed spaces across every word, archived
+  included. The route checks it against the loaded rows first, so a duplicate is `409 conflict`
+  with the colliding id — not a constraint failure reported as a server error. An edit may keep its
+  own headword. An archived word cannot be edited (`409 archived`). Imported words from
+  `POST /v1/admin/topics` follow the same headword shape; content validation rejects an invalid
+  headword, requires the exact phrase in the first example and skips the Cambridge allowlist for
+  multi-word headwords.
 - **No delete, no archive.** There is no word delete or archive route, and no such method is
   registered, so `DELETE /v1/admin/words/:id` answers `405` with `Allow: PATCH`. Removing a word
   from every pack is how it stops reaching children; the row and its library entry stay.

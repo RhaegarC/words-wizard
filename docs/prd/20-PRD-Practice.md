@@ -23,9 +23,9 @@ every practice session unless a module says otherwise.
    language (`meaningZh` in zh mode, `meaningEn` in en mode; 3–4 options).
 3. **Spelling builder** — type the English word with the in-app virtual keyboard
    (feature 65; the legacy mode id stays `spellingBuilder`). The answer field is read-only so the
-   system keyboard never opens; the keyboard offers the 26 letters, Backspace and Check, and
-   physical letter/Backspace/Enter keys work too. Answers are trimmed and case-insensitive; an
-   empty submit does nothing.
+   system keyboard never opens; the keyboard offers the 26 letters, Space, Backspace and Check,
+   and physical letter/space/Backspace/Enter keys work too. Answers (words or phrases) are
+   trimmed, case-insensitive and whitespace-normalised; an empty submit does nothing.
 4. **Fill the blank** — English sentence with a missing word; choose or build the
    missing word.
 5. **Listen & choose** — hear the English word → pick the matching picture or word.

@@ -302,20 +302,33 @@ session, Random Practice, Monthly Review and any other plan entry — while the 
 `spellingBuilder` stays unchanged for content, attempts and payload compatibility. It renders the
 picture/meaning clue, the typed-spelling prompt and first-letter hint, a read-only answer field
 (`inputMode="none"`, autocomplete/capitalize/correct off, `spellCheck={false}`) and the shared
-`SpellingKeyboard` (26 letters, Backspace, `exercise.spellSubmit` Check). Hardware letters,
-Backspace and Enter are handled by `useSpellingKeys` while the exercise is active; modifier
-shortcuts are ignored and pointer presses preserve focus. `SpellingExercise` carries no tiles or
-distractor letters.
+`SpellingKeyboard` (26 letters, **Space** from feature 68, Backspace, `exercise.spellSubmit`
+Check). Hardware letters, the space bar, Backspace and Enter are handled by `useSpellingKeys`
+while the exercise is active; modifier shortcuts are ignored and pointer presses preserve focus.
+`SpellingExercise` carries no tiles or distractor letters.
 
-Submitting a trimmed, case-insensitive answer (`kind: "spelling"`), with an empty/whitespace
-submit doing nothing, feeds the existing `SessionExerciseScreen` reducer ladder: first miss shows
-the `exercise.firstLetter` hint, the keyboard/input disable during feedback, retry clears the
-typed answer, the second miss shows the meaning hint and the third reveals the word; correct
-answers keep the existing XP, attempts, completion and session payload behavior. Both locales use
-`modes.spellingBuilder` “Spell the word” / “拼写单词”, `exercise.spellingPrompt` “Type the word
-with the keyboard.” / “用屏幕键盘输入单词。” and the typed answer/Check keys; tile-only
-`exercise.letter`/`exercise.removeLetter` keys and CSS are gone. Timed challenge and Topic Exam
-keyboard behavior is unchanged; there is no space key (phrases are backlog item 07).
+Submitting a trimmed, case-insensitive, whitespace-normalised answer (`kind: "spelling"`), with an
+empty/whitespace submit doing nothing, feeds the existing `SessionExerciseScreen` reducer ladder:
+first miss shows the `exercise.firstLetter` hint, the keyboard/input disable during feedback, retry
+clears the typed answer, the second miss shows the meaning hint and the third reveals the word;
+correct answers keep the existing XP, attempts, completion and session payload behavior. Both
+locales use `modes.spellingBuilder` “Spell the word” / “拼写单词”, `exercise.spellingPrompt` “Type
+the word with the keyboard.” / “用屏幕键盘输入单词。” and the typed answer/Check keys; tile-only
+`exercise.letter`/`exercise.removeLetter` keys and CSS are gone.
+
+## Phrase support (feature 68)
+
+`src/shared/headword.ts` owns the shared headword rules: one to five space-separated words of
+ASCII letters with internal apostrophes/hyphens, at most 60 characters. Display keeps the typed
+casing with collapsed spaces; `headwordKey` is the case-folded comparison key.
+`isPhraseHeadword` detects multi-word headwords. `previewWordImport` splits on
+newline/comma/semicolon/slash when any appears (spaces stay in phrases), otherwise on whitespace,
+and preserves typed casing; admin writes and content validation use the same shape, exact-phrase
+example containment and phrase-skipped allowlist. Fill-blank (`extractBlank`) blanks the whole
+phrase with flexible whitespace and keeps plural matching only for single-word headwords.
+`src/shared/spellingInput.ts` adds `normaliseSpellingAnswer` (trim, case-fold, collapse spaces)
+used by `spellingBuilder.check`, `gradeChallengeAnswer` and exam `normalizeSpelling`; the keyboard
+always shows a Space key and `spellingTypedLetter(" ")` returns a space. TTS reads the full phrase.
 
 The run uses a wall-clock deadline, so a throttled background tab resumes at the real remaining
 time. Each word is read once through `speakAsync`; a failed reading is ignored and never replayed.
