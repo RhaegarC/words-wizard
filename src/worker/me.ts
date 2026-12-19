@@ -186,7 +186,7 @@ export function registerMeRoutes(
   })
 
   app.post("/v1/me/sessions", async (c) => {
-    const payload = await readBody(c)
+    const payload = await readBody(c, MAX_SESSION_BODY_BYTES)
     const issues = validateServerSessionPayload(payload, Date.now())
 
     // A clock outside the window has its own code; it is the one issue worth
@@ -665,6 +665,9 @@ function toDictationRecord(row: DictationRow): DictationRecord {
 }
 
 const MAX_CHALLENGE_PAGE_LIMIT = 50
+
+/** Feature 67: a whole daily pack's progress and introductions exceed 64 KiB. */
+const MAX_SESSION_BODY_BYTES = 512 * 1024
 
 function parseChallengeLimit(raw: string | undefined): number {
   if (raw === undefined) return CHALLENGE_PAGE_LIMIT

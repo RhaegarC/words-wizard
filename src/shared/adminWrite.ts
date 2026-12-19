@@ -1,5 +1,10 @@
 import type { ContentBundle, ContentIssue, ContentIssueCode } from "./content/types"
 import { validateContent } from "./content/validate"
+import {
+  headwordKey,
+  isValidHeadword,
+  normaliseHeadword,
+} from "./headword"
 import { isValidWordImportPackSize } from "./wordImport"
 
 /**
@@ -94,10 +99,10 @@ export function headwordTaken(
   text: string,
   exceptId?: string,
 ): string | null {
-  const key = text.trim().toLowerCase()
+  const key = headwordKey(text)
 
   for (const word of words) {
-    if (word.id !== exceptId && word.text.trim().toLowerCase() === key) {
+    if (word.id !== exceptId && headwordKey(word.text) === key) {
       return word.id
     }
   }
@@ -131,6 +136,7 @@ export type WriteIssue =
   | "invalid-tags"
   | "invalid-emoji"
   | "invalid-words"
+  | "invalid-headword"
   | "invalid-pack-size"
   | "list-too-long"
 
@@ -287,12 +293,19 @@ function parseImportWords(
   const words: string[] = []
 
   for (const entry of raw) {
-    if (typeof entry !== "string" || entry.trim() === "") {
+    if (typeof entry !== "string") {
       issues.push("invalid-words")
       continue
     }
 
-    words.push(entry.trim())
+    const normalised = normaliseHeadword(entry)
+
+    if (normalised === "" || !isValidHeadword(normalised)) {
+      issues.push("invalid-words")
+      continue
+    }
+
+    words.push(normalised)
   }
 
   return words
@@ -529,7 +542,19 @@ function wordTextFields(
 
   for (const field of WORD_TEXT_FIELDS) {
     const value = stringField(body, field, issues)
-    if (value !== null) values[field] = value
+
+    if (value === null) continue
+
+    if (field === "text") {
+      if (!isValidHeadword(value)) {
+        issues.push("invalid-headword")
+      } else {
+        values.text = normaliseHeadword(value)
+      }
+      continue
+    }
+
+    values[field] = value
   }
 
   return values
@@ -578,7 +603,19 @@ export function parseWordPatch(body: unknown): ParsedWrite<WordPatchPayload> {
     if (!(field in body)) continue
 
     const parsed = stringField(body, field, issues)
-    if (parsed !== null) value[field] = parsed
+
+    if (parsed === null) continue
+
+    if (field === "text") {
+      if (!isValidHeadword(parsed)) {
+        issues.push("invalid-headword")
+      } else {
+        value.text = normaliseHeadword(parsed)
+      }
+      continue
+    }
+
+    value[field] = parsed
   }
 
   if ("examples" in body) value.examples = parseExamples(body.examples, issues)

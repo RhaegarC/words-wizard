@@ -23,9 +23,9 @@ every practice session unless a module says otherwise.
    language (`meaningZh` in zh mode, `meaningEn` in en mode; 3–4 options).
 3. **Spelling builder** — type the English word with the in-app virtual keyboard
    (feature 65; the legacy mode id stays `spellingBuilder`). The answer field is read-only so the
-   system keyboard never opens; the keyboard offers the 26 letters, Backspace and Check, and
-   physical letter/Backspace/Enter keys work too. Answers are trimmed and case-insensitive; an
-   empty submit does nothing.
+   system keyboard never opens; the keyboard offers the 26 letters, Space, Backspace and Check,
+   and physical letter/space/Backspace/Enter keys work too. Answers (words or phrases) are
+   trimmed, case-insensitive and whitespace-normalised; an empty submit does nothing.
 4. **Fill the blank** — English sentence with a missing word; choose or build the
    missing word.
 5. **Listen & choose** — hear the English word → pick the matching picture or word.
@@ -53,11 +53,12 @@ or reward accounting. See §7.7–§7.8.
 **Speech fallback:** if no English voice is available, *Listen & choose* is removed
 from the comprehensive pool and from the monthly rotation. IPA is always visible.
 
-**Daily tasks (feature 59):** Home shows three tasks per fixed **UTC+8** day, derived from
+**Daily tasks (features 59 and 70):** Home shows three tasks per fixed **UTC+8** day, derived from
 existing activity rows with no new table: **New words or Random Practice** (a completed daily
 session, or a Random Practice run when the current topic has no new words left), **Dictation** (a
 saved dictation record) and **Timed challenge** (a completed challenge with at least one answer).
-A day is complete only when all three are done; the card grants no extra reward.
+The top-bar Daily tasks card shows `x/3` left of Streak and opens a dropdown with the three task
+shortcuts; a day is complete only when all three are done, and no extra reward is granted.
 
 ## 5.3 Feedback
 

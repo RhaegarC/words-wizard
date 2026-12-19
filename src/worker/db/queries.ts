@@ -244,11 +244,14 @@ const INSERT_FIRST_BUDDY = `INSERT OR IGNORE INTO buddies (
 
 const SET_AVATAR_KEY = `UPDATE profiles SET user_avatar_key = ? WHERE user_id = ?`
 
-const UPSERT_PROGRESS = `INSERT INTO progress (
-  user_id, word_id, status, strength, next_review_at, correct_count,
-  wrong_count, first_seen_at, last_seen_at, mastery_xp_awarded
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(user_id, word_id) DO UPDATE SET
+/**
+ * D1 caps bound parameters per statement at 100 and a batch's statement
+ * count, so whole-pack commits group rows into multi-row statements:
+ * 9 progress rows × 10 parameters = 90, and 22 introductions × 4 = 88.
+ */
+const PROGRESS_ROW_VALUES = "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+const PROGRESS_ROWS_PER_STATEMENT = 9
+const PROGRESS_UPSERT_TAIL = `ON CONFLICT(user_id, word_id) DO UPDATE SET
   status = excluded.status,
   strength = excluded.strength,
   next_review_at = excluded.next_review_at,
@@ -257,9 +260,8 @@ ON CONFLICT(user_id, word_id) DO UPDATE SET
   first_seen_at = excluded.first_seen_at,
   last_seen_at = excluded.last_seen_at,
   mastery_xp_awarded = excluded.mastery_xp_awarded`
-
-const INSERT_INTRODUCTION = `INSERT OR IGNORE INTO pack_introductions
-  (user_id, pack_id, word_id, introduced_at) VALUES (?, ?, ?, ?)`
+const INTRODUCTION_ROW_VALUES = "(?, ?, ?, ?)"
+const INTRODUCTION_ROWS_PER_STATEMENT = 22
 
 const ENSURE_METRIC = `INSERT OR IGNORE INTO metrics (user_id, name, value, updated_at)
 VALUES (?, ?, 0, ?)`
@@ -547,6 +549,7 @@ export async function clearUserAvatar(
 }
 
 /** Any progress word id absent from `words`, or empty when every id exists. */
+/** Word ids present in D1, read in chunks under the 100-parameter cap. */
 async function missingWords(
   db: D1Database,
   wordIds: readonly string[],
@@ -554,12 +557,18 @@ async function missingWords(
   const unique = [...new Set(wordIds)]
   if (unique.length === 0) return []
 
-  const placeholders = unique.map(() => "?").join(", ")
-  const rows = await db
-    .prepare(`SELECT id FROM words WHERE id IN (${placeholders})`)
-    .bind(...unique)
-    .all<{ id: string }>()
-  const found = new Set(rows.results.map((row) => row.id))
+  const found = new Set<string>()
+
+  for (let start = 0; start < unique.length; start += 90) {
+    const chunk = unique.slice(start, start + 90)
+    const placeholders = chunk.map(() => "?").join(", ")
+    const rows = await db
+      .prepare(`SELECT id FROM words WHERE id IN (${placeholders})`)
+      .bind(...chunk)
+      .all<{ id: string }>()
+
+    for (const row of rows.results) found.add(row.id)
+  }
 
   return unique.filter((id) => !found.has(id))
 }
@@ -571,33 +580,42 @@ async function missingPairs(
 ): Promise<IntroductionCommit[]> {
   if (introductions.length === 0) return []
 
-  const packIds = [...new Set(introductions.map((row) => row.packId))]
-  const wordIds = [...new Set(introductions.map((row) => row.wordId))]
-  const rows = await db
-    .prepare(
-      `SELECT pack_id, word_id FROM pack_words
-        WHERE pack_id IN (${packIds.map(() => "?").join(", ")})
-          AND word_id IN (${wordIds.map(() => "?").join(", ")})`,
-    )
-    .bind(...packIds, ...wordIds)
-    .all<{ pack_id: string; word_id: string }>()
-  const found = new Set(
-    rows.results.map((row) => `${row.pack_id}\u0000${row.word_id}`),
-  )
+  const found = new Set<string>()
+  // 40 rows keep both id lists under D1's 100-bound-parameter cap.
+  for (let start = 0; start < introductions.length; start += 40) {
+    const chunk = introductions.slice(start, start + 40)
+    const packIds = [...new Set(chunk.map((row) => row.packId))]
+    const wordIds = [...new Set(chunk.map((row) => row.wordId))]
+    const rows = await db
+      .prepare(
+        `SELECT pack_id, word_id FROM pack_words
+          WHERE pack_id IN (${packIds.map(() => "?").join(", ")})
+            AND word_id IN (${wordIds.map(() => "?").join(", ")})`,
+      )
+      .bind(...packIds, ...wordIds)
+      .all<{ pack_id: string; word_id: string }>()
+
+    for (const row of rows.results) {
+      found.add(`${row.pack_id}\u0000${row.word_id}`)
+    }
+  }
 
   return introductions.filter(
     (row) => !found.has(`${row.packId}\u0000${row.wordId}`),
   )
 }
 
-function progressStatement(
+function progressStatements(
   db: D1Database,
   oid: string,
-  row: ServerProgressCommit,
-): D1PreparedStatement {
-  return db
-    .prepare(UPSERT_PROGRESS)
-    .bind(
+  rows: readonly ServerProgressCommit[],
+): D1PreparedStatement[] {
+  const statements: D1PreparedStatement[] = []
+
+  for (let start = 0; start < rows.length; start += PROGRESS_ROWS_PER_STATEMENT) {
+    const chunk = rows.slice(start, start + PROGRESS_ROWS_PER_STATEMENT)
+    const values = chunk.map(() => PROGRESS_ROW_VALUES).join(", ")
+    const binds = chunk.flatMap((row) => [
       oid,
       row.wordId,
       row.status,
@@ -608,7 +626,56 @@ function progressStatement(
       row.firstSeenAt,
       row.lastSeenAt,
       row.masteryXpAwarded ? 1 : 0,
+    ])
+
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO progress (
+            user_id, word_id, status, strength, next_review_at, correct_count,
+            wrong_count, first_seen_at, last_seen_at, mastery_xp_awarded
+          ) VALUES ${values}
+          ${PROGRESS_UPSERT_TAIL}`,
+        )
+        .bind(...binds),
     )
+  }
+
+  return statements
+}
+
+function introductionStatements(
+  db: D1Database,
+  oid: string,
+  rows: readonly IntroductionCommit[],
+): D1PreparedStatement[] {
+  const statements: D1PreparedStatement[] = []
+
+  for (
+    let start = 0;
+    start < rows.length;
+    start += INTRODUCTION_ROWS_PER_STATEMENT
+  ) {
+    const chunk = rows.slice(start, start + INTRODUCTION_ROWS_PER_STATEMENT)
+    const values = chunk.map(() => INTRODUCTION_ROW_VALUES).join(", ")
+    const binds = chunk.flatMap((row) => [
+      oid,
+      row.packId,
+      row.wordId,
+      row.introducedAt,
+    ])
+
+    statements.push(
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO pack_introductions
+            (user_id, pack_id, word_id, introduced_at) VALUES ${values}`,
+        )
+        .bind(...binds),
+    )
+  }
+
+  return statements
 }
 
 const UPDATE_PROFILE_COMMIT = `UPDATE profiles SET
@@ -709,17 +776,8 @@ export async function commitSession(
     statements.push(streakUpdateStatement(db, oid, streakNext))
   }
 
-  for (const row of payload.progress) {
-    statements.push(progressStatement(db, oid, row))
-  }
-
-  for (const row of payload.introductions) {
-    statements.push(
-      db
-        .prepare(INSERT_INTRODUCTION)
-        .bind(oid, row.packId, row.wordId, row.introducedAt),
-    )
-  }
+  statements.push(...progressStatements(db, oid, payload.progress))
+  statements.push(...introductionStatements(db, oid, payload.introductions))
 
   for (const [name, delta] of Object.entries(payload.metrics ?? {})) {
     statements.push(db.prepare(ENSURE_METRIC).bind(oid, name, now))
@@ -875,17 +933,8 @@ export async function commitChallenge(
       statements.push(streakUpdateStatement(db, oid, streakNext))
     }
 
-    for (const row of payload.progress) {
-      statements.push(progressStatement(db, oid, row))
-    }
-
-    for (const row of payload.introductions) {
-      statements.push(
-        db
-          .prepare(INSERT_INTRODUCTION)
-          .bind(oid, row.packId, row.wordId, row.introducedAt),
-      )
-    }
+    statements.push(...progressStatements(db, oid, payload.progress))
+    statements.push(...introductionStatements(db, oid, payload.introductions))
 
     for (const [name, delta] of Object.entries(payload.metrics ?? {})) {
       statements.push(db.prepare(ENSURE_METRIC).bind(oid, name, now))

@@ -38,7 +38,7 @@ export function ExamPartScreen({ index }: { index: number }) {
 
   if (!ready) {
     return (
-      <section className="session-intro">
+      <section className="session-intro exam-part">
         <p role="status" className="session-loading">
           {t("exam.loading")}
         </p>
@@ -48,7 +48,7 @@ export function ExamPartScreen({ index }: { index: number }) {
 
   if (error === "stale") {
     return (
-      <section className="session-intro">
+      <section className="session-intro exam-part">
         <p className="session-lead">{t("exam.stale")}</p>
         <button
           type="button"
@@ -63,7 +63,7 @@ export function ExamPartScreen({ index }: { index: number }) {
 
   if (error === "load" || error === "submit" || exam === null || topicId === null) {
     return (
-      <section className="session-intro">
+      <section className="session-intro exam-part">
         <p className="form-error" role="alert">
           {t("exam.error")}
         </p>
@@ -85,7 +85,7 @@ export function ExamPartScreen({ index }: { index: number }) {
 
   if (part === undefined) {
     return (
-      <section className="session-intro">
+      <section className="session-intro exam-part">
         <p className="session-lead">{t("exam.error")}</p>
         <button
           type="button"
@@ -100,7 +100,7 @@ export function ExamPartScreen({ index }: { index: number }) {
 
   if (!exam.gate.unlocked) {
     return (
-      <section className="session-intro">
+      <section className="session-intro exam-part">
         <p className="session-lead">{t("exam.locked")}</p>
         <button
           type="button"
@@ -139,7 +139,7 @@ export function ExamPartScreen({ index }: { index: number }) {
 
   if (exam.state?.completedAt == null && index !== nextPart) {
     return (
-      <section className="session-intro">
+      <section className="session-intro exam-part">
         <p className="session-lead">{t("exam.locked")}</p>
         <button
           type="button"
@@ -156,7 +156,7 @@ export function ExamPartScreen({ index }: { index: number }) {
 
   if (word === undefined) {
     return (
-      <section className="session-intro">
+      <section className="session-intro exam-part">
         <p className="session-lead">{t("exam.error")}</p>
         <button
           type="button"
@@ -205,7 +205,7 @@ export function ExamPartScreen({ index }: { index: number }) {
   }
 
   return (
-    <section className="session-intro">
+    <section className="session-intro exam-part">
       <span className="eyebrow">
         {t("exam.partTitle", { index: index + 1, total: exam.parts.length })}
       </span>
@@ -346,7 +346,7 @@ function ExamOutcome({
   const missedWord = missedWordId === null ? undefined : getWord(missedWordId)
 
   return (
-    <section className="session-intro">
+    <section className="session-intro exam-part">
       {passed ? (
         <>
           <h2 className="session-title">{t("exam.passedTitle")}</h2>

@@ -39,6 +39,7 @@ export type ContentIssueCode =
   | "topic-duplicate-word"
   | "word-no-topic"
   | "word-text-duplicate"
+  | "word-invalid-headword"
   | "bad-level"
   | "word-empty-field"
   | "word-no-examples"

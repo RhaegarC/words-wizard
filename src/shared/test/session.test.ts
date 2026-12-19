@@ -237,7 +237,7 @@ describe("exerciseSeed", () => {
 })
 
 describe("buildSession", () => {
-  it("selects five new words, each with spelling and one comprehensive exercise", () => {
+  it("selects the whole pack, each with spelling and one comprehensive exercise", () => {
     const words = Array.from({ length: 8 }, (_, index) =>
       makeWord(`n${index + 1}`),
     )
@@ -247,8 +247,8 @@ describe("buildSession", () => {
       words,
     )
 
-    expect(newWordsOf(plan)).toHaveLength(5)
-    expect(comprehensiveOf(plan)).toHaveLength(5)
+    expect(newWordsOf(plan)).toHaveLength(8)
+    expect(comprehensiveOf(plan)).toHaveLength(8)
     expect(plan.words.filter((word) => word.kind === "review")).toHaveLength(0)
     expect(plan.caughtUp).toBe(false)
 
@@ -501,7 +501,7 @@ describe("buildSession", () => {
     ])
   })
 
-  it("stays on the same five words while the day's session is unfinished", () => {
+  it("stays on the same whole pack while the day's session is unfinished", () => {
     const words = Array.from({ length: 10 }, (_, index) =>
       makeWord(`n${index + 1}`),
     )
@@ -519,15 +519,20 @@ describe("buildSession", () => {
       "n3",
       "n4",
       "n5",
+      "n6",
+      "n7",
+      "n8",
+      "n9",
+      "n10",
     ])
     expect(reopened).toEqual(first)
   })
 
-  it("offers the same five words for extra practice once they were learned today", () => {
+  it("offers the whole pack for extra practice once it was completed today", () => {
     const words = Array.from({ length: 10 }, (_, index) =>
       makeWord(`n${index + 1}`),
     )
-    const learnedToday = words.slice(0, 5).map((word) =>
+    const learnedToday = words.map((word) =>
       makeProgress(word.id, {
         firstSeenAt: NOW,
         lastSeenAt: NOW,
@@ -538,6 +543,11 @@ describe("buildSession", () => {
       packs: [makePack("p1", words.map((word) => word.id), 1)],
       words,
       progress: learnedToday,
+      introductions: words.map((word) => ({
+        packId: "p1",
+        wordId: word.id,
+        introducedAt: NOW,
+      })),
     })
 
     const plan = buildSession(today)
@@ -549,71 +559,73 @@ describe("buildSession", () => {
       "n3",
       "n4",
       "n5",
-    ])
-    expect(
-      repeatWordsOf(plan).every(
-        (word) => word.modes.length === 1 && word.kind === "repeat",
-      ),
-    ).toBe(true)
-    expect(comprehensiveOf(plan)).toHaveLength(5)
-    expect(plan.caughtUp).toBe(false)
-    expect(screenCount(plan)).toBe(10)
-    expect(buildSession(today)).toEqual(plan)
-  })
-
-  it("stays caught up when today's words belong to another topic", () => {
-    const words = ["a1", "b1"].map((id) => makeWord(id))
-    const learnedToday = [
-      makeProgress("a1", { firstSeenAt: NOW, lastSeenAt: NOW }),
-    ]
-    const today = makeInput({
-      packs: [
-        makePack("p1", ["a1"], 1, "t1"),
-        makePack("p2", ["b1"], 1, "t2"),
-      ],
-      words,
-      progress: learnedToday,
-      profile: { id: "oid-1", currentTopicId: "t2" },
-    })
-
-    const plan = buildSession(today)
-
-    expect(plan.words).toEqual([])
-    expect(plan.caughtUp).toBe(true)
-  })
-
-  it("offers the next five words on the following local day", () => {
-    const words = Array.from({ length: 10 }, (_, index) =>
-      makeWord(`n${index + 1}`),
-    )
-    const learnedToday = words.slice(0, 5).map((word) =>
-      makeProgress(word.id, {
-        firstSeenAt: NOW,
-        lastSeenAt: NOW,
-        nextReviewAt: NOW + DAY,
-      }),
-    )
-    const tomorrow = makeInput({
-      packs: [makePack("p1", words.map((word) => word.id), 1)],
-      words,
-      progress: learnedToday,
-      introductions: words
-        .slice(0, 5)
-        .map((word) => ({ packId: "p1", wordId: word.id })),
-      now: NOW + DAY,
-      seed: { ...SEED, localDate: localDateKey(NOW + DAY) },
-    })
-
-    const plan = buildSession(tomorrow)
-
-    expect(newWordsOf(plan).map((word) => word.wordId)).toEqual([
       "n6",
       "n7",
       "n8",
       "n9",
       "n10",
     ])
+    expect(
+      repeatWordsOf(plan).every(
+        (word) => word.modes.length === 1 && word.kind === "repeat",
+      ),
+    ).toBe(true)
+    expect(comprehensiveOf(plan)).toHaveLength(10)
+    expect(plan.introductions).toEqual([])
     expect(plan.caughtUp).toBe(false)
+    expect(screenCount(plan)).toBe(20)
+    expect(buildSession(today)).toEqual(plan)
+  })
+
+  it("ignores another topic's completed pack", () => {
+    const words = ["a1", "b1"].map((id) => makeWord(id))
+    const today = makeInput({
+      packs: [
+        makePack("p1", ["a1"], 1, "t1"),
+        makePack("p2", ["b1"], 1, "t2"),
+      ],
+      words,
+      introductions: [
+        { packId: "p1", wordId: "a1", introducedAt: NOW },
+      ],
+      profile: { id: "oid-1", currentTopicId: "t2" },
+    })
+
+    const plan = buildSession(today)
+
+    expect(newWordsOf(plan).map((word) => word.wordId)).toEqual(["b1"])
+    expect(repeatWordsOf(plan)).toEqual([])
+    expect(plan.caughtUp).toBe(false)
+  })
+
+  it("is caught up once every pack is complete and none was completed today", () => {
+    const words = Array.from({ length: 10 }, (_, index) =>
+      makeWord(`n${index + 1}`),
+    )
+    const learnedYesterday = words.map((word) =>
+      makeProgress(word.id, {
+        firstSeenAt: NOW - DAY,
+        lastSeenAt: NOW - DAY,
+        nextReviewAt: NOW + DAY,
+      }),
+    )
+    const tomorrow = makeInput({
+      packs: [makePack("p1", words.map((word) => word.id), 1)],
+      words,
+      progress: learnedYesterday,
+      introductions: words.map((word) => ({
+        packId: "p1",
+        wordId: word.id,
+        introducedAt: NOW - DAY,
+      })),
+      now: NOW + DAY,
+      seed: { ...SEED, localDate: localDateKey(NOW + DAY) },
+    })
+
+    const plan = buildSession(tomorrow)
+
+    expect(plan.words).toEqual([])
+    expect(plan.caughtUp).toBe(true)
   })
 })
 
@@ -637,23 +649,28 @@ describe("previewSession", () => {
     })
   })
 
-  it("reports today's learned set as repeat practice", () => {
+  it("reports today's completed pack as repeat practice", () => {
     const words = Array.from({ length: 8 }, (_, index) =>
       makeWord(`n${index + 1}`),
     )
-    const learnedToday = words.slice(0, 5).map((word) =>
+    const learnedToday = words.map((word) =>
       makeProgress(word.id, { firstSeenAt: NOW, lastSeenAt: NOW }),
     )
     const input = makeInput({
       packs: [makePack("p1", words.map((word) => word.id), 1)],
       words,
       progress: learnedToday,
+      introductions: words.map((word) => ({
+        packId: "p1",
+        wordId: word.id,
+        introducedAt: NOW,
+      })),
     })
 
     expect(previewSession(input)).toEqual({
       reviewCount: 0,
       newCount: 0,
-      repeatCount: 5,
+      repeatCount: 8,
       caughtUp: false,
     })
   })
@@ -1039,13 +1056,19 @@ describe("session reducer", () => {
     const words = Array.from({ length: 8 }, (_, index) =>
       makeWord(`n${index + 1}`),
     )
-    const learnedToday = words.slice(0, 5).map((word) =>
+    const doneToday = words.map((word) =>
       makeProgress(word.id, { firstSeenAt: NOW, lastSeenAt: NOW }),
     )
     const plan = planWith(
       [makePack("p1", words.map((word) => word.id), 1)],
       words,
-      learnedToday,
+      doneToday,
+      "t1",
+      words.map((word) => ({
+        packId: "p1",
+        wordId: word.id,
+        introducedAt: NOW,
+      })),
     )
 
     const started = sessionReducer(createSessionState(plan, SEED), {
@@ -1055,16 +1078,16 @@ describe("session reducer", () => {
     const finished = playAllCorrect(started)
 
     expect(started.phase).toBe("exercise")
-    expect(screenCount(plan)).toBe(10)
+    expect(screenCount(plan)).toBe(16)
     expect(finished.phase).toBe("complete")
 
     const result = buildSessionResult(finished)
 
-    expect(result?.words).toHaveLength(5)
+    expect(result?.words).toHaveLength(8)
     expect(
       result?.words.reduce((sum, word) => sum + word.attempts.length, 0),
-    ).toBe(10)
-    expect(result?.xpEarned).toBe(20)
+    ).toBe(16)
+    expect(result?.xpEarned).toBe(32)
   })
 
   it("records a revealed attempt and moves on after confirmation", () => {

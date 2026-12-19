@@ -349,13 +349,16 @@ export function WordForm({
       <form onSubmit={(event) => void save(event)} className="grid gap-5">
         <Panel>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="English headword">
+            <FormField
+              label="English headword"
+              hint="One word, or a phrase of up to five words (e.g. New Zealand)."
+            >
               <input
                 className={INPUT_CLASS}
                 required
                 value={values.text}
                 onChange={(event) => set("text", event.target.value)}
-                placeholder="brave"
+                placeholder="brave or New Zealand"
               />
             </FormField>
             <FormField label="Phonetic">

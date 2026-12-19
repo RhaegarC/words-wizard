@@ -1,7 +1,10 @@
 import {
   buildBadgeCatalogue,
+  isBadgeUnlocked,
+  MEDAL_CATEGORIES,
   MEDAL_DEFINITIONS,
   topicIdFromTrophy,
+  type BadgeCategory,
   type BadgeDefinition,
   type BadgeFacts,
 } from "@shared/badges"
@@ -37,6 +40,34 @@ export function badgeCatalogueFor(
 export interface BadgeCopy {
   name: string
   description: string
+}
+
+export interface EarnedBadgeGroups {
+  readonly medals: ReadonlyArray<{
+    readonly category: BadgeCategory
+    readonly definitions: readonly BadgeDefinition[]
+  }>
+  readonly trophies: readonly BadgeDefinition[]
+}
+
+/**
+ * Feature 71: only the badges this profile has earned, with category groups
+ * kept only while they have at least one earned medal.
+ */
+export function earnedBadgeGroups(facts: BadgeFacts): EarnedBadgeGroups {
+  const earned = badgeCatalogueFor(facts).filter((definition) =>
+    isBadgeUnlocked(definition, facts),
+  )
+  const medals = MEDAL_CATEGORIES.map((category) => ({
+    category,
+    definitions: earned.filter(
+      (definition) =>
+        definition.tier !== "trophy" && definition.category === category,
+    ),
+  })).filter((group) => group.definitions.length > 0)
+  const trophies = earned.filter((definition) => definition.tier === "trophy")
+
+  return { medals, trophies }
 }
 
 /** The localized name and description for one catalogue entry. */

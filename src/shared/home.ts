@@ -4,8 +4,12 @@ import { deriveCharacterState } from "./character"
 import type { Avatar } from "./content/types"
 import { isMonthlyReviewDue } from "./monthlyReview"
 import { stageProgress, type StageProgress } from "./progression"
-import type { IntroductionWrite } from "./provider"
-import { buildSession, estimatedMinutes, sessionSeed } from "./session"
+import {
+  buildSession,
+  estimatedMinutes,
+  sessionSeed,
+  type SessionIntroduction,
+} from "./session"
 import type { CharacterState, Pack, Profile, Progress, Word } from "./types"
 
 /**
@@ -30,7 +34,7 @@ export interface BuildHomeViewInput {
   progress: readonly Progress[]
   content: HomeContent
   /** Per-pack introduction rows from `/v1/me`; they decide pack unlock. */
-  introductions: readonly IntroductionWrite[]
+  introductions: readonly SessionIntroduction[]
   now: number
   config: AppConfig
 }

@@ -324,6 +324,25 @@ day.
   (`week1`/`week2`/`month1`/`month3`/`month6`/`year1`) at 7/14/30/90/180/365 best-streak days, and
   the old three streak medals/copy are removed.
 
+### Whole-pack daily session commits (feature 67)
+
+Daily sessions can carry a whole pack, so the session commit accepts more rows than the old
+five-word plan:
+
+- `POST /v1/me/sessions` reads its body with a **512 KiB** cap (other routes keep the 64 KiB
+  default).
+- `validateServerSessionPayload` uses **500** progress/introduction rows for `kind = 'daily'`
+  (`MAX_DAILY_COMMIT_ROWS`, matching the membership cap); non-daily session commits keep 40, and
+  the challenge route keeps its explicit 200-row limit.
+- `commitSession` writes the session, profile and metrics plus grouped multi-row statements:
+  progress in chunks of 9 rows (90 bound parameters) and introductions in chunks of 22 rows (88
+  parameters), all in the same atomic `db.batch`. Word-id and pack-word lookups are chunked under
+  D1's 100-bound-parameter cap (`missingWords` 90 ids, `missingPairs` 40 pairs) so a large pack
+  cannot fail the lookup with a server error.
+- `sessions.local_date` for `kind = 'daily'` is the UTC+8 day (`utc8DayKey`), matching the daily
+  tasks and streak; `free`, `monthly` and `challenge` keep the device-local `localDateKey`.
+- No schema or route change; a replay with the same session id stays idempotent.
+
 ### Draft topics and words import (feature 61)
 
 Feature 61 removes AI drafting and makes every new topic a draft with an import-to-Active
@@ -442,10 +461,16 @@ the Worker agree on them:
 - **Word ids.** `w-<slugify(headword)>`, then `w-…-2`, `w-…-3` on collision across active and
   archived rows; a headword with no ASCII slug falls back to `w-1`, `w-2`. The id is read-only and
   never reused.
-- **One headword, one word.** `text` is unique case-insensitively across every word, archived
-  included, enforced by `words_text_nocase`. The route checks it against the loaded rows first, so a
-  duplicate is `409 conflict` with the colliding id — not a constraint failure reported as a server
-  error. An edit may keep its own headword. An archived word cannot be edited (`409 archived`).
+- **One headword, one word or phrase (feature 68).** `text` is one to five space-separated words
+  of ASCII letters with internal apostrophes/hyphens, at most 60 characters; writes normalise
+  whitespace and preserve casing, and invalid heads reject with `422` (`invalid-headword`).
+  `text` is unique case-insensitively and with collapsed spaces across every word, archived
+  included. The route checks it against the loaded rows first, so a duplicate is `409 conflict`
+  with the colliding id — not a constraint failure reported as a server error. An edit may keep its
+  own headword. An archived word cannot be edited (`409 archived`). Imported words from
+  `POST /v1/admin/topics` follow the same headword shape; content validation rejects an invalid
+  headword, requires the exact phrase in the first example and skips the Cambridge allowlist for
+  multi-word headwords.
 - **No delete, no archive.** There is no word delete or archive route, and no such method is
   registered, so `DELETE /v1/admin/words/:id` answers `405` with `Allow: PATCH`. Removing a word
   from every pack is how it stops reaching children; the row and its library entry stay.

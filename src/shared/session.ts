@@ -1,5 +1,6 @@
 import { config } from "./config"
 
+import { utc8DayKey } from "./dailyTasks"
 import { createRng, hashString, shuffle } from "./random"
 import { localDateKey } from "./time"
 import type { IntroductionWrite } from "./provider"
@@ -66,6 +67,11 @@ export interface SessionSeed {
   nonce?: string
 }
 
+/** A pack introduction row, with its time when the API supplied one. */
+export type SessionIntroduction = IntroductionWrite & {
+  introducedAt?: number
+}
+
 export interface BuildSessionInput {
   profile: Pick<Profile, "id" | "currentTopicId">
   progress: readonly Progress[]
@@ -75,7 +81,7 @@ export interface BuildSessionInput {
   seed: SessionSeed
   speechAvailable: boolean
   /** Per-pack introduction rows from `/v1/me`. */
-  introductions: readonly IntroductionWrite[]
+  introductions: readonly SessionIntroduction[]
 }
 
 export type AttemptFeedback = "correct" | "hint" | "reveal"
@@ -133,7 +139,9 @@ export function sessionSeed(
 ): SessionSeed {
   return {
     profileId,
-    localDate: localDateKey(now),
+    // Feature 67: daily sessions advance on the fixed UTC+8 day, matching the
+    // daily tasks and streak; other session kinds keep the device-local day.
+    localDate: kind === "daily" ? utc8DayKey(now) : localDateKey(now),
     kind,
     contentVersion,
     ...(nonce === undefined ? {} : { nonce }),
@@ -517,97 +525,116 @@ interface SessionEntry {
   packId?: string
 }
 
-function selectEntries(input: BuildSessionInput): SessionEntry[] {
-  const progress = input.progress.filter(
-    (row) => row.profileId === input.profile.id,
-  )
-  const progressByWord = new Map(
-    progress.map((row) => [row.wordId, row] as const),
-  )
-
-  // A committed daily session stamps `firstSeenAt` on each new word. Once any
-  // word was learned today, no new set is selected until the next local day;
-  // the words learned today come back as extra practice instead.
-  const today = localDateKey(input.now)
-  const learnedToday = progress.some(
-    (row) => localDateKey(row.firstSeenAt) === today,
-  )
-
-  if (learnedToday) {
-    return selectRepeatIds(input, progressByWord)
-      .slice(0, config.session.newWords)
-      .map((wordId): SessionEntry => ({ wordId, kind: "repeat" }))
-  }
-
-  return selectNewEntries(input)
-    .slice(0, config.session.newWords)
-}
-
-/** Today's learned words, in the same pack order that selected them. */
-function selectRepeatIds(
-  input: BuildSessionInput,
-  progressByWord: ReadonlyMap<string, Progress>,
-): string[] {
-  const today = localDateKey(input.now)
-  const wordsById = new Map(input.words.map((word) => [word.id, word]))
-
-  for (const pack of unlockedPacks(input)) {
-    const learnedToday = [
-      ...new Set(
-        pack.wordIds.filter((wordId) => {
-          const row = progressByWord.get(wordId)
-
-          return (
-            wordsById.has(wordId) &&
-            row !== undefined &&
-            localDateKey(row.firstSeenAt) === today
-          )
-        }),
-      ),
-    ]
-
-    if (learnedToday.length > 0) {
-      return learnedToday
-    }
-  }
-
-  return []
-}
-
 /**
- * The next unintroduced words of the first unlocked pack. A word already
- * introduced in another pack is still new here: the introduction, not the
- * word-level progress row, is what this pack has recorded.
+ * One whole pack per UTC+8 day. A pack completed today is repeated as a
+ * no-intro repeat session; otherwise the first live pack in topic order with
+ * an unintroduced word runs whole (intro cards only for the unintroduced
+ * words); when every pack is complete, the plan is caught up.
  */
-function selectNewEntries(input: BuildSessionInput): SessionEntry[] {
+function selectEntries(input: BuildSessionInput): SessionEntry[] {
+  const packs = topicPacks(input)
   const wordsById = new Map(input.words.map((word) => [word.id, word]))
-  const introduced = introductionSet(input.introductions)
+  const introduced = introductionTimes(input.introductions)
+  const today = utc8DayKey(input.now)
 
-  for (const pack of unlockedPacks(input)) {
-    const entries = [
-      ...new Set(
-        pack.wordIds.filter(
-          (wordId) =>
-            wordsById.has(wordId) &&
-            !introduced.has(pairKey(pack.id, wordId)),
-        ),
-      ),
-    ].map((wordId): SessionEntry => ({ wordId, kind: "new", packId: pack.id }))
+  const liveWordIds = (pack: Pack): string[] => [
+    ...new Set(pack.wordIds.filter((wordId) => wordsById.has(wordId))),
+  ]
 
-    if (entries.length > 0) {
+  // 1. Same-day repeat: the most recently completed pack today (tie: later order).
+  let repeatToday: { ids: string[]; latest: number; order: number } | null =
+    null
+
+  packs.forEach((pack, order) => {
+    const ids = liveWordIds(pack)
+
+    if (ids.length === 0) return
+
+    const complete = ids.every((wordId) =>
+      introduced.has(pairKey(pack.id, wordId)),
+    )
+
+    if (!complete) return
+
+    let latest: number | undefined
+
+    for (const wordId of ids) {
+      const at = introduced.get(pairKey(pack.id, wordId))
+
+      if (at !== undefined && (latest === undefined || at > latest)) {
+        latest = at
+      }
+    }
+
+    if (latest === undefined || utc8DayKey(latest) !== today) return
+
+    if (
+      repeatToday === null ||
+      latest > repeatToday.latest ||
+      (latest === repeatToday.latest && order >= repeatToday.order)
+    ) {
+      repeatToday = { ids, latest, order }
+    }
+  })
+
+  if (repeatToday !== null) {
+    return (repeatToday as { ids: string[] }).ids.map(
+      (wordId): SessionEntry => ({ wordId, kind: "repeat" }),
+    )
+  }
+
+  // 2. The first live pack in topic order with an unintroduced word.
+  for (const pack of packs) {
+    const entries = liveWordIds(pack).map((wordId): SessionEntry => {
+      if (introduced.has(pairKey(pack.id, wordId))) {
+        return { wordId, kind: "repeat" }
+      }
+
+      return { wordId, kind: "new", packId: pack.id }
+    })
+
+    if (entries.some((entry) => entry.kind === "new")) {
       return entries
     }
   }
 
+  // 3. Every live pack is complete and none was completed today.
   return []
 }
 
-function unlockedPacks(input: BuildSessionInput): Pack[] {
-  return unlockedPacksFor(
-    input.profile.currentTopicId,
-    input.packs,
-    input.introductions,
-  )
+function topicPacks(input: BuildSessionInput): Pack[] {
+  const topicId = input.profile.currentTopicId
+
+  if (topicId === null) return []
+
+  return input.packs
+    .filter((pack) => pack.topicId === topicId)
+    .sort(
+      (left, right) =>
+        left.order - right.order || left.id.localeCompare(right.id),
+    )
+}
+
+/** Introduction rows keyed by pack+word, carrying the latest known time. */
+function introductionTimes(
+  rows: readonly SessionIntroduction[],
+): ReadonlyMap<string, number | undefined> {
+  const times = new Map<string, number | undefined>()
+
+  for (const row of rows) {
+    const key = pairKey(row.packId, row.wordId)
+    const current = times.get(key)
+
+    if (
+      !times.has(key) ||
+      (row.introducedAt !== undefined &&
+        (current === undefined || row.introducedAt > current))
+    ) {
+      times.set(key, row.introducedAt)
+    }
+  }
+
+  return times
 }
 
 /**

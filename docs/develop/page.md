@@ -125,11 +125,11 @@ name and photo; role and email are server-owned and are never rendered.
 
 **Profile link.** `AppShell` renders the top-right identity chip as a link to the Profile page
 (`#/settings`) on every route except Home and the four main pages — Practice hub (`session-hub`),
-My Words (`words`), My Buddy (`character`) and Profile (`settings`) — where `hidesProfileChip` in
-`src/page/shell/chrome.ts` omits the shell chip. On desktop the empty `.shell-topbar-quiet` bar
-collapses so those pages show no blank row; the brand row remains on compact widths. Every other
-route (session family, word detail, dictation detail, etc.) keeps the chip. The
-sidebar mini-profile is the second entry. The avatar photo or initial is a locked square in every
+My Words (`words`), My Buddy (`character`) and Profile (`settings`) — plus dictation detail
+(feature 71), where `hidesProfileChip` in `src/page/shell/chrome.ts` omits the shell chip. On
+desktop the empty `.shell-topbar-quiet` bar collapses so those pages show no blank row; the brand
+row remains on compact widths. Every other route (session family, word detail, etc.) keeps the
+chip. The sidebar mini-profile is the second entry. The avatar photo or initial is a locked square in every
 variant: `flex: 0 0 auto`, `aspect-ratio: 1 / 1`, fixed 38 px / 34 px / 46 px sizes and
 `object-fit: cover` on photos, so a changing viewport cannot shrink or distort it. All variants
 show the stored photo when `userAvatarKey` is set, otherwise the display name's first code point.
@@ -138,32 +138,55 @@ for a missing or malformed key, so a bad value degrades to initials instead of a
 `avatarInitials(name)` handles CJK and empty names.
 
 **Profile photo.** The photo field accepts JPEG, PNG, or WebP. The browser preview comes from
-`URL.createObjectURL` and is revoked when the file changes or the screen unmounts. Choosing a
-new file replaces the pending preview; **Remove** marks the stored photo for deletion. The photo
-has its own Save button and saves only the photo (`uploadAvatar` or `removeAvatar`), then
-`onProfileUpdated(...)`; the screen **stays on Profile → User Info** with the updated avatar (a
-refused upload leaves the stored profile untouched).
+`URL.createObjectURL` and is revoked when the file changes or the screen unmounts. Choosing a new
+file uploads and saves it immediately via `uploadAvatar` (no Save button); **Remove** calls
+`removeAvatar` immediately. While saving, the controls show Saving… and are disabled;
+`onProfileUpdated(...)` then updates the avatar and the screen **stays on Profile → User Info**
+(a refused upload or removal restores the stored photo and shows the error).
 
-**Profile tabs (feature 64).** `#/settings` is a five-tab screen addressed by
+**Profile tabs (features 64 and 71).** `#/settings` is a five-tab screen addressed by
 `#/settings?tab=user|dictations|challenges|badges|about` (default and unknown fall back to
 `user`). `routes.ts` parses/builds the tab query (`SETTINGS_TABS`), and the old
 `#/dictations`, `#/challenges` and `#/badges` hashes parse to the matching tab so the App guard
 replaces them with the canonical Profile hash; `#/dictations/:id` stays a detail route whose
-`parentOf` is the Dictations tab. `AppShell` still hides the profile chip for every `settings`
-tab.
+`parentOf` is the Dictations tab. `AppShell` hides the profile chip for every `settings` tab and
+for `dictation-detail`; the detail page adds a top-left back button to
+`#/settings?tab=dictations` separate from its Delete action.
 
-- **User Info:** photo/avatar, language toggle, current topic + Change topic (the picker returns
-  to `#/settings?tab=user`) and Account (privacy, sign out modal).
+The Profile title block, `UpdateStatusSlot` and the tab strip are wrapped in `.settings-sticky`
+(`position: sticky; top: 0` with an opaque background and `z-index: 15`), so they stay visible
+while the active tab panel scrolls on desktop and phone; the slot renders nothing when empty.
+`AppShell` marks the settings route with `content-settings`, which removes the content slot's
+vertical auto margin and top padding, hides the mobile brand row, and disables the screen-in
+animation there, so the sticky block stays at the same top position across tab switches and
+short/long tabs.
+
+- **User Info:** one labelled two-column grid (`.settings-table` with `role="table"/"row"/
+  "rowheader"/"cell"`) replaces the old cards. Rows are Profile photo, Language, Topic and
+  Account, with preview/Choose/Change/Remove auto-saved photo controls, language toggle, the
+  current topic line with its inline **Change** button on the same line (the picker returns to
+  `#/settings?tab=user`), signed-in name, privacy link and sign-out modal. Helper hints are small
+  text in each row value; rows stack on narrow screens. Left-column row labels are 18px and
+  vertically centred with the row value.
 - **Dictations / Challenges:** `DictationHistory` and `ChallengeHistory`
-  (`src/page/components/`) embed the owner histories; the standalone list screens are removed.
-  `ApiProgressProvider.listDictations`/`listChallenges` send `limit=10` (plus the opaque `before`
-  cursor for Load more). Components mount only while their tab is active, so the first page is
-  requested on tab open and never while hidden; Load more appends the next 10 newest-first
-  records. Error states offer Retry; the challenge empty state links to the Practice hub.
-- **Badges:** renders `BadgeShelf` inside the tab; the old Badges title link and `BadgesScreen`
+  (`src/page/components/`) embed the owner histories with no visible three-line header; the
+  standalone list screens are removed. `ApiProgressProvider.listDictations`/`listChallenges` send
+  `limit=5` (plus the opaque `before` cursor for Load more). Components mount only while their tab
+  is active, and `useHistoryList` initialises from the in-memory `historyCache` keyed by kind and
+  profile id (`src/page/api/historyCache.ts`) when present, otherwise loading the first five
+  newest-first records. Load more appends the next five to both the component and the cache.
+  `ApiProgressProvider.saveChallenge`, `saveDictation` and `deleteDictation` clear the matching
+  list (`saveChallenge` → challenges; `saveDictation`/`deleteDictation` → dictations);
+  `configureProgressProvider` clears the cache on sign-out/provider replacement and `AuthProvider`
+  clears it when the OID changes; a full reload starts empty (no browser storage). Initial errors
+  offer Retry; an error on Load more leaves the cached rows and cursor in place for retry. The
+  challenge empty state shows only its message in the Profile tab (no shortcut button).
+- **Badges:** `BadgeShelf` renders only earned badges via `earnedBadgeGroups` (feature 71): medal
+  categories with at least one earned medal and trophies for completed topics only, with no
+  header; zero earned badges shows `badges.empty`. The old Badges title link and `BadgesScreen`
   are removed.
 - **About:** About card/versions/licence plus `LegacyImportCard`. `UpdateStatusSlot` stays above
-  the tabs.
+  the tabs inside the sticky region.
 
 Feature 57 removed the buddy name and avatar controls from Profile: the buddy can only change
 through reaching Legendary and selecting an uncollected avatar on My Buddy. `PATCH /v1/me/profile`
@@ -257,7 +280,7 @@ Feature 53 adds the timed spelling game beside dictation:
 | `#/session/challenge` | Rules (60s, +5/-3, 100-base score, read once) and Start |
 | `#/session/challenge/run` | Clock, live score, picture/meaning clue, in-app keyboard and feedback |
 | `#/session/challenge/summary` | Score, correct/incorrect, time played, XP, badges, save state and Done |
-| `#/settings?tab=challenges` | The owner's history embedded in Profile, 10 per page with lazy Load more |
+| `#/settings?tab=challenges` | The owner's history embedded in Profile, 5 per page with lazy Load more |
 
 `ChallengeProvider` (`src/page/challenge/`) wraps the three session routes, keyed by
 `profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
@@ -302,20 +325,33 @@ session, Random Practice, Monthly Review and any other plan entry — while the 
 `spellingBuilder` stays unchanged for content, attempts and payload compatibility. It renders the
 picture/meaning clue, the typed-spelling prompt and first-letter hint, a read-only answer field
 (`inputMode="none"`, autocomplete/capitalize/correct off, `spellCheck={false}`) and the shared
-`SpellingKeyboard` (26 letters, Backspace, `exercise.spellSubmit` Check). Hardware letters,
-Backspace and Enter are handled by `useSpellingKeys` while the exercise is active; modifier
-shortcuts are ignored and pointer presses preserve focus. `SpellingExercise` carries no tiles or
-distractor letters.
+`SpellingKeyboard` (26 letters, **Space** from feature 68, Backspace, `exercise.spellSubmit`
+Check). Hardware letters, the space bar, Backspace and Enter are handled by `useSpellingKeys`
+while the exercise is active; modifier shortcuts are ignored and pointer presses preserve focus.
+`SpellingExercise` carries no tiles or distractor letters.
 
-Submitting a trimmed, case-insensitive answer (`kind: "spelling"`), with an empty/whitespace
-submit doing nothing, feeds the existing `SessionExerciseScreen` reducer ladder: first miss shows
-the `exercise.firstLetter` hint, the keyboard/input disable during feedback, retry clears the
-typed answer, the second miss shows the meaning hint and the third reveals the word; correct
-answers keep the existing XP, attempts, completion and session payload behavior. Both locales use
-`modes.spellingBuilder` “Spell the word” / “拼写单词”, `exercise.spellingPrompt` “Type the word
-with the keyboard.” / “用屏幕键盘输入单词。” and the typed answer/Check keys; tile-only
-`exercise.letter`/`exercise.removeLetter` keys and CSS are gone. Timed challenge and Topic Exam
-keyboard behavior is unchanged; there is no space key (phrases are backlog item 07).
+Submitting a trimmed, case-insensitive, whitespace-normalised answer (`kind: "spelling"`), with an
+empty/whitespace submit doing nothing, feeds the existing `SessionExerciseScreen` reducer ladder:
+first miss shows the `exercise.firstLetter` hint, the keyboard/input disable during feedback, retry
+clears the typed answer, the second miss shows the meaning hint and the third reveals the word;
+correct answers keep the existing XP, attempts, completion and session payload behavior. Both
+locales use `modes.spellingBuilder` “Spell the word” / “拼写单词”, `exercise.spellingPrompt` “Type
+the word with the keyboard.” / “用屏幕键盘输入单词。” and the typed answer/Check keys; tile-only
+`exercise.letter`/`exercise.removeLetter` keys and CSS are gone.
+
+## Phrase support (feature 68)
+
+`src/shared/headword.ts` owns the shared headword rules: one to five space-separated words of
+ASCII letters with internal apostrophes/hyphens, at most 60 characters. Display keeps the typed
+casing with collapsed spaces; `headwordKey` is the case-folded comparison key.
+`isPhraseHeadword` detects multi-word headwords. `previewWordImport` splits on
+newline/comma/semicolon/slash when any appears (spaces stay in phrases), otherwise on whitespace,
+and preserves typed casing; admin writes and content validation use the same shape, exact-phrase
+example containment and phrase-skipped allowlist. Fill-blank (`extractBlank`) blanks the whole
+phrase with flexible whitespace and keeps plural matching only for single-word headwords.
+`src/shared/spellingInput.ts` adds `normaliseSpellingAnswer` (trim, case-fold, collapse spaces)
+used by `spellingBuilder.check`, `gradeChallengeAnswer` and exam `normalizeSpelling`; the keyboard
+always shows a Space key and `spellingTypedLetter(" ")` returns a space. TTS reads the full phrase.
 
 The run uses a wall-clock deadline, so a throttled background tab resumes at the real remaining
 time. Each word is read once through `speakAsync`; a failed reading is ignored and never replayed.
@@ -332,6 +368,57 @@ stores only the session and history rows. The summary auto-saves, retries with t
 `NewBadgeStrip`, and enables Done only after the save succeeds. The leave guard and `beforeunload`
 prompt cover the run and an unsaved summary.
 
+## Daily sessions (feature 67)
+
+`buildSession` (`src/shared/session.ts`) now runs **one whole pack per UTC+8 day** instead of a
+five-word slice. `sessionSeed` uses `utc8DayKey(now)` for `kind = 'daily'` (other kinds keep
+`localDateKey`), and `buildSessionCommit` writes the same UTC+8 value as `sessions.local_date`.
+
+Pack selection in `selectEntries`:
+
+1. If a live pack in the current topic was completed today — complete (every live word has a
+   `pack_introductions` row in that pack) and its latest `introducedAt` falls on today's UTC+8
+   day — that whole pack is repeated as `repeat` entries with no intro cards and no introduction
+   rows (ties: latest completion, then later pack order).
+2. Otherwise the first live pack in topic order (`order`, tie by id) with an unintroduced live
+   word runs whole: unintroduced words are `new` (with `packId` and an intro card), words already
+   introduced in that pack are `repeat`, and `plan.introductions` lists only the new pairs.
+3. Otherwise the plan is empty and `caughtUp` is true.
+
+Every entry gets `spellingBuilder` plus one non-spelling comprehensive mode in the shuffled
+comprehensive block; `availableModes` still drops `listenChoose` without an English voice. There
+is no word-slice cap and no pack title on Home or the landing; `newWords`, `practiceAgain`,
+`screenCount` and `estimatedMinutes` derive from the whole-pack plan. Home's existing daily-task
+card and `taskOneRoute` are unchanged by this feature.
+
+## Practice one-screen layout (feature 69)
+
+Feature 69 keeps every exercise screen on one iPad-landscape viewport without a page scrollbar.
+`isCompactPracticeRoute` (`src/page/shell/chrome.ts`) marks the five exercise routes
+(`session-exercise`, `session-free-exercise`, `review-exercise`, `session-challenge-run`,
+`session-exam-part`); `AppShell` adds `content-compact-practice` to the content slot so the
+short-landscape media query can tighten the page padding while leaving landings, summaries,
+dictation and other routes alone.
+
+The compact breakpoint is `(orientation: landscape) and (min-width: 1000px) and (max-height: 820px)`
+in `src/page/index.css`, targeting 1024×768 and 1180×820 including Safari's reduced usable height,
+while phone portrait/landscape and tall desktop keep the default spacing. It reduces practice
+header/exercise margins, artwork, prompt/option spacing, challenge/exam vertical padding, feedback
+panel padding and keyboard key height (44px touch target) while preserving the four-option layout.
+
+For typed-spelling modes, `ExerciseFeedback`
+(`src/page/components/exerciseFeedback.ts`) carries the title, detail and current action
+(Next/Finish, Try again, Got it) from `SessionExerciseScreen`. `SpellingExerciseView` always
+renders the feedback slot at a fixed height above the keyboard (empty until feedback) and passes
+the action to `SpellingKeyboard`, whose bottom row
+keeps Space and Check and adds the `spelling-key-action` key beside them; the keyboard stays
+disabled during feedback except for that action, so the existing hint ladder, retry clearing and
+submit rules are unchanged. Choice modes keep the existing `.feedback` panel under the options;
+the compact query reduces its padding and margin, and the action button remains in the same panel.
+Exam part sections carry `exam-part` (and the challenge loading/run sections carry `challenge-run`)
+so the compact rules target only those screens. This is a layout-only change: no exercise logic,
+scoring, timing, session accounting, route, copy, locale or API change.
+
 ## Random Practice runs
 
 `SessionProvider` builds a Random Practice plan from
@@ -347,17 +434,32 @@ the deck in order while `buildSessionResult` and `buildSessionCommit` aggregate 
 attempts into its one progress row. Daily sessions and monthly reviews pass no nonce and keep their
 deterministic plan for the local day.
 
-## Home Daily tasks card (feature 59)
+## Home Daily tasks card (features 59 and 70)
 
-`DailyTasksCard` (`src/page/components/DailyTasksCard.tsx`) sits on Home between the today's-practice
-section and the feature cards. It calls `progressProvider.getDailyTasks()` on mount (`GET
-/v1/me/daily-tasks`) and shows loading or an error with retry; returning to Home remounts the screen
-and re-reads the endpoint. The Worker derives completion from existing rows on a fixed UTC+8 day; the
-client only renders `x/3`, each row's done mark, and shortcuts: task 1 opens `#/session`, or
-`#/session/free` when `noNewWords` is true and the current topic has at least two live packs
-(`taskOneRoute` in `src/shared/dailyTasks.ts`); Dictation opens `#/session/dictation` and Timed
-challenge opens `#/session/challenge`. All three done shows a completed label with no extra reward
-claim. The card's copy lives under the `dailyTasks.*` locale keys in both languages.
+`DailyTasksCard` (`src/page/components/DailyTasksCard.tsx`) is the compact control in Home's
+top-stats row, immediately before Streak (order: Daily tasks, Streak, Care Tokens, Profile link);
+the old below-practice list section is gone. It calls `progressProvider.getDailyTasks()` on mount
+(`GET /v1/me/daily-tasks`) and re-reads on every Home remount. The trigger button shows a compact
+check icon and `x/3` once loaded, with the accessible name from `dailyTasks.cardLabel`
+(“Daily tasks X of 3”); while the first read is in flight it shows a spinner/placeholder and
+`dailyTasks.loadingLabel`, and on failure an error mark with `dailyTasks.errorLabel`. All three
+done adds the `is-done` accent (and keeps `3/3`). The button carries `aria-expanded` and
+`aria-controls` for the dropdown.
+
+Opening the card shows `.daily-tasks-popover`, absolutely positioned below the `.top-stats` row
+anchored to its right edge (not the card, so it expands safely on narrow screens) and above the
+rest of Home. The dropdown lists the three `DAILY_TASK_IDS` in order with their done/todo mark,
+label, and shortcut button; all three done adds `dailyTasks.complete` inside the dropdown with no
+extra reward claim. A shortcut closes the dropdown and navigates through
+`dailyTaskRoute` (`src/page/domain/dailyTaskRoute.ts`): task 1 uses `taskOneRoute` in
+`src/shared/dailyTasks.ts` (`#/session`, or `#/session/free` when `noNewWords` is true and the
+current topic has at least two live packs), Dictation opens `#/session/dictation`, and Timed
+challenge opens `#/session/challenge`. Loading shows `common.loading` inside the dropdown; a read
+failure shows `dailyTasks.loadError` with Retry inside the dropdown without blocking Home. Document
+listeners close it on outside pointer down or Escape (Escape also returns focus to the trigger).
+The topbar and `.top-stats` wrap so the card, Streak, Care Tokens and Profile link stay reachable
+on phones, and the popover width is capped to the viewport. The copy lives under the `dailyTasks.*`
+locale keys in both languages; the shared daily-task rules and API are unchanged.
 
 ## Daily-task streak and badges (feature 60)
 
@@ -368,7 +470,8 @@ complete, ending today or yesterday (0 if older). The client no longer computes 
 challenge or dictation save the page re-reads `/v1/me` (the dictation save refreshes the snapshot
 and calls `onProfileUpdated`) so returning to Home shows the new effective streak. A Care Token
 freeze changes buddy dormancy only. The Profile Badges tab renders the six ordered streak tiers
-(7/14/30/90/180/365 best-streak days, 18 medals plus topic trophies) from the same `bestStreak`.
+(7/14/30/90/180/365 best-streak days, 18 medals plus topic trophies) from the same `bestStreak`,
+filtered by feature 71 to earned entries only.
 
 ## Word visuals
 

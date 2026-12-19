@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 
+import type { ExerciseFeedback } from "../components/exerciseFeedback"
 import { ExerciseView } from "../components/ExerciseView"
 import { Icon } from "../components/Icon"
 import { getAllWords, getWord } from "../content"
@@ -139,6 +140,42 @@ export function SessionExerciseScreen() {
     }
   }
 
+  const feedback: ExerciseFeedback | null =
+    state.feedback === null
+      ? null
+      : {
+          kind: state.feedback,
+          title:
+            state.feedback === "correct"
+              ? t("feedback.correct")
+              : state.feedback === "hint"
+                ? t("feedback.almost")
+                : t("session.revealTitle"),
+          detail:
+            state.feedback === "hint"
+              ? hint
+              : showAnswer
+                ? t("feedback.correctAnswer", {
+                    answer: `${word.text} — ${wordMeaning(word, locale)}`,
+                  })
+                : null,
+          action: {
+            label:
+              state.feedback === "correct"
+                ? isLastExercise(state)
+                  ? t("session.finish")
+                  : t("session.next")
+                : state.feedback === "hint"
+                  ? t("common.retry")
+                  : t("session.gotIt"),
+            onClick:
+              state.feedback === "reveal"
+                ? () => dispatch({ type: "confirmReveal", now: Date.now() })
+                : () =>
+                    dispatch({ type: "continueFeedback", now: Date.now() }),
+          },
+        }
+
   return (
     <section className="practice">
       <header>
@@ -185,70 +222,33 @@ export function SessionExerciseScreen() {
           disabled={disabled}
           selectedOptionId={chosenOptionId}
           speechAvailable={speechAvailable}
+          feedback={feedback}
           onAnswer={answer}
           onSpeak={() => speakWord(word.text)}
         />
       </div>
 
-      {state.feedback === null ? null : (
+      {feedback === null || shown.mode === "spellingBuilder" ? null : (
         <div
-          className={`feedback ${state.feedback === "correct" ? "success" : ""}`}
+          className={`feedback ${feedback.kind === "correct" ? "success" : ""}`}
           role="status"
           aria-live="polite"
         >
           <span className="feedback-copy">
-            <b>
-              {state.feedback === "correct"
-                ? t("feedback.correct")
-                : state.feedback === "hint"
-                  ? t("feedback.almost")
-                  : t("session.revealTitle")}
-            </b>
-
-            {state.feedback === "hint" ? <small>{hint}</small> : null}
-            {showAnswer ? (
-              <small>
-                {t("feedback.correctAnswer", {
-                  answer: `${word.text} — ${wordMeaning(word, locale)}`,
-                })}
-              </small>
-            ) : null}
+            <b>{feedback.title}</b>
+            {feedback.detail === null ? null : <small>{feedback.detail}</small>}
           </span>
 
-          {state.feedback === "correct" ? (
-            <button
-              type="button"
-              className="button primary"
-              onClick={() =>
-                dispatch({ type: "continueFeedback", now: Date.now() })
-              }
-            >
-              {isLastExercise(state) ? t("session.finish") : t("session.next")}
+          <button
+            type="button"
+            className="button primary"
+            onClick={feedback.action.onClick}
+          >
+            {feedback.action.label}
+            {feedback.kind === "correct" ? (
               <Icon name="arrow" size={17} />
-            </button>
-          ) : null}
-
-          {state.feedback === "hint" ? (
-            <button
-              type="button"
-              className="button primary"
-              onClick={() =>
-                dispatch({ type: "continueFeedback", now: Date.now() })
-              }
-            >
-              {t("common.retry")}
-            </button>
-          ) : null}
-
-          {showAnswer ? (
-            <button
-              type="button"
-              className="button primary"
-              onClick={() => dispatch({ type: "confirmReveal", now: Date.now() })}
-            >
-              {t("session.gotIt")}
-            </button>
-          ) : null}
+            ) : null}
+          </button>
         </div>
       )}
     </section>

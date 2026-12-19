@@ -181,6 +181,75 @@ describe("validateContent", () => {
     expect(codes(bundle)).toEqual(["word-text-duplicate"])
   })
 
+  it("accepts a phrase headword whose first example contains the phrase", () => {
+    const bundle = makeBundle()
+    bundle.words[0].text = "New Zealand"
+    bundle.words[0].examples = [
+      { en: "I want to visit New Zealand.", zh: "我想去新西兰。" },
+    ]
+    const allowlist = WORD_IDS.map((id) => id.slice(2))
+      .filter((text) => text !== "alpha")
+      .concat("new zealand")
+
+    expect(
+      validateContent(bundle, { forbiddenTerms: [], allowlist }),
+    ).toEqual([])
+  })
+
+  it("skips the allowlist check for multi-word headwords", () => {
+    const bundle = makeBundle()
+    bundle.words[0].text = "New Zealand"
+    bundle.words[0].examples = [
+      { en: "I want to visit New Zealand.", zh: "我想去新西兰。" },
+    ]
+    const allowlist = WORD_IDS.map((id) => id.slice(2)).filter(
+      (text) => text !== "alpha",
+    )
+
+    expect(
+      validateContent(bundle, { forbiddenTerms: [], allowlist }),
+    ).toEqual([])
+  })
+
+  it("warns when the first example lacks the exact phrase", () => {
+    const bundle = makeBundle()
+    bundle.words[0].text = "New Zealand"
+    bundle.words[0].examples = [
+      { en: "I want to visit the South Island.", zh: "我想去南岛。" },
+    ]
+
+    const issues = validateContent(bundle, { forbiddenTerms: [] })
+    expect(issues.map((issue) => issue.code)).toEqual(["example-missing-word"])
+  })
+
+  it("rejects a headword that breaks the phrase shape", () => {
+    const bundle = makeBundle()
+    bundle.words[0].text = "New Zealand 2"
+    bundle.words[0].examples = [
+      { en: "I see New Zealand 2.", zh: "我看到 New Zealand 2。" },
+    ]
+
+    const issues = validateContent(bundle, { forbiddenTerms: [] })
+    expect(issues.map((issue) => issue.code)).toEqual([
+      "word-invalid-headword",
+    ])
+    expect(issues[0].severity).toBe("error")
+  })
+
+  it("detects a duplicate phrase with different case or spacing", () => {
+    const bundle = makeBundle()
+    bundle.words[0].text = "New Zealand"
+    bundle.words[0].examples = [
+      { en: "I want to visit New Zealand.", zh: "我想去新西兰。" },
+    ]
+    bundle.words[1].text = "new   zealand"
+    bundle.words[1].examples = [
+      { en: "I see new zealand here.", zh: "我在这里看到新西兰。" },
+    ]
+
+    expect(codes(bundle)).toEqual(["word-text-duplicate"])
+  })
+
   it("reports an unknown pack word as an error, even in dev", () => {
     const bundle = makeBundle()
     pack(bundle, "a-1").wordIds[0] = "w-missing"

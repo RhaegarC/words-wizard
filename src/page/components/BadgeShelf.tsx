@@ -1,23 +1,18 @@
 import {
-  badgeProgress,
-  isBadgeUnlocked,
-  MEDAL_CATEGORIES,
-  MEDAL_DEFINITIONS,
   TOPIC_CATEGORY,
   type BadgeDefinition,
-  type BadgeFacts,
 } from "@shared/badges"
 import type { Profile } from "@shared/types"
 
 import { useBadgeFacts } from "./useBadgeFacts"
 import { BADGE_CATEGORY_KEYS } from "../domain/badges"
-import { badgeCatalogueFor, badgeCopy } from "../domain/badgeView"
+import { badgeCopy, earnedBadgeGroups } from "../domain/badgeView"
 import { useLocale } from "../i18n/LocaleProvider"
 
 /**
- * Feature 37/38. The shelf itself: every medal grouped by the fact it counts,
- * and one trophy per live topic. It lives on the Profile page now, so it is a
- * section rather than a route.
+ * Features 37/38/71. The shelf shows only earned badges: medals grouped by
+ * the fact they count, and one trophy per completed topic. Locked badges and
+ * empty categories are omitted, with a short empty state when none are earned.
  */
 export function BadgeShelf({ profile }: { profile: Profile }) {
   const { t } = useLocale()
@@ -43,99 +38,66 @@ export function BadgeShelf({ profile }: { profile: Profile }) {
     )
   }
 
-  const catalogue = badgeCatalogueFor(facts)
-  const trophies = catalogue.filter(
-    (definition) => definition.tier === "trophy",
-  )
-  const earned = catalogue.filter((definition) =>
-    isBadgeUnlocked(definition, facts),
-  ).length
+  const { medals, trophies } = earnedBadgeGroups(facts)
+  const empty = medals.length === 0 && trophies.length === 0
 
   return (
     <section className="badges-screen">
-      <header className="badges-header">
-        <span className="eyebrow">{t("badges.title")}</span>
-        <h2>{t("badges.subtitle")}</h2>
-        <p className="badges-count">
-          {t("badges.progress", { current: earned, target: catalogue.length })}
-        </p>
-      </header>
-
-      {MEDAL_CATEGORIES.map((category) => (
-        <section
-          key={category}
-          className="badge-category"
-          aria-labelledby={`badge-category-${category}`}
-        >
-          <h3 id={`badge-category-${category}`}>
-            {t(BADGE_CATEGORY_KEYS[category])}
-          </h3>
-          <div className="badge-grid">
-            {MEDAL_DEFINITIONS.filter(
-              (definition) => definition.category === category,
-            ).map((definition) => (
-              <BadgeTile
-                key={definition.id}
-                definition={definition}
-                facts={facts}
-              />
-            ))}
-          </div>
-        </section>
-      ))}
-
-      <section
-        className="badge-category"
-        aria-labelledby="badge-category-topics"
-      >
-        <h3 id="badge-category-topics">
-          {t(BADGE_CATEGORY_KEYS[TOPIC_CATEGORY])}
-        </h3>
-        <div className="badge-grid">
-          {trophies.map((definition) => (
-            <BadgeTile
-              key={definition.id}
-              definition={definition}
-              facts={facts}
-            />
+      {empty ? (
+        <p className="badges-empty">{t("badges.empty")}</p>
+      ) : (
+        <>
+          {medals.map((group) => (
+            <section
+              key={group.category}
+              className="badge-category"
+              aria-labelledby={`badge-category-${group.category}`}
+            >
+              <h3 id={`badge-category-${group.category}`}>
+                {t(BADGE_CATEGORY_KEYS[group.category])}
+              </h3>
+              <div className="badge-grid">
+                {group.definitions.map((definition) => (
+                  <BadgeTile key={definition.id} definition={definition} />
+                ))}
+              </div>
+            </section>
           ))}
-        </div>
-      </section>
+
+          {trophies.length > 0 ? (
+            <section
+              className="badge-category"
+              aria-labelledby="badge-category-topics"
+            >
+              <h3 id="badge-category-topics">
+                {t(BADGE_CATEGORY_KEYS[TOPIC_CATEGORY])}
+              </h3>
+              <div className="badge-grid">
+                {trophies.map((definition) => (
+                  <BadgeTile key={definition.id} definition={definition} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </>
+      )}
     </section>
   )
 }
 
-function BadgeTile({
-  definition,
-  facts,
-}: {
-  definition: BadgeDefinition
-  facts: BadgeFacts
-}) {
+function BadgeTile({ definition }: { definition: BadgeDefinition }) {
   const { locale, t } = useLocale()
-  const unlocked = isBadgeUnlocked(definition, facts)
-  const progress = badgeProgress(definition, facts)
   const copy = badgeCopy(definition, locale, t)
   const trophy = definition.tier === "trophy"
 
   return (
-    <article
-      className="badge-tile"
-      data-state={unlocked ? "earned" : "locked"}
-    >
+    <article className="badge-tile" data-state="earned">
       <span className="badge-mark" aria-hidden="true">
         {trophy ? "🏆" : "🏅"}
       </span>
       <b>{copy.name}</b>
       <p>{copy.description}</p>
-      <span className="badge-status">
-        {unlocked
-          ? t("badges.earned")
-          : t("badges.progress", {
-              current: progress.current,
-              target: progress.target,
-            })}
-      </span>
+      <span className="badge-status">{t("badges.earned")}</span>
     </article>
   )
 }

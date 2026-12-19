@@ -49,7 +49,7 @@ export function ChallengeRunScreen() {
 
   if (phase !== "running" || word === null) {
     return (
-      <section className="session-intro">
+      <section className="session-intro challenge-run">
         <p role="status" className="session-loading">
           {t("common.loading")}
         </p>

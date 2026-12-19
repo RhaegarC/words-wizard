@@ -54,6 +54,9 @@ export function DictationDetailScreen({
     }
   }, [dictationId])
 
+  const backToDictations = () =>
+    navigate({ id: "settings", tab: "dictations" })
+
   const remove = async () => {
     if (!window.confirm(t("dictationReview.deleteConfirm"))) return
 
@@ -62,7 +65,7 @@ export function DictationDetailScreen({
 
     try {
       await progressProvider.deleteDictation(dictationId)
-      navigate({ id: "settings", tab: "dictations" })
+      backToDictations()
     } catch (caught) {
       console.error("[dictation] Could not delete the record", caught)
       setDeleteError(true)
@@ -73,6 +76,13 @@ export function DictationDetailScreen({
   if (state === "loading") {
     return (
       <section className="word-page">
+        <button
+          type="button"
+          className="dictation-detail-back"
+          onClick={backToDictations}
+        >
+          <span aria-hidden="true">←</span> {t("dictationReview.back")}
+        </button>
         <p role="status" className="session-loading">
           {t("common.loading")}
         </p>
@@ -91,7 +101,7 @@ export function DictationDetailScreen({
         <button
           type="button"
           className="button secondary"
-          onClick={() => navigate({ id: "settings", tab: "dictations" })}
+          onClick={backToDictations}
         >
           {t("dictationReview.back")}
         </button>
@@ -105,6 +115,13 @@ export function DictationDetailScreen({
 
   return (
     <section className="word-page">
+      <button
+        type="button"
+        className="dictation-detail-back"
+        onClick={backToDictations}
+      >
+        <span aria-hidden="true">←</span> {t("dictationReview.back")}
+      </button>
       <header>
         <span className="eyebrow">{date}</span>
         <h2>{title}</h2>
