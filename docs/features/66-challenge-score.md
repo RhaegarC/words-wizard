@@ -1,6 +1,6 @@
 # Feature 66 — Score for Timed Challenge
 
-> Priority: Medium · Mission 10 · **Status: Specced**
+> Priority: Medium · Mission 10 · **Status: In review**
 > Depends on: 53 (timed challenge), 59 (daily tasks/streak), 64 (Profile Challenges tab owns the
 > embedded history list).
 > Blocks: none.
@@ -71,19 +71,19 @@ the clock and can compare runs in my history.
 
 ## Acceptance criteria
 
-- [ ] Live score starts at 100 on the challenge run HUD, adds +10 per correct and subtracts 5 per
+- [x] Live score starts at 100 on the challenge run HUD, adds +10 per correct and subtracts 5 per
       incorrect, updates on each submitted answer, and is floored at 0; the clock and its +5s/−3s
       adjustments remain unchanged.
-- [ ] The summary shows the score: `max(0, 100 + 10×correct − 5×incorrect)` when at least one
+- [x] The summary shows the score: `max(0, 100 + 10×correct − 5×incorrect)` when at least one
       answer was submitted, and **0** for a zero-answer run.
-- [ ] Every challenge history row (including old records) shows the calculated score using the
+- [x] Every challenge history row (including old records) shows the calculated score using the
       same count/zero-answer rule, alongside the existing fields; history paging/API shapes are
       unchanged.
-- [ ] The Challenge landing rules copy mentions the 100 base, +10/−5 score and floor 0 in both
+- [x] The Challenge landing rules copy mentions the 100 base, +10/−5 score and floor 0 in both
       locales; new/updated en and zh keys stay in parity.
-- [ ] No database migration, schema change, commit/history API field, XP/badge/daily-task change,
+- [x] No database migration, schema change, commit/history API field, XP/badge/daily-task change,
       or new Worker setting is introduced.
-- [ ] Unit tests cover the score rule/floors/zero-answer and history display derivation; page
+- [x] Unit tests cover the score rule/floors/zero-answer and history display derivation; page
       typecheck/build guards the run HUD, summary and history wiring.
 
 ## Test plan
@@ -131,3 +131,24 @@ or adding a migration/API field; leaderboards, high-score tracking, rewards or b
 score; using score to change XP, completion, difficulty, game-over or run length; changing the
 word pool/queue, feedback timing, challenge history paging size/order, zero-answer save rules or
 daily-task qualification; changing phrase support.
+
+## Verification
+
+**Unit.** `src/shared/test/challenge.test.ts` covers `CHALLENGE_SCORE_BASE`/`CORRECT`/`INCORRECT`
+(100/+10/−5), `challengeScore` (starts at 100, correct/incorrect combinations, floor 0 including
+large negative totals) and `challengeResultScore` (0 for a zero-answer run vs the live score for
+any answered run). Existing challenge clock/grade/queue/result/cursor tests stay green.
+`src/page/test/domain/challengeCopy.test.ts` covers the new `challenge.scoreLabel`,
+`challenge.ruleScore` and `challenge.rowCounts` score placeholder in both locales while keeping
+the old clock strings free of score values.
+
+**Page/build.** `pnpm exec vitest run shared/test/challenge.test.ts page/test/domain/
+challengeCopy.test.ts` passed (2 files, 30 tests); full `pnpm exec vitest run page/test` and
+`pnpm typecheck`, `pnpm build`, `pnpm build:portal` passed, guarding the run HUD, summary stat,
+landing rule list and Profile Challenges history row wiring. The manual challenge run (live
+score, floor at 0, zero-answer summary/history 0, old history rows) was not run in this
+environment.
+
+**Docs.** `docs/prd/23-PRD-TimedChallenge.md` and `docs/develop/page.md` describe the computed
+score rule, live/summary/history display, zero-answer behavior and no stored score/API change;
+docs/script tests and link checks passed.

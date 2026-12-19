@@ -4,6 +4,9 @@ import { config } from "../config"
 import { createRng } from "../random"
 import {
   CHALLENGE_CORRECT_BONUS_SECONDS,
+  CHALLENGE_SCORE_BASE,
+  CHALLENGE_SCORE_CORRECT,
+  CHALLENGE_SCORE_INCORRECT,
   CHALLENGE_START_SECONDS,
   CHALLENGE_WRONG_PENALTY_SECONDS,
   appendChallengeLetter,
@@ -13,6 +16,8 @@ import {
   challengeEnded,
   challengePool,
   challengeRemainingSeconds,
+  challengeResultScore,
+  challengeScore,
   challengeTypedLetter,
   createChallengeQueue,
   decodeChallengeCursor,
@@ -69,6 +74,31 @@ describe("challenge clock", () => {
     expect(challengeDurationSeconds(1_000, 61_400)).toBe(60)
     expect(challengeDurationSeconds(1_000, 1_000)).toBe(0)
     expect(challengeDurationSeconds(2_000, 1_000)).toBe(0)
+  })
+})
+
+describe("challenge score", () => {
+  it("starts at 100 and adds 10 per correct, subtracts 5 per incorrect, floored at 0", () => {
+    expect(CHALLENGE_SCORE_BASE).toBe(100)
+    expect(CHALLENGE_SCORE_CORRECT).toBe(10)
+    expect(CHALLENGE_SCORE_INCORRECT).toBe(5)
+
+    expect(challengeScore(0, 0)).toBe(100)
+    expect(challengeScore(1, 0)).toBe(110)
+    expect(challengeScore(0, 1)).toBe(95)
+    expect(challengeScore(2, 1)).toBe(115)
+    expect(challengeScore(5, 3)).toBe(135)
+    expect(challengeScore(0, 20)).toBe(0)
+    expect(challengeScore(1, 100)).toBe(0)
+  })
+
+  it("uses the live score for answered runs and 0 for a zero-answer run", () => {
+    expect(challengeResultScore(0, 0)).toBe(0)
+    expect(challengeResultScore(1, 0)).toBe(110)
+    expect(challengeResultScore(0, 1)).toBe(95)
+    expect(challengeResultScore(2, 1)).toBe(115)
+    expect(challengeResultScore(0, 20)).toBe(0)
+    expect(challengeResultScore(1, 100)).toBe(0)
   })
 })
 

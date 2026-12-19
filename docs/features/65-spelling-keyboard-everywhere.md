@@ -1,6 +1,6 @@
 # Feature 65 — Spelling keyboard everywhere
 
-> Priority: Medium · Mission 10 · **Status: In review — [PR #200](https://github.com/RhaegarC/words-wizard/pull/200)**
+> Priority: Medium · Mission 10 · **Status: Done — merged in [PR #200](https://github.com/RhaegarC/words-wizard/pull/200)**
 > Depends on: 07–09 (session engine and progression), 25 (topic exam), 34 (practice hub), 35
 > (topic exam implementation), 45 (Free Practice/random deck scaffolding), 53/54 (timed challenge
 > keyboard), 58 (shared in-app keyboard), 62 (Random Practice).

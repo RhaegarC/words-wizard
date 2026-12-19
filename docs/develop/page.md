@@ -254,16 +254,18 @@ Feature 53 adds the timed spelling game beside dictation:
 
 | Hash | Screen |
 |---|---|
-| `#/session/challenge` | Rules (60s, +5/-3, read once) and Start |
-| `#/session/challenge/run` | Clock, picture/meaning clue, in-app keyboard and feedback |
-| `#/session/challenge/summary` | Correct/incorrect, time played, XP, badges, save state and Done |
+| `#/session/challenge` | Rules (60s, +5/-3, 100-base score, read once) and Start |
+| `#/session/challenge/run` | Clock, live score, picture/meaning clue, in-app keyboard and feedback |
+| `#/session/challenge/summary` | Score, correct/incorrect, time played, XP, badges, save state and Done |
 | `#/settings?tab=challenges` | The owner's history embedded in Profile, 10 per page with lazy Load more |
 
 `ChallengeProvider` (`src/page/challenge/`) wraps the three session routes, keyed by
 `profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
 (`challengePool`) and creates the shuffled cycle queue (`createChallengeQueue`). The pure rules live
 in `src/shared/challenge.ts`: the clock deltas (`CHALLENGE_START_SECONDS`,
-`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`),
+`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), the feature 66 score
+constants/helpers (`CHALLENGE_SCORE_BASE = 100`, `CHALLENGE_SCORE_CORRECT = 10`,
+`CHALLENGE_SCORE_INCORRECT = 5`, `challengeScore`, `challengeResultScore`),
 `formatChallengeClock`, `gradeChallengeAnswer`, `buildChallengeResult`,
 `challengeDurationSeconds`, and the keyset cursor. The shared spelling-input helpers live in
 `src/shared/spellingInput.ts` (`appendSpellingLetter`, `removeSpellingLetter`,
@@ -276,7 +278,12 @@ rows, Backspace and the challenge's Check key and edits the provider's same `inp
 Pointer presses on the keys keep focus on the field; `useSpellingKeys`
 (`src/page/components/useSpellingKeys.ts`) handles hardware letters, Backspace and Enter
 (Ctrl/Meta/Alt are ignored). The keyboard labels are `common.keyboardLabel` and
-`common.backspace`; the confirm key's label comes from the screen.
+`common.backspace`; the confirm key's label comes from the screen. The run HUD shows the live
+`challengeScore(correctCount, incorrectCount)` (starting at 100, +10 correct, −5 incorrect, floor
+0) beside the clock; `ChallengeSummaryScreen` and each `ChallengeHistory` row use
+`challengeResultScore` so a zero-answer timeout shows 0 while the live HUD still starts at 100.
+The score is computed from counts only — no API/schema/commit field or persisted column — so old
+history rows also show their calculated score.
 
 ## Topic Exam part keyboard
 

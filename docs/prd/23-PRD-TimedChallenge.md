@@ -22,7 +22,9 @@
   seconds, a wrong one subtracts 3 (no cap), the counts increment, and feedback shows the outcome
   and the correct spelling for about 1.5 seconds while the next word loads and the clock runs. The
   run ends when the deadline is reached; a submit racing the end is ignored. A TTS failure is
-  non-fatal and never replayed.
+  non-fatal and never replayed. Separately from the clock, the run HUD shows a live **score**
+  starting at 100: +10 per correct answer, −5 per incorrect answer, floored at 0 (a wrong answer
+  at 0 keeps it at 0). The landing rules list the score rule beside the 60s/+5/−3 rules.
 - **Accounting:** a normal practice session with `kind = 'challenge'`. Each appearance is one
   attempt for the standard scheduler; +2 XP per correct spelling, the normal +5 completion bonus
   and the one-off +10 mastery bonus still apply; the standard profile commit updates XP,
@@ -30,12 +32,17 @@
   feed badges. It never introduces a word, changes the topic or unlocks a pack. Every completed run
   with at least one submitted answer counts fully, with no daily limit. A timeout with zero
   submitted answers saves a history row only — no profile, progress or metric change. Leaving
-  mid-run discards the run.
+  mid-run discards the run. The score is computed from the correct/incorrect counts — it is not
+  stored, sent to the Worker or included in the commit/history payloads, and changes no XP,
+  badges, daily-task or streak behavior. A run with at least one answer shows
+  `max(0, 100 + 10×correct − 5×incorrect)` on its summary; a zero-answer timeout summary shows 0.
 - **History:** the owner's `challenge_sessions` rows, newest first, 10 per page with **Load more**,
-  embedded in the Profile **Challenges** tab and loaded lazily when the tab opens: date, correct
-  count, incorrect count, time played and XP earned. Only counts and times are stored — no words
-  or typed answers. History cascades with the account; there is no staff read and no per-record
-  delete.
+  embedded in the Profile **Challenges** tab and loaded lazily when the tab opens: date, computed
+  score, correct count, incorrect count, time played and XP earned. The row score uses the same
+  rule (`max(0, 100 + 10×correct − 5×incorrect)` when at least one answer, 0 for zero-answer
+  rows) and is calculated for old records too. Only counts and times are stored — no score
+  column, words or typed answers. History cascades with the account; there is no staff read and
+  no per-record delete.
 
 ## Daily task
 
