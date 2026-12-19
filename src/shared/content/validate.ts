@@ -1,4 +1,10 @@
 import { STAGE_IDS, type Word } from "../types"
+import {
+  headwordKey,
+  isPhraseHeadword,
+  isValidHeadword,
+  normaliseHeadword,
+} from "../headword"
 
 import type {
   ContentBundle,
@@ -49,7 +55,7 @@ export function validateContent(
   const allowlist =
     options.allowlist === undefined
       ? undefined
-      : new Set(options.allowlist.map((word) => word.toLowerCase()))
+      : new Set(options.allowlist.map((word) => headwordKey(word)))
   const forbiddenTerms = options.forbiddenTerms ?? []
 
   const add = (
@@ -93,7 +99,7 @@ export function validateContent(
   const textSeen = new Map<string, string>()
 
   for (const word of bundle.words) {
-    const key = word.text.trim().toLowerCase()
+    const key = headwordKey(word.text)
     const firstId = textSeen.get(key)
 
     if (firstId !== undefined) {
@@ -228,6 +234,15 @@ export function validateContent(
       }
     }
 
+    if (word.text.trim() !== "" && !isValidHeadword(word.text)) {
+      error(
+        "word-invalid-headword",
+        "words",
+        word.id,
+        `Word "${word.id}" headword "${word.text}" is not a valid word or phrase.`,
+      )
+    }
+
     if (word.image !== null && !ABSOLUTE_URL.test(word.image)) {
       error(
         "image-url",
@@ -277,7 +292,11 @@ export function validateContent(
       }
     }
 
-    if (allowlist !== undefined && !allowlist.has(word.text.trim().toLowerCase())) {
+    if (
+      allowlist !== undefined &&
+      !isPhraseHeadword(word.text) &&
+      !allowlist.has(headwordKey(word.text))
+    ) {
       add(
         "word-not-in-allowlist",
         editorial,
@@ -440,10 +459,18 @@ function hasAbstract(words: readonly Word[]): boolean {
   return words.some((word) => word.tags.includes("abstract"))
 }
 
-/** Case-insensitive match on a word boundary, so "build" does not match
- * "building" and a forbidden term does not match inside a longer word. */
+/** Case-insensitive match on word boundaries; spaces in a phrase may be any
+ * whitespace run. "build" does not match "building", and "New Zealand" needs
+ * the whole phrase. */
 export function containsTerm(text: string, term: string): boolean {
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const normalised = normaliseHeadword(term)
 
-  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i").test(text)
+  if (normalised === "") return false
+
+  const escaped = normalised
+    .split(" ")
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("\\s+")
+
+  return new RegExp(`(^|[^a-z0-9])${escaped}(?=[^a-z0-9]|$)`, "i").test(text)
 }

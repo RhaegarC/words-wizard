@@ -4,6 +4,8 @@
  * server's part boundaries and the same normalization for immediate feedback.
  */
 
+import { normaliseSpellingAnswer } from "./spellingInput"
+
 /** A part must hold strictly fewer than 50 words. */
 export const MAX_EXAM_PART_WORDS = 49
 export const MAX_EXAM_ANSWERS = MAX_EXAM_PART_WORDS
@@ -108,7 +110,7 @@ export function buildExamParts(wordIds: readonly string[]): ExamPart[] {
 
 /** Trim, case-fold and collapse runs of whitespace; nothing else changes. */
 export function normalizeSpelling(value: string): string {
-  return value.trim().toLocaleLowerCase("en").replace(/\s+/g, " ")
+  return normaliseSpellingAnswer(value)
 }
 
 /**

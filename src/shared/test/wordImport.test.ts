@@ -33,13 +33,13 @@ function word(
 }
 
 describe("previewWordImport", () => {
-  it("splits on spaces, commas, slashes and newlines and normalises case", () => {
+  it("splits on explicit separators and preserves typed case", () => {
     const preview = previewWordImport(
       "  Apple, banana / CHERRY\napple  ",
       [],
     )
 
-    expect(preview.words).toEqual(["apple", "banana", "cherry"])
+    expect(preview.words).toEqual(["Apple", "banana", "CHERRY"])
     expect(preview.duplicateInput).toEqual(["apple"])
     expect(preview.invalidTokens).toEqual([])
     expect(preview.skippedExisting).toEqual([])
@@ -53,8 +53,59 @@ describe("previewWordImport", () => {
     )
 
     expect(preview.words).toEqual(["banana", "pear"])
-    expect(preview.skippedExisting).toEqual(["apple", "brave"])
+    expect(preview.skippedExisting).toEqual(["apple", "BRAVE"])
     expect(preview.invalidTokens).toEqual(["123", "banana?"])
+  })
+
+  it("keeps spaces inside phrases when explicit separators are present", () => {
+    const preview = previewWordImport(
+      "New Zealand, Eiffel Tower / ice cream\napple",
+      [],
+    )
+
+    expect(preview.words).toEqual([
+      "New Zealand",
+      "Eiffel Tower",
+      "ice cream",
+      "apple",
+    ])
+    expect(preview.invalidTokens).toEqual([])
+  })
+
+  it("falls back to whitespace splitting only with no explicit separator", () => {
+    expect(previewWordImport("apple banana cherry", []).words).toEqual([
+      "apple",
+      "banana",
+      "cherry",
+    ])
+    expect(previewWordImport("New Zealand\nEiffel Tower", []).words).toEqual([
+      "New Zealand",
+      "Eiffel Tower",
+    ])
+  })
+
+  it("normalises duplicate and existing phrase headwords case-insensitively", () => {
+    const preview = previewWordImport(
+      "new zealand, New  Zealand",
+      ["New Zealand"],
+    )
+
+    expect(preview.words).toEqual([])
+    expect(preview.skippedExisting).toEqual(["new zealand"])
+    expect(preview.duplicateInput).toEqual(["New Zealand"])
+  })
+
+  it("reports phrases that break the headword shape as invalid", () => {
+    const preview = previewWordImport(
+      "New Zealand 2, One Two Three Four Five Six",
+      [],
+    )
+
+    expect(preview.words).toEqual([])
+    expect(preview.invalidTokens).toEqual([
+      "New Zealand 2",
+      "One Two Three Four Five Six",
+    ])
   })
 
   it("caps new words at 200 without counting skipped/invalid/duplicate tokens", () => {
@@ -86,7 +137,7 @@ describe("previewWordImport", () => {
     )
 
     expect(preview.words).toEqual(["banana", "carrot"])
-    expect(preview.skippedExisting).toEqual(["apple"])
+    expect(preview.skippedExisting).toEqual(["Apple"])
     expect(preview.duplicateInput).toEqual(["apple"])
   })
 

@@ -1,3 +1,5 @@
+import { normaliseSpellingAnswer } from "@shared/spellingInput"
+
 import type {
   ExerciseAnswer,
   ExerciseModule,
@@ -26,15 +28,13 @@ export const spellingBuilder: ExerciseModule<SpellingExercise> = {
       return false
     }
 
-    const typed = answer.answer.trim()
+    const typed = normaliseSpellingAnswer(answer.answer)
 
     if (typed === "") {
       return false
     }
 
-    return (
-      typed.toLowerCase() === exercise.answer.trim().toLowerCase()
-    )
+    return typed === normaliseSpellingAnswer(exercise.answer)
   },
 
   hint1(exercise: SpellingExercise) {

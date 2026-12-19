@@ -2169,6 +2169,12 @@ a:focus-visible,
   font-size: 15px;
 }
 
+.spelling-key-space {
+  flex-grow: 1.8;
+  max-width: 260px;
+  font-size: 14px;
+}
+
 .spelling-key-submit:active {
   background: var(--dark-purple);
 }

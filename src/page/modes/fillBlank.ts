@@ -1,3 +1,4 @@
+import { isPhraseHeadword, normaliseHeadword } from "@shared/headword"
 import type { Word } from "@shared/types"
 
 import { buildOptions, rngFor } from "./options"
@@ -101,13 +102,20 @@ export function extractBlank(
   sentence: string,
   word: string,
 ): { before: string; after: string } | null {
-  if (word === "") {
+  const target = normaliseHeadword(word)
+
+  if (target === "") {
     return null
   }
 
-  const escaped = boundaryForms(word)
-    .map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("|")
+  const escaped = isPhraseHeadword(target)
+    ? target
+        .split(" ")
+        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join("\\s+")
+    : boundaryForms(target)
+        .map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join("|")
   const match = new RegExp(
     `(^|[^a-zA-Z0-9])(${escaped})(?=[^a-zA-Z0-9]|$)`,
     "i",

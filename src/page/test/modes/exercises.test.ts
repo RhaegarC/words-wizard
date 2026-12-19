@@ -344,6 +344,39 @@ describe("spelling builder", () => {
     ).toBe(false)
   })
 
+  it("accepts a phrase answer with case and inner spaces normalised", () => {
+    const target = makeWord("w-nz", { text: "New Zealand" })
+    const exercise = buildExercise(
+      "spellingBuilder",
+      context(target, wordSet(target, 3)),
+    )
+
+    expect(
+      checkAnswer("spellingBuilder", exercise, {
+        kind: "spelling",
+        answer: "  new   zealand ",
+      }),
+    ).toBe(true)
+    expect(
+      checkAnswer("spellingBuilder", exercise, {
+        kind: "spelling",
+        answer: "NEW ZEALAND",
+      }),
+    ).toBe(true)
+    expect(
+      checkAnswer("spellingBuilder", exercise, {
+        kind: "spelling",
+        answer: "newzealand",
+      }),
+    ).toBe(false)
+    expect(
+      checkAnswer("spellingBuilder", exercise, {
+        kind: "spelling",
+        answer: "new zeland",
+      }),
+    ).toBe(false)
+  })
+
   it("is deterministic for the same seed without random distractors", () => {
     const target = makeWord("cat", { text: "cat" })
     const words = wordSet(target, 3)
@@ -389,6 +422,39 @@ describe("fill the blank", () => {
 
   it("does not match a plural buried inside a longer word", () => {
     expect(extractBlank("Her eyesight is good.", "eye")).toBeNull()
+  })
+
+  it("blanks a whole phrase case-insensitively with flexible spaces", () => {
+    expect(extractBlank("I want to visit New Zealand.", "New Zealand")).toEqual({
+      before: "I want to visit ",
+      after: ".",
+    })
+    expect(
+      extractBlank("I want to visit new   zealand, please.", "New Zealand"),
+    ).toEqual({
+      before: "I want to visit ",
+      after: ", please.",
+    })
+    expect(extractBlank("I saw New Zealanders.", "New Zealand")).toBeNull()
+    expect(extractBlank("Two New Zealands.", "New Zealand")).toBeNull()
+  })
+
+  it("builds a fill-blank exercise for a phrase example", () => {
+    const target = makeWord("nz", {
+      text: "New Zealand",
+      examples: [{ en: "I want to visit New Zealand.", zh: "我想去新西兰。" }],
+    })
+    const exercise = buildExercise(
+      "fillBlank",
+      context(target, wordSet(target, 5)),
+    )
+
+    if (exercise.mode !== "fillBlank") {
+      throw new Error("expected a fill-blank exercise")
+    }
+
+    expect(exercise.before).toBe("I want to visit ")
+    expect(exercise.after).toBe(".")
   })
 
   it("builds the exercise for a plural example instead of throwing", () => {

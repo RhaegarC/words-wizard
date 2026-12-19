@@ -103,9 +103,10 @@ describe("challenge score", () => {
 })
 
 describe("challenge keyboard editing", () => {
-  it("appends a lowercase letter to the answer", () => {
+  it("appends a lowercase letter or a space to the answer", () => {
     expect(appendChallengeLetter("", "a")).toBe("a")
     expect(appendChallengeLetter("ap", "P")).toBe("app")
+    expect(appendChallengeLetter("New", " ")).toBe("New ")
   })
 
   it("removes the last character and keeps an empty answer empty", () => {
@@ -114,13 +115,13 @@ describe("challenge keyboard editing", () => {
     expect(removeChallengeLetter("")).toBe("")
   })
 
-  it("maps physical keyboard letters to lowercase and rejects other keys", () => {
+  it("maps physical keyboard letters to lowercase, keeps space, and rejects other keys", () => {
     expect(challengeTypedLetter("a")).toBe("a")
     expect(challengeTypedLetter("Z")).toBe("z")
+    expect(challengeTypedLetter(" ")).toBe(" ")
     expect(challengeTypedLetter("Enter")).toBeNull()
     expect(challengeTypedLetter("Backspace")).toBeNull()
     expect(challengeTypedLetter("1")).toBeNull()
-    expect(challengeTypedLetter(" ")).toBeNull()
   })
 })
 
@@ -129,6 +130,15 @@ describe("gradeChallengeAnswer", () => {
     expect(gradeChallengeAnswer("  APPLE ", "apple")).toBe("correct")
     expect(gradeChallengeAnswer("Apple", "apple")).toBe("correct")
     expect(gradeChallengeAnswer("apple", "Apple")).toBe("correct")
+  })
+
+  it("accepts a phrase with case and extra inner spaces ignored", () => {
+    expect(gradeChallengeAnswer("  new   zealand ", "New Zealand")).toBe(
+      "correct",
+    )
+    expect(gradeChallengeAnswer("NEW ZEALAND", "New Zealand")).toBe("correct")
+    expect(gradeChallengeAnswer("newzealand", "New Zealand")).toBe("incorrect")
+    expect(gradeChallengeAnswer("new zeland", "New Zealand")).toBe("incorrect")
   })
 
   it("treats an empty or whitespace submit as nothing", () => {

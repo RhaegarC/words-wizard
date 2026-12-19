@@ -16,11 +16,12 @@ into parts of **fewer than 50 words**, as evenly as possible (for example 60 →
 are taken in order. A passed part stays passed; a reload resumes at the next unpassed part.
 
 **Attempt.** The child types the spelling once, with no letter tiles, hints or reveal, using the
-same in-app spelling keyboard as the timed challenge (no system keyboard). Any wrong
-submission fails the part immediately. The fail screen shows the missed word and its correct
-spelling, then offers Retake; the part restarts from its first word, while earlier parts stay
-passed. The server compares the answer and stores only the pass/fail result and the missed word
-id, never the typed spelling.
+same in-app spelling keyboard as the timed challenge (letters, Space, Backspace, Check; no system
+keyboard). Answers for a word or a phrase are matched trimmed, case-insensitively and with
+whitespace normalised. Any wrong submission fails the part immediately. The fail screen shows the
+missed word and its correct spelling, then offers Retake; the part restarts from its first word,
+while earlier parts stay passed. The server compares the answer and stores only the pass/fail
+result and the missed word id, never the typed spelling.
 
 **Accounting.** The exam is assessment only: it changes no progress, strength, next-review date,
 XP, streak, `completedSessions`, Care Token state or `lastPracticeAt`.

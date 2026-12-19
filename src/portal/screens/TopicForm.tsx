@@ -324,8 +324,11 @@ export function TopicForm({
           <Panel>
             <h2 className="text-sm font-extrabold">Import words (optional)</h2>
             <p className="mt-1 text-xs text-[var(--admin-muted)]">
-              Paste words separated by spaces, commas or /. New words are saved
-              as empty draft words in packs of the size below (default 5).
+              Paste words or phrases separated by new lines, commas, semicolons
+              or /. A phrase keeps its spaces inside a headword (e.g. “New
+              Zealand”); with none of those separators, words split on spaces.
+              New words are saved as empty draft words in packs of the size
+              below (default 5).
             </p>
             <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
               <FormField label="Word list">
@@ -334,7 +337,7 @@ export function TopicForm({
                   rows={4}
                   value={importText}
                   onChange={(event) => changeImport(event.target.value)}
-                  placeholder="apple, banana / cherry"
+                  placeholder={"apple, New Zealand\nbanana / Eiffel Tower"}
                 />
               </FormField>
               <FormField

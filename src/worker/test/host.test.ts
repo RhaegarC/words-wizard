@@ -47,12 +47,12 @@ INSERT INTO packs (id, topic_id, title, title_zh, sort_order, created_at, update
   ('p-under-archived', 't-archived', 'Hidden pack', '隐藏包', 1, 0, 0, NULL);
 
 INSERT INTO words (id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, image, emoji, level, tags, created_at, updated_at, archived_at) VALUES
-  ('w1', 'w1', '/w1/', 'noun', 'm1', 'm1', 'd1', 'd1', '[{"en":"I see w1.","zh":"我看到 w1。"}]', NULL, NULL, 1, '["abstract"]', 0, 0, NULL),
-  ('w2', 'w2', '/w2/', 'noun', 'm2', 'm2', 'd2', 'd2', '[{"en":"I see w2.","zh":"我看到 w2。"}]', NULL, NULL, 1, '["abstract"]', 0, 0, NULL),
-  ('w3', 'w3', '/w3/', 'noun', 'm3', 'm3', 'd3', 'd3', '[{"en":"I see w3.","zh":"我看到 w3。"}]', NULL, NULL, 1, '["abstract"]', 0, 0, NULL),
-  ('w4', 'w4', '/w4/', 'noun', 'm4', 'm4', 'd4', 'd4', '[{"en":"I see w4.","zh":"我看到 w4。"}]', 'https://images.example.test/w4.webp', '🅰️', 2, '["abstract"]', 0, 0, NULL),
-  ('w-archived', 'w-archived', '/wa/', 'noun', 'ma', 'ma', 'da', 'da', '[{"en":"I see it.","zh":"我看到它。"}]', NULL, NULL, 1, '[]', 0, 0, 1),
-  ('w-unserved', 'w-unserved', '/wu/', 'noun', 'mu', 'mu', 'du', 'du', '[{"en":"I see it.","zh":"我看到它。"}]', NULL, NULL, 1, '[]', 0, 0, NULL);
+  ('w1', 'one', '/w1/', 'noun', 'm1', 'm1', 'd1', 'd1', '[{"en":"I see one.","zh":"我看到一。"}]', NULL, NULL, 1, '["abstract"]', 0, 0, NULL),
+  ('w2', 'two', '/w2/', 'noun', 'm2', 'm2', 'd2', 'd2', '[{"en":"I see two.","zh":"我看到二。"}]', NULL, NULL, 1, '["abstract"]', 0, 0, NULL),
+  ('w3', 'three', '/w3/', 'noun', 'm3', 'm3', 'd3', 'd3', '[{"en":"I see three.","zh":"我看到三。"}]', NULL, NULL, 1, '["abstract"]', 0, 0, NULL),
+  ('w4', 'four', '/w4/', 'noun', 'm4', 'm4', 'd4', 'd4', '[{"en":"I see four.","zh":"我看到四。"}]', 'https://images.example.test/w4.webp', '🅰️', 2, '["abstract"]', 0, 0, NULL),
+  ('w-archived', 'archived', '/wa/', 'noun', 'ma', 'ma', 'da', 'da', '[{"en":"I see archived.","zh":"我看到已归档。"}]', NULL, NULL, 1, '[]', 0, 0, 1),
+  ('w-unserved', 'unserved', '/wu/', 'noun', 'mu', 'mu', 'du', 'du', '[{"en":"I see unserved.","zh":"我看到未提供。"}]', NULL, NULL, 1, '[]', 0, 0, NULL);
 
 INSERT INTO pack_words (pack_id, word_id, position) VALUES
   ('p1', 'w2', 2),

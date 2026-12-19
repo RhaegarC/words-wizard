@@ -1,6 +1,6 @@
 # Feature 68 — Phrase support
 
-> Priority: Medium · Mission 11 · **Status: Specced**
+> Priority: Medium · Mission 11 · **Status: Implemented**
 > Depends on: 07–09 (session engine and modes), 29–31 (admin content writes and validation), 42
 > (dictation/TTS), 53 (timed challenge), 61 and 63 (words import and draft topics), 65 (shared
 > spelling keyboard).
@@ -112,20 +112,20 @@ accordingly.
 
 ## Acceptance criteria
 
-- [ ] A headword of one to five words, each letters with internal apostrophes/hyphens, up to 60
+- [x] A headword of one to five words, each letters with internal apostrophes/hyphens, up to 60
       characters, is accepted by import, manual Word entry, admin writes and content validation;
       invalid shapes are rejected; casing is preserved for display and compared
       case-insensitively with collapsed spaces.
-- [ ] Paste import splits on newline/comma/semicolon/slash when any appears, otherwise on
+- [x] Paste import splits on newline/comma/semicolon/slash when any appears, otherwise on
       whitespace; phrases containing spaces import as one headword and keep their typed casing.
-- [ ] The first English example must contain the exact phrase (normalised); the allowlist check is
+- [x] The first English example must contain the exact phrase (normalised); the allowlist check is
       skipped for multi-word headwords.
-- [ ] Every practice mode, dictation/TTS, the challenge and the exam accept a phrase headword.
-- [ ] The shared in-app keyboard always includes a working Space key and hardware space input works;
+- [x] Every practice mode, dictation/TTS, the challenge and the exam accept a phrase headword.
+- [x] The shared in-app keyboard always includes a working Space key and hardware space input works;
       session spelling, challenge and exam answer matching trims, case-folds and collapses inner
       spaces.
-- [ ] Fill-blank blanks the whole phrase; single-word plural handling is unchanged.
-- [ ] Existing single-word content and behaviour stay green; both locales cover the new copy and
+- [x] Fill-blank blanks the whole phrase; single-word plural handling is unchanged.
+- [x] Existing single-word content and behaviour stay green; both locales cover the new copy and
       validation messages; no schema/API data change.
 
 ## Test plan
@@ -145,6 +145,26 @@ accordingly.
 - **Manual** — import `New Zealand, Eiffel Tower` and a newline list, create a phrase manually,
       complete a session, dictation, challenge and exam with a phrase, typing spaces with the
       on-screen and hardware keyboards.
+
+## Verification
+
+2026-12-19 — `pnpm test`: 115 files passed, 1 skipped; 1493 tests passed, 5 skipped (the
+credential-gated remote tier). `pnpm typecheck` passed.
+
+New coverage: `shared/test/headword.test.ts` (shape, length, word count, casing and keys);
+`shared/test/wordImport.test.ts` (explicit-separator vs whitespace splitting, phrase tokens,
+preserved case, normalised duplicates/invalid phrases); `shared/test/content/validate.test.ts`
+(phrase acceptance, skipped allowlist, exact-phrase example, invalid headword, normalised
+duplicate); `shared/test/adminWrite.test.ts` (phrase create/patch normalisation, invalid headword,
+normalised uniqueness); `shared/test/spellingInput.test.ts` and `shared/test/challenge.test.ts`
+(space key/typing and whitespace-normalised matching); `page/test/modes/exercises.test.ts`
+(phrase spelling matching and fill-blank extraction); `worker/test/admin.test.ts` (host: phrase
+create, normalised duplicate 409, malformed 422); `page/test/domain/spellingKeyboardCopy.test.ts`
+(Space key copy). Existing admin/host fixtures were corrected to valid alphabetic headwords.
+
+The absence of a DOM renderer means the keyboard Space button and portal forms are guarded by
+typecheck/build; manual checks remain: import `New Zealand, Eiffel Tower` and a newline list,
+create a phrase manually, and run a session, dictation, challenge and exam with spaces.
 
 ## Documentation impact
 
