@@ -9,6 +9,8 @@ import { TopicsList } from "../screens/TopicsList"
 import type { ScreenProps } from "../screens/types"
 import { WordForm } from "../screens/WordForm"
 import { Words } from "../screens/Words"
+import { ShopItemForm } from "../screens/ShopItemForm"
+import { ShopItems } from "../screens/ShopItems"
 
 /**
  * Chooses the screen for the current hash route. The key is the route href,
@@ -44,5 +46,10 @@ function screenFor(props: ScreenProps) {
     case "dictationChild":
     case "dictationRecord":
       return <Dictations {...props} />
+    case "shop":
+      return <ShopItems {...props} />
+    case "shopNew":
+    case "shopItem":
+      return <ShopItemForm {...props} />
   }
 }

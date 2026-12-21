@@ -12,7 +12,7 @@ import { useRouter } from "../router/RouterContext"
 import type { Route } from "../router/routes"
 import { hidesProfileChip, isCompactPracticeRoute } from "./chrome"
 
-type NavId = "home" | "session" | "words" | "character"
+type NavId = "home" | "session" | "words" | "shop" | "character"
 
 type NavItem = {
   id: NavId
@@ -39,6 +39,12 @@ const NAV: readonly NavItem[] = [
     route: { id: "words", tab: "collection" },
     label: "home.myWords",
     icon: "book",
+  },
+  {
+    id: "shop",
+    route: { id: "shop", tab: "shop" },
+    label: "common.screen.shop",
+    icon: "gift",
   },
   {
     id: "character",
@@ -68,6 +74,8 @@ function activeNav(route: Route): NavId | null {
     case "words":
     case "word-detail":
       return "words"
+    case "shop":
+      return "shop"
     case "character":
       return "character"
     default:

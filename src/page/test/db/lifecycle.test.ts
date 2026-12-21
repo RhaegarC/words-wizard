@@ -10,6 +10,7 @@ const PROFILE: Profile = {
   avatar: "luma",
   currentTopicId: "craft-and-build",
   xp: 120,
+  coins: 0,
   createdAt: 1_759_000_000_000,
   lastPracticeAt: 1_759_500_000_000,
   lastWakeAt: null,

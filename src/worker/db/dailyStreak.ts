@@ -6,10 +6,10 @@ import { readDayFacts } from "./dailyTasks"
 import type { D1Database, D1PreparedStatement } from "./d1"
 
 /**
- * Feature 60. When an activity is saved, check only that activity's own UTC+8
- * day (including the row being saved) for all three daily tasks. If the day
- * is complete, compute the next streak with the pure helper; the caller puts
- * the returned update statement in the same D1 batch as the activity write.
+ * Feature 60/72. When an activity is saved, check only that activity's own
+ * UTC+8 day (including the row being saved) for all three daily tasks. If the
+ * day is complete, compute the next streak and the coin-award day; callers put
+ * the returned statements in the same D1 batch as the activity write.
  */
 export interface ActivityContribution {
   daily?: boolean
@@ -18,14 +18,20 @@ export interface ActivityContribution {
   challenge?: boolean
 }
 
-export async function streakUpdateForActivity(
+export interface DailyCompletion {
+  readonly streakNext: DailyStreakState | null
+  /** Set when the day is fully complete; the unique ledger makes it one coin. */
+  readonly awardDay: string | null
+}
+
+export async function dailyCompletionForActivity(
   db: D1Database,
   oid: string,
   currentTopicId: string | null,
   current: DailyStreakState,
   activityAt: number,
   activity: ActivityContribution,
-): Promise<DailyStreakState | null> {
+): Promise<DailyCompletion> {
   const facts = await readDayFacts(db, oid, currentTopicId, activityAt)
   const tasks = buildDailyTasks({
     now: activityAt,
@@ -36,15 +42,39 @@ export async function streakUpdateForActivity(
     noNewWords: facts.noNewWords,
   })
 
-  if (!tasks.done) return null
+  if (!tasks.done) return { streakNext: null, awardDay: null }
 
   const next = advanceDailyStreak(current, tasks.day)
+  const changed =
+    next.count !== current.count ||
+    next.best !== current.best ||
+    next.lastDate !== current.lastDate
 
-  return next.count === current.count &&
-    next.best === current.best &&
-    next.lastDate === current.lastDate
-    ? null
-    : next
+  return {
+    streakNext: changed ? next : null,
+    awardDay: tasks.day,
+  }
+}
+
+/** Feature 60 compatibility wrapper for callers that only need the streak. */
+export async function streakUpdateForActivity(
+  db: D1Database,
+  oid: string,
+  currentTopicId: string | null,
+  current: DailyStreakState,
+  activityAt: number,
+  activity: ActivityContribution,
+): Promise<DailyStreakState | null> {
+  return (
+    await dailyCompletionForActivity(
+      db,
+      oid,
+      currentTopicId,
+      current,
+      activityAt,
+      activity,
+    )
+  ).streakNext
 }
 
 export function streakUpdateStatement(
@@ -63,4 +93,69 @@ export function streakUpdateStatement(
         WHERE user_id = ?${guard}`,
     )
     .bind(next.count, next.best, next.lastDate, oid)
+}
+
+/**
+ * The unique `(user_id, day)` ledger insert makes the earning idempotent; the
+ * guarded profile increment runs only when that insert actually added a row.
+ */
+export function coinAwardStatements(
+  db: D1Database,
+  oid: string,
+  day: string,
+  now: number,
+  options: { requirePreviousChange?: boolean } = {},
+): D1PreparedStatement[] {
+  const insert = options.requirePreviousChange
+    ? db
+        .prepare(
+          `INSERT OR IGNORE INTO coin_awards (user_id, day, amount, awarded_at)
+           SELECT ?, ?, 1, ? WHERE changes() = 1`,
+        )
+        .bind(oid, day, now)
+    : db
+        .prepare(
+          `INSERT OR IGNORE INTO coin_awards (user_id, day, amount, awarded_at)
+           VALUES (?, ?, 1, ?)`,
+        )
+        .bind(oid, day, now)
+
+  return [
+    insert,
+    db
+      .prepare(
+        `UPDATE profiles SET coins = coins + 1
+          WHERE user_id = ? AND changes() = 1`,
+      )
+      .bind(oid),
+  ]
+}
+
+export function dailyUpdateStatements(
+  db: D1Database,
+  oid: string,
+  completion: DailyCompletion,
+  now: number,
+  options: { requirePreviousChange?: boolean } = {},
+): D1PreparedStatement[] {
+  const statements: D1PreparedStatement[] = []
+
+  if (completion.streakNext !== null) {
+    statements.push(
+      streakUpdateStatement(db, oid, completion.streakNext, options),
+    )
+  }
+  if (completion.awardDay !== null) {
+    statements.push(
+      ...coinAwardStatements(
+        db,
+        oid,
+        completion.awardDay,
+        now,
+        options,
+      ),
+    )
+  }
+
+  return statements
 }

@@ -7,7 +7,7 @@ import { spendOnFreeze, spendOnQuickWake } from "../../shared/character"
 import { effectiveDailyStreak } from "../../shared/dailyStreak"
 import { utc8DayKey } from "../../shared/dailyTasks"
 import { deriveStage } from "../../shared/progression"
-import { streakUpdateForActivity, streakUpdateStatement } from "./dailyStreak"
+import { dailyCompletionForActivity, dailyUpdateStatements } from "./dailyStreak"
 import type {
   CareAction,
   MeResponse,
@@ -79,6 +79,7 @@ export interface ProfileRow {
   avatar: string
   current_topic_id: string | null
   xp: number
+  coins: number
   created_at: number
   last_practice_at: number
   last_wake_at: number | null
@@ -163,6 +164,7 @@ export function toServerProfile(
     avatar: row.avatar,
     currentTopicId: row.current_topic_id,
     xp: row.xp,
+    coins: row.coins,
     createdAt: row.created_at,
     lastPracticeAt: row.last_practice_at,
     lastWakeAt: row.last_wake_at,
@@ -312,8 +314,8 @@ export async function readProfile(
 ): Promise<ProfileRow | null> {
   return db
     .prepare(
-      `SELECT user_id, character_name, avatar, current_topic_id, xp, created_at,
-              last_practice_at, last_wake_at, frozen_days, care_tokens,
+      `SELECT user_id, character_name, avatar, current_topic_id, xp, coins,
+              created_at, last_practice_at, last_wake_at, frozen_days, care_tokens,
               sessions_since_last_token, completed_sessions, daily_streak_count,
               daily_best_streak, daily_last_complete_date, last_monthly_review_at,
               locale, role, user_avatar_key
@@ -733,9 +735,9 @@ export async function commitSession(
     throw new UnknownPackWordError()
   }
 
-  const streakNext =
+  const dailyCompletion =
     payload.session.kind === "daily" || payload.session.kind === "free"
-      ? await streakUpdateForActivity(
+      ? await dailyCompletionForActivity(
           db,
           oid,
           profile.current_topic_id,
@@ -772,8 +774,10 @@ export async function commitSession(
     profileCommitStatement(db, oid, payload.profile),
   ]
 
-  if (streakNext !== null) {
-    statements.push(streakUpdateStatement(db, oid, streakNext))
+  if (dailyCompletion !== null) {
+    statements.push(
+      ...dailyUpdateStatements(db, oid, dailyCompletion, now),
+    )
   }
 
   statements.push(...progressStatements(db, oid, payload.progress))
@@ -878,8 +882,8 @@ export async function commitChallenge(
   }
 
   const sessionXp = hasAnswers ? payload.session.xpEarned : 0
-  const streakNext = hasAnswers
-    ? await streakUpdateForActivity(
+  const dailyCompletion = hasAnswers
+    ? await dailyCompletionForActivity(
         db,
         oid,
         profile.current_topic_id,
@@ -929,8 +933,10 @@ export async function commitChallenge(
 
   if (hasAnswers) {
     statements.push(profileCommitStatement(db, oid, payload.profile))
-    if (streakNext !== null) {
-      statements.push(streakUpdateStatement(db, oid, streakNext))
+    if (dailyCompletion !== null) {
+      statements.push(
+        ...dailyUpdateStatements(db, oid, dailyCompletion, now),
+      )
     }
 
     statements.push(...progressStatements(db, oid, payload.progress))

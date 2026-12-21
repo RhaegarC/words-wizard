@@ -189,10 +189,13 @@ export const profiles = sqliteTable(
       .default("user"),
     /** R2 key of the uploaded photo; null until one exists. */
     userAvatarKey: text("user_avatar_key"),
+    /** Feature 72: separate classroom-reward coins, never the XP wallet. */
+    coins: integer("coins").notNull().default(0),
   },
   (table) => [
     check("profiles_locale", sql`${table.locale} IN ('en', 'zh')`),
     check("profiles_role", sql`${table.role} IN ('user', 'teacher', 'admin')`),
+    check("profiles_coins", sql`${table.coins} >= 0`),
   ],
 )
 
@@ -452,5 +455,74 @@ export const challengeSessions = sqliteTable(
     check("challenge_correct", sql`${table.correctCount} >= 0`),
     check("challenge_incorrect", sql`${table.incorrectCount} >= 0`),
     check("challenge_duration", sql`${table.durationSeconds} >= 0`),
+  ],
+)
+
+/* ------------------------------------------------------------------------- *
+ * Shop and coins (feature 72)
+ * ------------------------------------------------------------------------- */
+
+/** One coin is awarded once per fully completed UTC+8 daily-task day. */
+export const coinAwards = sqliteTable(
+  "coin_awards",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.oid, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    amount: integer("amount").notNull().default(1),
+    awardedAt: integer("awarded_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.day] }),
+    check("coin_award_amount", sql`${table.amount} = 1`),
+  ],
+)
+
+export const shopItems = sqliteTable(
+  "shop_items",
+  {
+    id: text("id").primaryKey(),
+    titleEn: text("title_en").notNull(),
+    titleZh: text("title_zh").notNull(),
+    descriptionEn: text("description_en").notNull(),
+    descriptionZh: text("description_zh").notNull(),
+    imageUrl: text("image_url"),
+    priceCoins: integer("price_coins").notNull(),
+    stock: integer("stock").notNull(),
+    active: integer("active").notNull().default(1),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    check("shop_items_price", sql`${table.priceCoins} >= 0`),
+    check("shop_items_stock", sql`${table.stock} >= 0`),
+    check("shop_items_active", sql`${table.active} IN (0, 1)`),
+  ],
+)
+
+/** One row per purchase with a snapshot of the purchased item's fields. */
+export const ownedCards = sqliteTable(
+  "owned_cards",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.oid, { onDelete: "cascade" }),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => shopItems.id),
+    titleEn: text("title_en").notNull(),
+    titleZh: text("title_zh").notNull(),
+    descriptionEn: text("description_en").notNull(),
+    descriptionZh: text("description_zh").notNull(),
+    imageUrl: text("image_url"),
+    priceCoins: integer("price_coins").notNull(),
+    purchasedAt: integer("purchased_at").notNull(),
+    usedAt: integer("used_at"),
+  },
+  (table) => [
+    check("owned_cards_price", sql`${table.priceCoins} >= 0`),
+    index("owned_cards_user").on(table.userId, table.purchasedAt),
   ],
 )

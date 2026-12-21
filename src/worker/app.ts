@@ -10,6 +10,7 @@ import {
   readConfig,
   requireAvatars,
   requireDb,
+  requireShopImages,
   requireWordImages,
 } from "./config"
 import {
@@ -23,6 +24,7 @@ import { corsMiddleware } from "./cors"
 import { installErrorHandlers } from "./errors"
 import { registerMeRoutes } from "./me"
 import { WORD_IMAGE_CACHE_CONTROL, isWordImageKey } from "./wordImage"
+import { SHOP_IMAGE_CACHE_CONTROL, isShopImageKey } from "./shopImage"
 
 /**
  * Paths the Worker answers, with the methods each accepts. The error handler
@@ -44,6 +46,9 @@ export const ROUTES: Readonly<Record<string, readonly string[]>> = {
   "/v1/me/buddy/select": ["POST"],
   "/v1/me/import": ["POST"],
   "/v1/me/avatar": ["POST", "DELETE"],
+  "/v1/me/shop": ["GET"],
+  "/v1/me/shop/purchase": ["POST"],
+  "/v1/me/shop/cards/:id/use": ["POST"],
   "/v1/admin/content": ["GET"],
   "/v1/admin/access": ["GET"],
   "/v1/admin/topics": ["POST"],
@@ -63,6 +68,9 @@ export const ROUTES: Readonly<Record<string, readonly string[]>> = {
   "/v1/admin/words/:id": ["PATCH"],
   "/v1/admin/words/:id/image": ["POST", "DELETE"],
   "/v1/admin/packs/:id/membership": ["PUT"],
+  "/v1/admin/shop/items": ["GET", "POST"],
+  "/v1/admin/shop/items/:id": ["GET", "PATCH"],
+  "/v1/admin/shop/items/:id/image": ["POST", "DELETE"],
 }
 
 /**
@@ -155,6 +163,20 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       object.httpMetadata?.contentType ?? "application/octet-stream",
     )
     c.header("Cache-Control", WORD_IMAGE_CACHE_CONTROL)
+    return c.body(object.body)
+  })
+
+  // Public shop card images (feature 72), same immutable pattern as word images.
+  app.get("/v1/shop-images/*", async (c) => {
+    const key = `shop-images/${c.req.path.slice("/v1/shop-images/".length)}`
+    if (!isShopImageKey(key)) return c.notFound()
+    const object = await requireShopImages(c.env).get(key)
+    if (object === null) return c.notFound()
+    c.header(
+      "Content-Type",
+      object.httpMetadata?.contentType ?? "application/octet-stream",
+    )
+    c.header("Cache-Control", SHOP_IMAGE_CACHE_CONTROL)
     return c.body(object.body)
   })
 

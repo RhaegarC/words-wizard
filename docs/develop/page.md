@@ -118,14 +118,26 @@ including how to re-apply migrations and reset the local database, is in
 - `pnpm typecheck` covers the page, test, and worker projects; `pnpm test` runs the whole suite.
   Neither starts either dev server.
 
+## Shop and Prop Warehouse (feature 72)
+
+The child sidebar/mobile navigation includes **Shop** (`#/shop?tab=shop`, default). The screen has
+two URL-synced tabs: **Shop** lists active reward cards with image, localized title/description,
+coin price and stock state; **Prop Warehouse** (`#/shop?tab=warehouse`) lists one entry per owned
+purchase with image, localized text, Available/Used state and **Use** for available cards. The coin
+balance is shown in both tab headers. Buying and using both confirm first, show busy/error/notice
+states, and replace the screen state from the returned `ShopState` (`coins`, `items`, `cards`);
+the provider also updates the cached profile's `coins`. Empty states are “No rewards in the shop
+yet.” and “Your Prop Warehouse is empty.”; all copy exists in both locales. Owned cards render
+their stored snapshot, never the live item.
+
 ## Profile, avatar, and role
 
 `GET /v1/me` carries `email`, `profile.role`, and `profile.userAvatarKey`. The page shows the
 name and photo; role and email are server-owned and are never rendered.
 
 **Profile link.** `AppShell` renders the top-right identity chip as a link to the Profile page
-(`#/settings`) on every route except Home and the four main pages — Practice hub (`session-hub`),
-My Words (`words`), My Buddy (`character`) and Profile (`settings`) — plus dictation detail
+(`#/settings`) on every route except Home and the five main pages — Practice hub (`session-hub`),
+My Words (`words`), Shop (`shop`), My Buddy (`character`) and Profile (`settings`) — plus dictation detail
 (feature 71), where `hidesProfileChip` in `src/page/shell/chrome.ts` omits the shell chip. On
 desktop the empty `.shell-topbar-quiet` bar collapses so those pages show no blank row; the brand
 row remains on compact widths. Every other route (session family, word detail, etc.) keeps the

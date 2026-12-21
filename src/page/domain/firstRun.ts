@@ -38,6 +38,7 @@ export function buildNewProfile(
     avatar: input.avatar,
     currentTopicId: null,
     xp: 0,
+    coins: 0,
     createdAt: now,
     lastPracticeAt: now,
     lastWakeAt: null,

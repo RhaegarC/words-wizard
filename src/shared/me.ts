@@ -16,6 +16,8 @@ export interface ServerProfile {
   avatar: string
   currentTopicId: string | null
   xp: number
+  /** Feature 72: separate classroom-reward coin balance. */
+  coins: number
   createdAt: number
   lastPracticeAt: number
   lastWakeAt: number | null

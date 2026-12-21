@@ -77,6 +77,7 @@ a menu button on narrow screens.
 │  Words        │   content area for the selected screen           │
 │  Archived     │                                                  │
 │  Dictations   │                                                  │
+│  Shop         │                                                  │
 │               │                                                  │
 │               │                                                  │
 └───────────────┴──────────────────────────────────────────────────┘
@@ -105,6 +106,9 @@ Archived
 Dictations
   ├── Child history
   └── Record
+Shop
+  ├── New shop card
+  └── Shop card
 ```
 
 The sidebar highlights the current section. Drilling into a topic or pack keeps **Topics**
@@ -396,6 +400,21 @@ The photo is fetched with the staff bearer token and rendered from an object URL
 ever written into an `<img src>`. Any teacher or admin may read any child's records until classes
 exist; that interim scope and its privacy review are recorded in
 [features/archive/mission-5/43-dictation-review.md](features/archive/mission-5/43-dictation-review.md).
+
+### 5.12 Shop
+
+Sidebar item **Shop** lists the classroom reward cards for teachers and administrators. The list
+shows each card's image (or a gift placeholder), English and Chinese titles, coin price, stock and
+whether it is active; inactive cards remain visible and marked, and **New shop card** opens the
+form.
+
+The create/edit form holds the required English and Chinese titles and short descriptions, coin
+price (non-negative whole number), stock (non-negative whole number), an image upload/replace/remove
+control, and the active checkbox. JPEG, PNG or WebP up to 2 MiB is accepted. A new card is created
+inactive; an active card requires an image, so the form creates the card first, then the image is
+uploaded and the card can be activated. Removing an image is refused while the card is active.
+Saving is immediate and has no content-version check; there is no delete action — deactivate a card
+to hide it from children, while already-owned cards keep their purchased snapshot.
 
 ## 6. Shared behaviours
 

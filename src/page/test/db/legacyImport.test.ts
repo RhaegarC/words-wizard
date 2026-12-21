@@ -20,6 +20,7 @@ function profile(overrides: Partial<Profile> = {}): Profile {
     avatar: "alex",
     currentTopicId: null,
     xp: 0,
+    coins: 0,
     createdAt: NOW,
     lastPracticeAt: NOW,
     lastWakeAt: null,

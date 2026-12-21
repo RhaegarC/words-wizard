@@ -28,8 +28,8 @@ template with that `tid` in place of `common`. Roles are honoured only when `tid
 sign-in to one tenant, name that tenant in `TOKEN_ISSUER` and `JWKS_URL` as well.
 
 The `d1_databases[0].database_id` placeholder does not matter locally: `--local` never contacts a
-remote database, and the id is only used before a deploy. The `r2_buckets` bindings `AVATARS` and
-`WORD_IMAGES` are emulated the same way: uploads land in the local persistence directory and need
+remote database, and the id is only used before a deploy. The `r2_buckets` bindings `AVATARS`,
+`WORD_IMAGES`, `SHOP_IMAGES` and `DICTATION_PHOTOS` are emulated the same way: uploads land in the local persistence directory and need
 no credentials. There is no local secret, so no
 `.dev.vars` file is needed. To try an override without editing the file, pass it on the command
 line:
@@ -123,6 +123,23 @@ The object is written before the row update and deleted again if the batch fails
 object is deleted best-effort only after the row update succeeds, so a failed delete leaves no row
 pointing at a missing object. `requireWordImages(env)` throws `ConfigError("WORD_IMAGES")` when the
 binding is absent.
+
+### Shop card images
+
+Shop card pictures use a **third** bucket, `words-wizard-shop-images`, bound as `SHOP_IMAGES`.
+The public URL is `<origin>/v1/shop-images/<itemId>/<uuid>.<ext>`; the R2 key keeps the bucket
+prefix (`shop-images/<itemId>/<uuid>.<ext>`), which the public route adds before key validation.
+
+| Route | Behaviour |
+|---|---|
+| `POST /v1/admin/shop/items/:id/image` | multipart `file`, ≤2 MiB, JPEG/PNG/WebP by magic bytes; stores `shop-images/<itemId>/<uuid>.<ext>`, sets `shop_items.image_url`, deletes the previous object; no content-version bump |
+| `DELETE /v1/admin/shop/items/:id/image` | refuses `409` while the item is active; clears `image_url` and deletes the object; removing an absent image is a no-op |
+| `GET /v1/shop-images/*` | public, no auth; validates the key shape before R2, serves the stored type with `Cache-Control: public, max-age=31536000, immutable` |
+
+`src/worker/shopImage.ts` owns the key shape, URL derivation and cap; `detectImageType` still
+comes from `avatar.ts`. The object is written before the row update and deleted if the update
+fails; the previous object is deleted best-effort only after success. A missing binding fails
+with `config_missing` naming `SHOP_IMAGES`.
 
 ### Legacy import
 
@@ -310,7 +327,8 @@ day.
   completion rule (`readDayFacts`/`buildDailyTasks`), and appends a streak `UPDATE profiles` to the
   same `db.batch` as the activity write. A failed batch advances nothing. Only the activity's own
   day is checked, so pre-release history is never scanned. The dictation insert guards its streak
-  update with `changes() = 1` so a concurrent duplicate insert cannot advance it.
+  update with `changes() = 1` so a concurrent duplicate insert cannot advance it. Feature 72 adds
+  the guarded coin-award statements to this same completion path (see *Shop and coins* below).
 - **Read:** `GET /v1/me` keeps returning `streakCount` (effective current) and `bestStreak`; the
   old `lastStreakDate` field is gone. `readDailyTasks` and `/v1/me/daily-tasks` are unchanged in
   shape.
@@ -323,6 +341,39 @@ day.
 - **Badges:** `MEDAL_DEFINITIONS` has 18 medals; the streak category uses six ordered tiers
   (`week1`/`week2`/`month1`/`month3`/`month6`/`year1`) at 7/14/30/90/180/365 best-streak days, and
   the old three streak medals/copy are removed.
+
+### Shop and coins (feature 72)
+
+- **Schema — migration `0010_shop_coins`:**
+  - `profiles.coins INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0)`; existing profiles start at 0
+    with no backfill.
+  - `coin_awards(user_id, day)` primary key with `amount = 1` check and cascade to `users`; the
+    unique `(user_id, day)` row is the idempotency guard.
+  - `shop_items` with bilingual title/description, nullable `image_url`, `price_coins >= 0`,
+    `stock >= 0`, `active IN (0, 1)` (default 1 at the table level; API creates inactive),
+    timestamps.
+  - `owned_cards` one row per purchase with a snapshot of title/description/image/price, item
+    reference (no delete), user cascade, `purchased_at` and nullable `used_at`.
+- **Coin award:** the same daily-task completion check as the streak runs on a daily/Random
+  Practice session commit, a dictation save, and a challenge commit with answers. When the day is
+  complete, `INSERT OR IGNORE INTO coin_awards` and a guarded `coins = coins + 1` update are
+  appended to the same `db.batch` as the activity write; `changes() = 1` gates both the increment
+  and the dictation/duplicate-insert cases. Re-saving or deleting an activity never awards a
+  second coin or claws one back. `GET /v1/me` exposes `profile.coins`; clients cannot set it.
+- **Child routes (owner-scoped, no-store):**
+  - `GET /v1/me/shop` → `{ coins, items, cards }`; only active items are listed and cards are the
+    caller's own snapshots.
+  - `POST /v1/me/shop/purchase` body `{ itemId }` → updated `ShopState`. Pre-checks active, stock
+    > 0 and sufficient coins, then one D1 batch deducts coins conditionally, decrements stock
+    guarded by `changes() = 1`, and inserts the owned-card snapshot from the item row. Lost races
+    return `409` with nothing written; repeated purchases create distinct cards.
+  - `POST /v1/me/shop/cards/:id/use` → updated `ShopState`; marks only the caller's available card
+    `used_at` once (`409` if already used, `404` for another owner's card).
+- **Admin routes (staff gate, no-store):** `GET/POST /v1/admin/shop/items`,
+  `GET/PATCH /v1/admin/shop/items/:id`, `POST/DELETE /v1/admin/shop/items/:id/image`. Create
+  defaults inactive and rejects `active: true` before an image exists; PATCH validates the merged
+  active state against the stored image; no delete route. Shop writes do not bump the content
+  version.
 
 ### Whole-pack daily session commits (feature 67)
 

@@ -3,6 +3,7 @@ import type { Hono, MiddlewareHandler } from "hono"
 import { readAdminSnapshot } from "./adminContent"
 import { registerAdminWriteRoutes } from "./adminWrite"
 import { registerAdminDictationReviewRoutes } from "./dictationReview"
+import { registerAdminShopRoutes } from "./shop"
 import { requireAuth, requireRole } from "./auth"
 import type { TokenVerifier } from "./auth"
 import { requireDb } from "./config"
@@ -54,4 +55,7 @@ export function registerAdminRoutes(
 
   // Read-only dictation review: child search, records, and private photos.
   registerAdminDictationReviewRoutes(app)
+
+  // Shop card catalogue and images (feature 72).
+  registerAdminShopRoutes(app)
 }

@@ -83,6 +83,10 @@ describe("the write gate", () => {
       ["POST", "/v1/admin/words"],
       ["PATCH", "/v1/admin/words/word-a"],
       ["PUT", "/v1/admin/packs/pack-a/membership"],
+      ["POST", "/v1/admin/shop/items"],
+      ["PATCH", "/v1/admin/shop/items/card-a"],
+      ["POST", "/v1/admin/shop/items/card-a/image"],
+      ["DELETE", "/v1/admin/shop/items/card-a/image"],
     ] as const
 
     for (const [method, path] of routes) {

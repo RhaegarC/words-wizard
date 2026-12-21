@@ -7,6 +7,19 @@ import type { MessageKey } from "../i18n/messages"
 
 export type WordsTab = "collection" | "wordbook"
 
+export type ShopTab = "shop" | "warehouse"
+
+export const SHOP_TABS: readonly ShopTab[] = ["shop", "warehouse"]
+
+export function isShopTab(value: string | null): value is ShopTab {
+  return value !== null && (SHOP_TABS as readonly string[]).includes(value)
+}
+
+export type ShopRoute = {
+  id: "shop"
+  tab: ShopTab
+}
+
 export type SettingsTab =
   | "user"
   | "dictations"
@@ -71,6 +84,7 @@ export type Route =
   | { id: "session-challenge-run" }
   | { id: "session-challenge-summary" }
   | SettingsRoute
+  | ShopRoute
   | WordsRoute
   | WordDetailRoute
   | { id: "character" }
@@ -118,6 +132,8 @@ export const ROUTE_SAMPLES: readonly Route[] = [
   { id: "settings", tab: "challenges" },
   { id: "settings", tab: "badges" },
   { id: "settings", tab: "about" },
+  { id: "shop", tab: "shop" },
+  { id: "shop", tab: "warehouse" },
   { id: "create" },
   { id: "install" },
   { id: "signin" },
@@ -131,6 +147,7 @@ const SIMPLE_HASHES: Record<
     | "session-exam-part"
     | "dictation-detail"
     | "settings"
+    | "shop"
   >,
   string
 > = {
@@ -188,6 +205,7 @@ const TITLE_KEYS: Record<Exclude<RouteId, "words">, MessageKey> = {
   "review-exercise": "common.screen.review",
   "review-summary": "common.screen.reviewSummary",
   settings: "common.screen.settings",
+  shop: "common.screen.shop",
   create: "common.screen.create",
   install: "common.screen.install",
   signin: "common.screen.signin",
@@ -206,6 +224,10 @@ export function buildHash(route: Route): string {
 
   if (route.id === "settings") {
     return `#/settings?tab=${route.tab}`
+  }
+
+  if (route.id === "shop") {
+    return `#/shop?tab=${route.tab}`
   }
 
   if (route.id === "topics") {
@@ -285,6 +307,11 @@ export function parseHash(hash: string): Route | null {
       return onlyOneSegment(segments)
         ? { id: "settings", tab: "badges" }
         : null
+    case "shop": {
+      if (!onlyOneSegment(segments)) return null
+      const rawTab = new URLSearchParams(split.query).get("tab")
+      return { id: "shop", tab: isShopTab(rawTab) ? rawTab : "shop" }
+    }
     case "create":
       return onlyOneSegment(segments) ? { id: "create" } : null
     case "install":
@@ -369,6 +396,8 @@ export function parentOf(route: Route): Route | null {
     case "character":
     case "review":
       return { id: "settings", tab: "user" }
+    case "shop":
+      return { id: "home" }
     case "review-summary":
     case "settings":
     case "install":

@@ -12,6 +12,7 @@ export const PORTAL_SECTIONS = [
   "words",
   "archived",
   "dictations",
+  "shop",
 ] as const
 
 export type PortalSection = typeof PORTAL_SECTIONS[number]
@@ -29,6 +30,9 @@ export type PortalRoute =
   | { readonly screen: "word"; readonly wordId: string }
   | { readonly screen: "archived"; readonly tab: "topics" | "packs" }
   | { readonly screen: "dictations" }
+  | { readonly screen: "shop" }
+  | { readonly screen: "shopNew" }
+  | { readonly screen: "shopItem"; readonly itemId: string }
   | { readonly screen: "dictationChild"; readonly oid: string }
   | {
       readonly screen: "dictationRecord"
@@ -104,6 +108,14 @@ export function parsePortalHash(hash: string): PortalRoute {
     return { screen: "archived", tab: first === "packs" ? "packs" : "topics" }
   }
 
+  if (section === "shop") {
+    if (first === undefined || first === "") return { screen: "shop" }
+    if (parts.length !== 2) return DEFAULT_ROUTE
+    if (first === "new") return { screen: "shopNew" }
+
+    return { screen: "shopItem", itemId: first }
+  }
+
   if (section === "dictations") {
     if (first === undefined || first === "") return { screen: "dictations" }
     if (second === undefined) {
@@ -147,6 +159,12 @@ export function routeHref(route: PortalRoute): string {
       return `#/archived/${route.tab}`
     case "dictations":
       return "#/dictations"
+    case "shop":
+      return "#/shop"
+    case "shopNew":
+      return "#/shop/new"
+    case "shopItem":
+      return `#/shop/${encodeURIComponent(route.itemId)}`
     case "dictationChild":
       return `#/dictations/${encodeURIComponent(route.oid)}`
     case "dictationRecord":
@@ -174,5 +192,9 @@ export function sectionOf(route: PortalRoute): PortalSection {
     case "dictationChild":
     case "dictationRecord":
       return "dictations"
+    case "shop":
+    case "shopNew":
+    case "shopItem":
+      return "shop"
   }
 }

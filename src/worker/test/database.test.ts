@@ -1563,3 +1563,308 @@ INSERT INTO words (id, text, created_at, updated_at) VALUES ('dr-draft-word', 'd
     240_000,
   )
 })
+
+describe("shop and coins, as executed", () => {
+  it(
+    "defaults profile coins to zero and refuses a negative balance",
+    () => {
+      execute(userInsert("db-shop-coins"))
+      execute(profileInsert("db-shop-coins"))
+
+      expect(
+        query<{ coins: number }>(
+          "SELECT coins FROM profiles WHERE user_id = 'db-shop-coins'",
+        ),
+      ).toEqual([{ coins: 0 }])
+
+      execute("UPDATE profiles SET coins = 5 WHERE user_id = 'db-shop-coins'")
+      expectRefused(
+        "UPDATE profiles SET coins = -1 WHERE user_id = 'db-shop-coins';",
+        "SELECT COUNT(*) AS present FROM profiles WHERE user_id = 'db-shop-coins' AND coins < 0",
+      )
+      expect(
+        query<{ coins: number }>(
+          "SELECT coins FROM profiles WHERE user_id = 'db-shop-coins'",
+        ),
+      ).toEqual([{ coins: 5 }])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "keeps one coin award per user and day with amount one",
+    () => {
+      execute(userInsert("db-shop-award"))
+      execute(profileInsert("db-shop-award"))
+
+      execute(
+        "INSERT INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-award', '2026-12-21', 1, 10);",
+      )
+      const ignored = execute(
+        "INSERT OR IGNORE INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-award', '2026-12-21', 1, 20);",
+      )
+      expect(ignored.status).toBe(0)
+      expect(
+        query<{ day: string; amount: number; awarded_at: number }>(
+          "SELECT day, amount, awarded_at FROM coin_awards WHERE user_id = 'db-shop-award'",
+        ),
+      ).toEqual([{ day: "2026-12-21", amount: 1, awarded_at: 10 }])
+
+      expectRefused(
+        "INSERT INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-award', '2026-12-21', 1, 30);",
+        "SELECT COUNT(*) AS present FROM coin_awards WHERE user_id = 'db-shop-award' AND awarded_at = 30",
+      )
+      expectRefused(
+        "INSERT INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-award', '2026-12-22', 2, 30);",
+        "SELECT COUNT(*) AS present FROM coin_awards WHERE user_id = 'db-shop-award' AND day = '2026-12-22'",
+      )
+
+      execute(
+        "INSERT INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-award', '2026-12-22', 1, 30);",
+      )
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM coin_awards WHERE user_id = 'db-shop-award'",
+        ),
+      ).toEqual([{ count: 2 }])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "constrains shop item price, stock and active values and defaults active on",
+    () => {
+      execute(
+        `INSERT INTO shop_items (id, title_en, title_zh, description_en, description_zh, price_coins, stock, created_at, updated_at)
+VALUES ('db-item-ok', 'Card', '卡片', 'd', 'd', 0, 0, 0, 0);`,
+      )
+      expect(
+        query<{ active: number; image_url: string | null }>(
+          "SELECT active, image_url FROM shop_items WHERE id = 'db-item-ok'",
+        ),
+      ).toEqual([{ active: 1, image_url: null }])
+
+      for (const [id, price, stock, active] of [
+        ["db-item-price", -1, 0, 1],
+        ["db-item-stock", 0, -1, 1],
+        ["db-item-active", 0, 0, 2],
+      ] as const) {
+        expectRefused(
+          `INSERT INTO shop_items (id, title_en, title_zh, description_en, description_zh, price_coins, stock, active, created_at, updated_at)
+VALUES ('${id}', 'Card', '卡片', 'd', 'd', ${price}, ${stock}, ${active}, 0, 0);`,
+          `SELECT COUNT(*) AS present FROM shop_items WHERE id = '${id}'`,
+        )
+      }
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "round-trips owned-card snapshots and used_at and protects item history",
+    () => {
+      execute(userInsert("db-shop-owned"))
+      execute(profileInsert("db-shop-owned"))
+      execute(
+        `INSERT INTO shop_items (id, title_en, title_zh, description_en, description_zh, image_url, price_coins, stock, active, created_at, updated_at)
+VALUES ('db-owned-item', 'Gift', '礼物', 'A gift', '一份礼物', 'https://example.test/a.png', 3, 1, 1, 0, 0);`,
+      )
+      execute(
+        `INSERT INTO owned_cards (id, user_id, item_id, title_en, title_zh, description_en, description_zh, image_url, price_coins, purchased_at)
+VALUES ('db-owned-card', 'db-shop-owned', 'db-owned-item', 'Gift', '礼物', 'A gift', '一份礼物', 'https://example.test/a.png', 3, 100);`,
+      )
+
+      expect(
+        query<{
+          title_en: string
+          image_url: string | null
+          price_coins: number
+          used_at: number | null
+        }>(
+          "SELECT title_en, image_url, price_coins, used_at FROM owned_cards WHERE id = 'db-owned-card'",
+        ),
+      ).toEqual([
+        {
+          title_en: "Gift",
+          image_url: "https://example.test/a.png",
+          price_coins: 3,
+          used_at: null,
+        },
+      ])
+
+      execute("UPDATE owned_cards SET used_at = 200 WHERE id = 'db-owned-card'")
+      expect(
+        query<{ used_at: number | null }>(
+          "SELECT used_at FROM owned_cards WHERE id = 'db-owned-card'",
+        ),
+      ).toEqual([{ used_at: 200 }])
+
+      expectRefused(
+        "UPDATE owned_cards SET price_coins = -1 WHERE id = 'db-owned-card';",
+        "SELECT COUNT(*) AS present FROM owned_cards WHERE id = 'db-owned-card' AND price_coins < 0",
+      )
+
+      const deleted = execute("DELETE FROM shop_items WHERE id = 'db-owned-item';")
+      expect(output(deleted)).toMatch(/constraint failed/i)
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM shop_items WHERE id = 'db-owned-item'",
+        ),
+      ).toEqual([{ count: 1 }])
+
+      execute(
+        "INSERT INTO owned_cards (id, user_id, item_id, title_en, title_zh, description_en, description_zh, price_coins, purchased_at) VALUES ('db-owned-orphan', 'db-shop-missing', 'db-owned-item', 'Gift', '礼物', 'd', 'd', 3, 0);",
+      )
+      // The insert above must have been refused by the user foreign key; the
+      // previous command returns non-zero, so assert no orphan exists.
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM owned_cards WHERE id = 'db-owned-orphan'",
+        ),
+      ).toEqual([{ count: 0 }])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "cascades coin awards and owned cards when a user is deleted",
+    () => {
+      execute(userInsert("db-shop-cascade"))
+      execute(profileInsert("db-shop-cascade"))
+      execute(
+        "INSERT INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-cascade', '2026-12-21', 1, 0);",
+      )
+      execute(
+        `INSERT INTO owned_cards (id, user_id, item_id, title_en, title_zh, description_en, description_zh, price_coins, purchased_at)
+VALUES ('db-cascade-card', 'db-shop-cascade', 'db-owned-item', 'Gift', '礼物', 'd', 'd', 3, 0);`,
+      )
+
+      execute("DELETE FROM users WHERE oid = 'db-shop-cascade'")
+
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM coin_awards WHERE user_id = 'db-shop-cascade'",
+        ),
+      ).toEqual([{ count: 0 }])
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM owned_cards WHERE user_id = 'db-shop-cascade'",
+        ),
+      ).toEqual([{ count: 0 }])
+    },
+    TIMEOUT,
+  )
+})
+
+describe("migration 0010 shop and coins on a fresh scratch database", () => {
+  const BEFORE_0010 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+    "0007_buddy_collection.sql",
+    "0008_daily_task_streak.sql",
+    "0009_topic_drafts.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+    if (result.status !== 0) throw new Error(`scratch query failed\n${output(result)}`)
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "preserves existing profiles with zero coins and creates the shop tables",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-shop-"))
+
+      try {
+        for (const file of BEFORE_0010) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+          if (result.status !== 0) throw new Error(`${file} failed\n${output(result)}`)
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('shop-old', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
+VALUES ('shop-old', 'Lumi', 'cody', NULL, 120, 1000, 2000, NULL, 2, 3, 1, 7, 3, 5, '2026-12-20', NULL, 'zh', 'teacher');`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0010_shop_coins.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        expect(
+          scratchQuery<{
+            character_name: string
+            xp: number
+            coins: number
+            locale: string
+          }>(
+            dir,
+            "SELECT character_name, xp, coins, locale FROM profiles WHERE user_id = 'shop-old'",
+          ),
+        ).toEqual([
+          { character_name: "Lumi", xp: 120, coins: 0, locale: "zh" },
+        ])
+
+        const tables = scratchQuery<{ name: string }>(
+          dir,
+          "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+        ).map((row) => row.name)
+        expect(tables).toEqual(
+          expect.arrayContaining(["coin_awards", "shop_items", "owned_cards"]),
+        )
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM coin_awards",
+          ),
+        ).toEqual([{ count: 0 }])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    240_000,
+  )
+})

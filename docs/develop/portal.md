@@ -10,7 +10,8 @@ and a read-only content snapshot. Feature 29 adds the topic and pack write scree
 the word library, the word editor, and ordered pack membership. Feature 31 adds the word image
 card. Feature 61 adds New topic word import and draft topics: draft creation, the parse preview,
 draft-aware editing, the downloaded UPDATE script, **Active** validation/activation, and **Discard
-draft**.
+draft**. Feature 72 adds the **Shop** section: the reward-card list, create/edit form, image
+upload/replace/remove, stock and active controls.
 
 ## One-time setup
 
@@ -104,9 +105,17 @@ from the API also lands on Access Denied; a `401` clears the session and shows t
 | `#/words/new` · `#/words/new?pack=:id` | word editor, create (optionally straight into a pack) |
 | `#/words/:id` | word editor, edit; the id is read-only and there is no delete or archive control |
 | `#/archived/topics` · `#/archived/packs` | archived rows with a Restore action |
+| `#/shop` | shop card list, including inactive cards |
+| `#/shop/new` | shop card create (starts inactive) |
+| `#/shop/:id` | shop card edit, image upload/remove, stock and active state |
 
 An unknown fragment lands on Topics rather than a 404 screen; an unknown id shows a "does not
 exist" panel. `#/archived` without a tab shows Topics.
+
+Shop writes are immediate and send no `If-Match`; a `422` lists field issues above the form, and
+the image route accepts multipart `file` (JPEG/PNG/WebP, ≤2 MiB). Creating a card always starts
+inactive; a card can be activated only after an image exists, and its image cannot be removed while
+active.
 
 Every active write sends `If-Match` with the snapshot's `contentVersion`. A `409 conflict` loads
 the latest snapshot and shows a banner: the teacher reviews the change and saves again. A `409

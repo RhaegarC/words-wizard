@@ -46,6 +46,7 @@ function makeProfile(
     avatar: "luma",
     currentTopicId: "craft-and-build",
     xp: 45,
+    coins: 0,
     createdAt: NOW - 60 * DAY,
     lastPracticeAt: NOW - DAY,
     lastWakeAt: null,

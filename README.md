@@ -27,9 +27,9 @@ Mission 11 is **complete** — features 67–71 (one-pack daily sessions, phrase
 one-screen layout, the Home daily-tasks card and the Profile UI enhancement) are done and archived,
 in
 [docs/features/archive/mission-11/00-mission-11-sprint.md](docs/features/archive/mission-11/00-mission-11-sprint.md).
-Mission 12 is **specced** — features 72–76 (Shop and Prop Warehouse, Buddy Management, Badge
-Management, timed-challenge score limit, and Profile UI enhancement), in
-[docs/features/00-mission-12-sprint.md](docs/features/00-mission-12-sprint.md).
+Mission 12 is **in progress** — feature 72 (Shop and Prop Warehouse) is in review; features 73–76
+(Buddy Management, Badge Management, timed-challenge score limit, and Profile UI enhancement) are
+specced, in [docs/features/00-mission-12-sprint.md](docs/features/00-mission-12-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
 export in [figma/](figma/) is a **read-only visual reference** — it is never edited, never imported,

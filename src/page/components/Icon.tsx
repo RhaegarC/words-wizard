@@ -20,6 +20,7 @@ export type IconName =
   | "moon"
   | "image"
   | "search"
+  | "gift"
 
 const PATHS: Record<IconName, ReactNode> = {
   home: (
@@ -112,6 +113,12 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <circle cx="11" cy="11" r="7" />
       <path d="m20 20-4-4" />
+    </>
+  ),
+  gift: (
+    <>
+      <path d="M4 11h16v10H4zM2 7h20v4H2zM12 7v14" />
+      <path d="M12 7c-2-4-6-4-6-1 0 1 1 1 6 1Zm0 0c2-4 6-4 6-1 0 1-1 1-6 1Z" />
     </>
   ),
 }

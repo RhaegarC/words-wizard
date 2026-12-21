@@ -1,7 +1,8 @@
 # Mission 12 — Sprint Goal: "Coins, a shop, admin catalogues and a friendlier Profile"
 
-> Status: **Specced — features 72–76 are ready for implementation.** Each feature moves to Done as
-> its implementation PR merges, then is archived under `archive/mission-12/`.
+> Status: **In progress — feature 72 is in review; features 73–76 are ready for implementation.**
+> Each feature moves to Done as its implementation PR merges, then is archived under
+> `archive/mission-12/`.
 > Depends on: Mission 11 (features 67–71) complete; the profile and onboarding (06, 14, 26, 38,
 > 50), the admin portal and content writes (28–31, 61), buddy collection and feeding (57), daily
 > tasks and their streak (59–60), the Profile tabs (64), the timed challenge and its score (53,
@@ -105,7 +106,7 @@ Mission 11 ends at feature 71, so Mission 12 claims **72 onwards**.
 
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
-| 72 | [Shop and Prop Warehouse](72-shop-and-prop-warehouse.md) — coins from completed daily-task days, admin-managed virtual cards/inventory, purchases and Used cards in Prop Warehouse | Specced | 09, 14, 26, 59–60, 64, 71 |
+| 72 | [Shop and Prop Warehouse](72-shop-and-prop-warehouse.md) — coins from completed daily-task days, admin-managed virtual cards/inventory, purchases and Used cards in Prop Warehouse | In review | 09, 14, 26, 59–60, 64, 71 |
 | 73 | [Buddy Management](73-buddy-management.md) — full admin buddy catalogue CRUD, bilingual names/order, five stage image uploads, active/archive, admin-managed buddy names | Specced | 06, 17, 28–31, 57, 67 |
 | 74 | [Badge Management](74-badge-management.md) — admin edits existing badges' bilingual names/descriptions and images; fixed thresholds/facts and defaults | Specced | 28–31, 37, 60, 71 |
 | 75 | [Timed-challenge score limit](75-challenge-score-limit.md) — stop at 1000 with remaining seconds converted 1:1 into final score | Specced | 53, 66 |
