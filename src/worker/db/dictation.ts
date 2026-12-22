@@ -1,7 +1,5 @@
 import type { DictationCursor, DictationProfile } from "../../shared/dictation"
-import type { DailyStreakState } from "../../shared/dailyStreak"
-
-import { streakUpdateStatement } from "./dailyStreak"
+import { dailyUpdateStatements, type DailyCompletion } from "./dailyStreak"
 import type { D1Database } from "./d1"
 
 export interface DictationRow {
@@ -38,7 +36,7 @@ export async function readDictation(
 export async function insertDictation(
   db: D1Database,
   row: DictationRow,
-  streakUpdate: DailyStreakState | null = null,
+  completion: DailyCompletion | null = null,
 ): Promise<boolean> {
   const insert = db
     .prepare(
@@ -59,14 +57,14 @@ export async function insertDictation(
       row.created_at,
     )
 
-  if (streakUpdate === null) {
+  if (completion === null) {
     const result = await insert.run()
     return (result.meta?.changes ?? 0) === 1
   }
 
   const results = await db.batch([
     insert,
-    streakUpdateStatement(db, row.user_id, streakUpdate, {
+    ...dailyUpdateStatements(db, row.user_id, completion, row.created_at, {
       requirePreviousChange: true,
     }),
   ])

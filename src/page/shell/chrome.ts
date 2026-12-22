@@ -9,6 +9,7 @@ const CHIP_HIDDEN_ROUTES: ReadonlySet<Route["id"]> = new Set<Route["id"]>([
   "home",
   "session-hub",
   "words",
+  "shop",
   "character",
   "settings",
   "dictation-detail",

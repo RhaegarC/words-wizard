@@ -383,6 +383,90 @@ describe("dictation review", () => {
   })
 })
 
+describe("shop catalogue", () => {
+  const ITEM = {
+    id: "card-gift",
+    titleEn: "Gift",
+    titleZh: "礼物",
+    descriptionEn: "A gift.",
+    descriptionZh: "一份礼物。",
+    imageUrl: null,
+    priceCoins: 2,
+    stock: 3,
+    active: false,
+    createdAt: 0,
+    updatedAt: 0,
+  }
+
+  it("lists and reads shop items at encoded paths", async () => {
+    const { api, calls } = apiWith((url) =>
+      url.endsWith("/v1/admin/shop/items")
+        ? jsonResponse({ items: [ITEM] })
+        : jsonResponse({ item: ITEM }),
+    )
+
+    await expect(api.listShopItems()).resolves.toEqual({ items: [ITEM] })
+    await expect(api.getShopItem("card gift")).resolves.toEqual({ item: ITEM })
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://api.test/v1/admin/shop/items",
+      "https://api.test/v1/admin/shop/items/card%20gift",
+    ])
+  })
+
+  it("creates and patches without a content version and removes images with DELETE", async () => {
+    const { api, calls } = apiWith(() => jsonResponse({ item: ITEM }))
+    const input = {
+      titleEn: "Gift",
+      titleZh: "礼物",
+      descriptionEn: "A gift.",
+      descriptionZh: "一份礼物。",
+      priceCoins: 2,
+      stock: 3,
+      active: false,
+    }
+
+    await api.createShopItem(input)
+    await api.updateShopItem("card/gift", { stock: 0 })
+    await api.removeShopItemImage("card/gift")
+
+    expect(calls.map((call) => `${call.init.method} ${call.url}`)).toEqual([
+      "POST https://api.test/v1/admin/shop/items",
+      "PATCH https://api.test/v1/admin/shop/items/card%2Fgift",
+      "DELETE https://api.test/v1/admin/shop/items/card%2Fgift/image",
+    ])
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual(input)
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ stock: 0 })
+    expect(headersOf(calls[0]!.init)).toMatchObject({
+      Authorization: "Bearer token-abc",
+      "Content-Type": "application/json",
+    })
+    expect(headersOf(calls[0]!.init)["If-Match"]).toBeUndefined()
+    expect(headersOf(calls[2]!.init)).toEqual({
+      Authorization: "Bearer token-abc",
+    })
+  })
+
+  it("uploads a shop image as multipart form data", async () => {
+    const { api, calls } = apiWith(() => jsonResponse({ item: ITEM }))
+    const file = new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })
+
+    await expect(api.uploadShopItemImage("card-gift", file)).resolves.toEqual({
+      item: ITEM,
+    })
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/shop/items/card-gift/image",
+    )
+    expect(calls[0]?.init.method).toBe("POST")
+    expect(headersOf(calls[0]!.init)).toEqual({
+      Authorization: "Bearer token-abc",
+    })
+    const form = calls[0]?.init.body
+    expect(form).toBeInstanceOf(FormData)
+    expect((form as FormData).get("file")).toBeInstanceOf(Blob)
+  })
+})
+
 describe("errors the screen acts on", () => {
   it("carries the conflict code from a stale version", async () => {
     const { api } = apiWith(() =>

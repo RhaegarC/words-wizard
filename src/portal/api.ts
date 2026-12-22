@@ -20,6 +20,11 @@ import type {
   DictationPage,
   DictationProfile,
 } from "../shared/dictation"
+import type {
+  ShopItem,
+  ShopItemInput,
+  ShopItemPatch,
+} from "../shared/shop"
 
 /**
  * The admin API client. A non-2xx response is an error the screen acts on:
@@ -152,6 +157,17 @@ export interface AdminApi {
   ): Promise<DictationPage>
   getChildDictation(oid: string, id: string): Promise<DictationDetail>
   getChildDictationPhoto(oid: string, id: string): Promise<Blob>
+
+  /** Feature 72: admin shop item catalogue and images. */
+  listShopItems(): Promise<{ items: ShopItem[] }>
+  getShopItem(itemId: string): Promise<{ item: ShopItem }>
+  createShopItem(input: ShopItemInput): Promise<{ item: ShopItem }>
+  updateShopItem(
+    itemId: string,
+    patch: ShopItemPatch,
+  ): Promise<{ item: ShopItem }>
+  uploadShopItemImage(itemId: string, file: Blob): Promise<{ item: ShopItem }>
+  removeShopItemImage(itemId: string): Promise<{ item: ShopItem }>
 }
 
 interface ErrorPayload {
@@ -244,6 +260,21 @@ export function createAdminApi(
       path,
       jsonInit(method, body, contentVersion),
     )
+
+  const shopWrite = <T>(
+    path: string,
+    method: string,
+    body?: unknown,
+  ): Promise<T> =>
+    send<T>(request, apiBaseUrl, token, path, {
+      method,
+      ...(body === undefined
+        ? {}
+        : {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+    })
 
   const blob = async (path: string, fallback: string): Promise<Blob> => {
     let response: Response
@@ -404,6 +435,36 @@ export function createAdminApi(
     getChildDictationPhoto: (oid, id) =>
       photo(
         `/v1/admin/profiles/${encodeURIComponent(oid)}/dictations/${encodeURIComponent(id)}/photo`,
+      ),
+
+    listShopItems: () => get<{ items: ShopItem[] }>("/v1/admin/shop/items"),
+    getShopItem: (itemId) =>
+      get<{ item: ShopItem }>(
+        `/v1/admin/shop/items/${encodeURIComponent(itemId)}`,
+      ),
+    createShopItem: (input) =>
+      shopWrite<{ item: ShopItem }>("/v1/admin/shop/items", "POST", input),
+    updateShopItem: (itemId, patch) =>
+      shopWrite<{ item: ShopItem }>(
+        `/v1/admin/shop/items/${encodeURIComponent(itemId)}`,
+        "PATCH",
+        patch,
+      ),
+    uploadShopItemImage: (itemId, file) => {
+      const body = new FormData()
+      body.append("file", file)
+      return send<{ item: ShopItem }>(
+        request,
+        apiBaseUrl,
+        token,
+        `/v1/admin/shop/items/${encodeURIComponent(itemId)}/image`,
+        { method: "POST", body },
+      )
+    },
+    removeShopItemImage: (itemId) =>
+      shopWrite<{ item: ShopItem }>(
+        `/v1/admin/shop/items/${encodeURIComponent(itemId)}/image`,
+        "DELETE",
       ),
   }
 }

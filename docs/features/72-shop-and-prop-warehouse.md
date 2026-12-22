@@ -1,6 +1,6 @@
 # Feature 72 — Shop and Prop Warehouse
 
-> Priority: High · Mission 12 · **Status: Specced**
+> Priority: High · Mission 12 · **Status: In review**
 > Depends on: 09 (XP/session accounting), 14 and 26 (Profile and account), 59–60 (daily tasks and
 > their streak), 64 (Profile tabs/nav patterns), 71 (Profile polish); 28–31 for the admin portal
 > and R2 image patterns.
@@ -59,8 +59,9 @@ prices and pictures so the shop adapts to my classroom.
   - **price in coins**: non-negative whole number (integer coins; 0 allowed);
   - **stock**: non-negative whole number, editable at any time (restock/decrease); stock cannot
     be purchased below 0;
-  - **active** flag (default on create; admin can activate/deactivate; inactive/archived items
-    are hidden from children, existing owned cards are unaffected);
+  - **active** flag (new items start inactive because an active item requires an uploaded image;
+    admin activates after uploading; inactive items are hidden from children, existing owned
+    cards are unaffected);
   - `created_at`/`updated_at` for ordering (newest or admin display order; active items listed in
     stable order).
 - Admin can edit title/description/price/stock/image and toggle active at any time. There is no
@@ -134,24 +135,24 @@ prices and pictures so the shop adapts to my classroom.
 
 ## Acceptance criteria
 
-- [ ] A UTC+8 day with all three daily tasks completed awards exactly 1 coin once, in the same
+- [x] A UTC+8 day with all three daily tasks completed awards exactly 1 coin once, in the same
       atomic path as daily-task completion; existing profiles start at 0 (no backfill); later
       task deletion does not remove an awarded coin; no coin is awarded for incomplete days or
       repeat saves.
-- [ ] Admin portal has a Shop section where teachers/admins upload/replace item images, edit
+- [x] Admin portal has a Shop section where teachers/admins upload/replace item images, edit
       bilingual titles/descriptions, coin price, stock and active state, and restock/deactivate
       items; inactive/zero-stock behavior and stock edits are reflected for children.
-- [ ] Children see active items with localized copy, price/stock, Buy confirms and atomically
+- [x] Children see active items with localized copy, price/stock, Buy confirms and atomically
       deducts coins + stock + creates one owned card instance; repeated purchases are allowed
       while coins and stock allow; insufficient coins, sold out, inactive and concurrency races
       fail safely with nothing written.
-- [ ] Prop Warehouse (`#/shop?tab=warehouse`) lists one entry per purchase with available/used
+- [x] Prop Warehouse (`#/shop?tab=warehouse`) lists one entry per purchase with available/used
       state; Use confirms and permanently marks only that card Used; owned snapshots survive
       later item edits/deactivation; used cards stay visible; another child's cards are
       inaccessible.
-- [ ] Shop nav item and URL-synced Shop/Prop Warehouse tabs work in both locales; coin balance
+- [x] Shop nav item and URL-synced Shop/Prop Warehouse tabs work in both locales; coin balance
       is visible; empty/error/loading states and accessibility labels are present.
-- [ ] Migration `0010_shop_coins` applies cleanly, preserves existing profiles/data, and no
+- [x] Migration `0010_shop_coins` applies cleanly, preserves existing profiles/data, and no
       existing XP/feeding/daily-task/streak behavior changes; new bucket/config/docs/tests are
       updated.
 
@@ -177,11 +178,29 @@ prices and pictures so the shop adapts to my classroom.
   both locales; R2 emulator upload/serve.
 - **Docs/ops** — scripts tests and links; provisioning notes for `SHOP_IMAGES`.
 
+## Verification
+
+- `cd src && pnpm exec vitest run shared/test/shop.test.ts` — 9 unit tests for payload parsing,
+  purchase block precedence, owned-card availability, id derivation and localization.
+- `cd src && pnpm exec vitest run worker/test/shop.test.ts` — 20 host tests on the real Worker,
+  local D1 and R2: coin awards in every task order/repeat/incomplete/no-backfill, purchase/stock
+  race, snapshots, ownership/use, admin CRUD/image upload/replace/remove and public image serving.
+- `cd src && pnpm exec vitest run worker/test/schema.test.ts` — model/migration assertions for
+  `profiles.coins`, `coin_awards`, `shop_items`, `owned_cards` and `0010_shop_coins`.
+- `cd src && pnpm exec vitest run worker/test/database.test.ts -t "shop and coins"` and the
+  `migration 0010 … scratch database` case — real local D1 checks for defaults, negative balance,
+  unique award day, item checks, snapshots/`used_at`, FKs/cascades and upgrading existing profiles.
+- `cd src && pnpm exec vitest run shared/test/shop.test.ts page/test/router/routes.test.ts page/test/domain/shellChrome.test.ts page/test/i18n/keys.test.ts page/test/api/ApiProgressProvider.test.ts portal/test/router.test.ts portal/test/api.test.ts worker/test/schema.test.ts worker/test/app.test.ts worker/test/adminWrite.test.ts worker/test/shopImage.test.ts` — 193 passed.
+- `cd src && pnpm exec vitest run page/test/scripts` — 45 passed; `pnpm typecheck`, `pnpm build`
+  and `pnpm build:portal` passed. Existing host suites for daily tasks, dictation, challenge and
+  daily sessions (`dailyStreak`, `dictation`, `challenge`, `dailySession`) were rerun: 31 passed.
+
 ## Documentation impact
 
-- PRD [40-PRD-MyBuddy.md](../prd/40-PRD-MyBuddy.md) (coins/earning beside XP), new/updated
-  shop/rewards PRD notes (e.g. [50-PRD-Profile.md](../prd/50-PRD-Profile.md) or a new shop
-  module), [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md) decision log.
+- PRD [50-PRD-Profile.md](../prd/50-PRD-Profile.md) (coins and shop section) and
+  [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md) (Mission 12 phase and decision 42); PRD 00
+  document map updated. Coins remain separate from XP in
+  [40-PRD-MyBuddy.md](../prd/40-PRD-MyBuddy.md).
 - `docs/Portal.md` (admin Shop section) and `docs/develop/portal.md`; `docs/develop/page.md`
   (Shop nav/tabs, coin balance, purchase/warehouse flow) and `docs/develop/worker.md` (migration
   0010, coin award, shop/purchase/use APIs, image routes, R2 binding); `docs/operations.md`

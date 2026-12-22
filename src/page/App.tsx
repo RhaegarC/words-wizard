@@ -49,6 +49,7 @@ import { SessionIntroScreen } from "./screens/SessionIntroScreen"
 import { SessionLandingScreen } from "./screens/SessionLandingScreen"
 import { SessionSummaryScreen } from "./screens/SessionSummaryScreen"
 import { SettingsScreen } from "./screens/SettingsScreen"
+import { ShopScreen } from "./screens/ShopScreen"
 import { SignInScreen } from "./screens/SignInScreen"
 import { TopicPickerScreen } from "./screens/TopicPickerScreen"
 import { WordDetailScreen } from "./screens/WordDetailScreen"
@@ -353,6 +354,12 @@ export default function App() {
       />
     ) : route.id === "words" && profile ? (
       <WordsScreen profile={profile} tab={route.tab} />
+    ) : route.id === "shop" && profile ? (
+      <ShopScreen
+        profile={profile}
+        tab={route.tab}
+        onProfileUpdated={updateProfile}
+      />
     ) : route.id === "word-detail" && profile ? (
       <WordDetailScreen profile={profile} wordId={route.wordId} />
     ) : route.id === "session" ? (

@@ -24,6 +24,7 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
     avatar: "luma",
     currentTopicId: TOPIC,
     xp: 45,
+    coins: 0,
     createdAt: NOW - 120 * DAY,
     lastPracticeAt: NOW - DAY,
     lastWakeAt: null,

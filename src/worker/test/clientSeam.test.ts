@@ -294,6 +294,7 @@ function emptyProfile() {
     name: "Seam",
     currentTopicId: null,
     xp: 0,
+    coins: 0,
     createdAt: NOW,
     lastPracticeAt: NOW,
     lastWakeAt: null,

@@ -101,6 +101,8 @@ export interface Profile {
   currentTopicId: string | null
   /** Feature 57: the child's unspent XP wallet. */
   xp: number
+  /** Feature 72: separate classroom-reward coin balance. */
+  coins: number
   createdAt: number
   lastPracticeAt: number
   lastWakeAt: number | null

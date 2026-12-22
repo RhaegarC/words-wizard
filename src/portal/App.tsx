@@ -310,6 +310,7 @@ function sectionRoute(section: PortalSection): PortalRoute {
   if (section === "archived") return { screen: "archived", tab: "topics" }
   if (section === "words") return { screen: "words" }
   if (section === "dictations") return { screen: "dictations" }
+  if (section === "shop") return { screen: "shop" }
   return { screen: "topics" }
 }
 

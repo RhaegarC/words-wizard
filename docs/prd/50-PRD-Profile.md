@@ -26,6 +26,28 @@
   category headings, with no header and a short empty state when none are earned. Session and exam
   summaries show badges newly earned by that result; Home has no badge card.
 
+## Coins and Shop (feature 72)
+
+- **Coins** are a separate reward currency on the profile (`profiles.coins`, default 0, never
+  negative) and are not XP and cannot be converted to or from XP. A child earns **1 coin** for
+  each fully completed **UTC+8 daily-task day** (all three daily tasks), awarded once per day in
+  the same atomic save path as the daily-task streak and tracked in `coin_awards`. There is no
+  historical backfill and no clawback when a task record is later removed; re-saving a completed
+  day never awards another coin.
+- **Shop cards** are admin-managed in the portal's **Shop** section: bilingual title and short
+  description, uploaded card image (JPEG/PNG/WebP, ≤2 MiB, public immutable route backed by the
+  `SHOP_IMAGES` R2 bucket), coin price, stock and active flag. New cards start inactive because
+  an active card requires an image; cards can be edited, restocked or deactivated but not deleted.
+  Only active cards are listed to children.
+- **Buying** (`POST /v1/me/shop/purchase`) atomically deducts coins, decrements stock and creates
+  one owned-card snapshot (item id, titles, descriptions, image, purchase price, time); a child
+  may buy the same card repeatedly while coins and stock allow, and sold-out, inactive or
+  insufficient-coin purchases fail with nothing written.
+- **Prop Warehouse** (`#/shop?tab=warehouse`) lists every owned card purchase, newest first, with
+  **Available** or **Used** state. **Use** confirms and permanently sets `used_at` on that one
+  owned card; there is no un-use, and another child cannot access the card. Owned snapshots
+  survive later item edits or deactivation.
+
 ## Profile screen (from §8.3)
 
 The Profile screen (`#/settings`) is organized into five URL-synced tabs in this order —

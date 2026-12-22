@@ -24,6 +24,7 @@ const FEATURE_FOR_ROUTE: Record<Route["id"], string> = {
   "session-challenge-run": "53",
   "session-challenge-summary": "53",
   words: "12",
+  shop: "72",
   "word-detail": "12",
   character: "10",
   review: "13",

@@ -48,6 +48,9 @@ export const progressProvider: ProgressProvider = {
   saveChallenge: (payload) => requireProvider().saveChallenge(payload),
   listChallenges: (before) => requireProvider().listChallenges(before),
   getDailyTasks: () => requireProvider().getDailyTasks(),
+  getShop: () => requireProvider().getShop(),
+  purchaseShopItem: (itemId) => requireProvider().purchaseShopItem(itemId),
+  useOwnedCard: (cardId) => requireProvider().useOwnedCard(cardId),
   incrementMetric: (profileId, name, delta) =>
     requireProvider().incrementMetric(profileId, name, delta),
   getMetrics: (profileId) => requireProvider().getMetrics(profileId),

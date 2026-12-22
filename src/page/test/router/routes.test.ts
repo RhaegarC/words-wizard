@@ -9,6 +9,21 @@ describe("parseHash / buildHash", () => {
     }
   })
 
+  it("builds and parses the two URL-synced Shop tabs", () => {
+    expect(buildHash({ id: "shop", tab: "shop" })).toBe("#/shop?tab=shop")
+    expect(buildHash({ id: "shop", tab: "warehouse" })).toBe(
+      "#/shop?tab=warehouse",
+    )
+    expect(parseHash("#/shop?tab=shop")).toEqual({ id: "shop", tab: "shop" })
+    expect(parseHash("#/shop?tab=warehouse")).toEqual({
+      id: "shop",
+      tab: "warehouse",
+    })
+    expect(parseHash("#/shop")).toEqual({ id: "shop", tab: "shop" })
+    expect(parseHash("#/shop?tab=bogus")).toEqual({ id: "shop", tab: "shop" })
+    expect(parentOf({ id: "shop", tab: "warehouse" })).toEqual({ id: "home" })
+  })
+
   it("builds and parses the five URL-synced Profile tabs", () => {
     for (const tab of [
       "user",

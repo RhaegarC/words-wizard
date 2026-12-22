@@ -36,8 +36,9 @@ import {
   type DictationRow,
 } from "./db/dictation"
 import { readDailyTasks } from "./db/dailyTasks"
-import { streakUpdateForActivity } from "./db/dailyStreak"
+import { dailyCompletionForActivity } from "./db/dailyStreak"
 import { registerOwnerDictationReviewRoutes } from "./dictationReview"
+import { registerShopOwnerRoutes } from "./shop"
 import { readExamStates, readTopicExam, submitExam } from "./db/exams"
 import {
   avatarExists,
@@ -474,10 +475,10 @@ export function registerMeRoutes(
     }
 
     const profile = await readProfile(db, oid)
-    const streakUpdate =
+    const dailyUpdate =
       profile === null
         ? null
-        : await streakUpdateForActivity(
+        : await dailyCompletionForActivity(
             db,
             oid,
             profile.current_topic_id,
@@ -491,7 +492,7 @@ export function registerMeRoutes(
           )
 
     try {
-      if (await insertDictation(db, row, streakUpdate)) {
+      if (await insertDictation(db, row, dailyUpdate)) {
         return c.json(toDictationRecord(row), 201)
       }
     } catch (caught) {
@@ -581,6 +582,7 @@ export function registerMeRoutes(
   })
 
   registerOwnerDictationReviewRoutes(app)
+  registerShopOwnerRoutes(app)
 
   app.delete("/v1/me/avatar", async (c) => {
     const db = requireDb(c.env)
