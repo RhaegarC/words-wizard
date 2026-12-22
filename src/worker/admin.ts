@@ -3,6 +3,7 @@ import type { Hono, MiddlewareHandler } from "hono"
 import { readAdminSnapshot } from "./adminContent"
 import { registerAdminWriteRoutes } from "./adminWrite"
 import { registerAdminDictationReviewRoutes } from "./dictationReview"
+import { registerAdminBuddyRoutes } from "./adminBuddies"
 import { registerAdminShopRoutes } from "./shop"
 import { requireAuth, requireRole } from "./auth"
 import type { TokenVerifier } from "./auth"
@@ -58,4 +59,7 @@ export function registerAdminRoutes(
 
   // Shop card catalogue and images (feature 72).
   registerAdminShopRoutes(app)
+
+  // Buddy catalogue and stage images (feature 73).
+  registerAdminBuddyRoutes(app)
 }

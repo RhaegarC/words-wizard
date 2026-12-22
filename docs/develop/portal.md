@@ -11,7 +11,8 @@ the word library, the word editor, and ordered pack membership. Feature 31 adds 
 card. Feature 61 adds New topic word import and draft topics: draft creation, the parse preview,
 draft-aware editing, the downloaded UPDATE script, **Active** validation/activation, and **Discard
 draft**. Feature 72 adds the **Shop** section: the reward-card list, create/edit form, image
-upload/replace/remove, stock and active controls.
+upload/replace/remove, stock and active controls. Feature 73 adds the **Buddies** section: the
+catalogue list with reorder/archive controls and the create/edit form with five stage image slots.
 
 ## One-time setup
 
@@ -105,6 +106,9 @@ from the API also lands on Access Denied; a `401` clears the session and shows t
 | `#/words/new` · `#/words/new?pack=:id` | word editor, create (optionally straight into a pack) |
 | `#/words/:id` | word editor, edit; the id is read-only and there is no delete or archive control |
 | `#/archived/topics` · `#/archived/packs` | archived rows with a Restore action |
+| `#/buddies` | buddy catalogue list, including archived buddies, with reorder/archive controls |
+| `#/buddies/new` | buddy create (starts archived/inactive) |
+| `#/buddies/:id` | buddy edit, names/colours, five stage image slots and active/archive state |
 | `#/shop` | shop card list, including inactive cards |
 | `#/shop/new` | shop card create (starts inactive) |
 | `#/shop/:id` | shop card edit, image upload/remove, stock and active state |
@@ -116,6 +120,11 @@ Shop writes are immediate and send no `If-Match`; a `422` lists field issues abo
 the image route accepts multipart `file` (JPEG/PNG/WebP, ≤2 MiB). Creating a card always starts
 inactive; a card can be activated only after an image exists, and its image cannot be removed while
 active.
+
+Buddy writes send `If-Match` with the content version and bump it on success. Creating a buddy
+always starts archived/inactive with no stage images; an active buddy requires all five stage
+slots, and stage images cannot be removed while active (archive first). A stale version reports
+`409 conflict` through the shell banner.
 
 Every active write sends `If-Match` with the snapshot's `contentVersion`. A `409 conflict` loads
 the latest snapshot and shows a banner: the teacher reviews the change and saves again. A `409

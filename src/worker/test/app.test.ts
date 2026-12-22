@@ -62,6 +62,22 @@ describe("database-backed routes", () => {
     })
   })
 
+  it("fails a public buddy image with config_missing naming BUDDY_IMAGES when its bucket is absent", async () => {
+    const response = await app().request(
+      "/v1/buddy-images/nova/egg/0c9f.png",
+      {},
+      TEST_ENV,
+    )
+
+    expect(response.status).toBe(500)
+    expect(await json(response)).toMatchObject({
+      error: {
+        code: "config_missing",
+        message: expect.stringContaining("BUDDY_IMAGES"),
+      },
+    })
+  })
+
   it("returns JSON", async () => {
     const response = await app().request("/health", {}, TEST_ENV)
 

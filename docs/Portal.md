@@ -77,6 +77,7 @@ a menu button on narrow screens.
 │  Words        │   content area for the selected screen           │
 │  Archived     │                                                  │
 │  Dictations   │                                                  │
+│  Buddies      │                                                  │
 │  Shop         │                                                  │
 │               │                                                  │
 │               │                                                  │
@@ -106,6 +107,9 @@ Archived
 Dictations
   ├── Child history
   └── Record
+Buddies
+  ├── New buddy
+  └── Buddy
 Shop
   ├── New shop card
   └── Shop card
@@ -415,6 +419,23 @@ inactive; an active card requires an image, so the form creates the card first, 
 uploaded and the card can be activated. Removing an image is refused while the card is active.
 Saving is immediate and has no content-version check; there is no delete action — deactivate a card
 to hide it from children, while already-owned cards keep their purchased snapshot.
+
+### 5.13 Buddies
+
+Sidebar item **Buddies** lists the whole buddy catalogue in configured order, including archived
+buddies. Each row shows an adult-stage thumbnail or a coloured initial fallback, English and
+Chinese names, the id, how many of the five stage images are present, an Active/Archived badge,
+move up/down order controls, **Edit**, and **Archive**/**Unarchive**. **New buddy** opens the
+create form.
+
+The form edits the required English and Chinese names and the two hex presentation colours
+(`color` and `pale`, with colour pickers). A new buddy is created archived/inactive; its five
+independent stage slots (`egg`, `hatchling`, `juvenile`, `adult`, `legendary`) are shown on the
+edit form for upload, replace or remove. JPEG, PNG or WebP up to 2 MiB is accepted per slot. An
+active buddy requires all five stage images, so image removal is disabled while active and
+unarchive/activation refuses until all five exist. Buddy writes check the content version with
+`If-Match` and bump it on success; the child catalogue refreshes immediately. There is no hard
+delete — archive instead; existing owners keep rendering an archived buddy.
 
 ## 6. Shared behaviours
 

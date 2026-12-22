@@ -242,7 +242,7 @@ const INSERT_PROFILE = `INSERT OR IGNORE INTO profiles (
 
 const INSERT_FIRST_BUDDY = `INSERT OR IGNORE INTO buddies (
   user_id, avatar_id, name, fed_xp, created_at, legendary_at
-) VALUES (?, ?, ?, 0, ?, NULL)`
+) VALUES (?, ?, NULL, 0, ?, NULL)`
 
 const SET_AVATAR_KEY = `UPDATE profiles SET user_avatar_key = ? WHERE user_id = ?`
 
@@ -346,7 +346,9 @@ async function readAvatarRow(
   avatarId: string,
 ): Promise<{ id: string; name: string; nameZh: string } | null> {
   return db
-    .prepare("SELECT id, name, name_zh FROM avatars WHERE id = ?")
+    .prepare(
+      "SELECT id, name, name_zh FROM avatars WHERE id = ? AND archived_at IS NULL",
+    )
     .bind(avatarId)
     .first<{ id: string; name: string; nameZh: string }>()
 }
@@ -416,7 +418,7 @@ export async function avatarExists(
   avatarId: string,
 ): Promise<boolean> {
   const row = await db
-    .prepare("SELECT 1 AS present FROM avatars WHERE id = ?")
+    .prepare("SELECT 1 AS present FROM avatars WHERE id = ? AND archived_at IS NULL")
     .bind(avatarId)
     .first<{ present: number }>()
 
@@ -477,7 +479,7 @@ export async function createProfile(
     await db.batch([
       db
         .prepare(INSERT_FIRST_BUDDY)
-        .bind(oid, input.avatar, input.characterName, now),
+        .bind(oid, input.avatar, now),
       ...METRIC_NAME_VALUES.map((name) =>
         db.prepare(ENSURE_METRIC).bind(oid, name, now),
       ),
@@ -1235,7 +1237,7 @@ const INSERT_BUDDY = `INSERT OR IGNORE INTO buddies
 VALUES (?, ?, NULL, 0, ?, NULL)`
 
 const SWITCH_BUDDY_PROFILE = `UPDATE profiles
-SET avatar = ?, character_name = ?, last_wake_at = ?, frozen_days = 0
+SET avatar = ?, last_wake_at = ?, frozen_days = 0
 WHERE user_id = ? AND avatar = ? AND changes() = 1`
 
 /**
@@ -1271,7 +1273,7 @@ export async function selectBuddy(
     db.prepare(INSERT_BUDDY).bind(oid, avatarId, now),
     db
       .prepare(SWITCH_BUDDY_PROFILE)
-      .bind(avatarId, avatar.name, now, oid, profile.avatar),
+      .bind(avatarId, now, oid, profile.avatar),
   ])
 
   return readMe(db, oid)

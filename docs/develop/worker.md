@@ -29,7 +29,7 @@ sign-in to one tenant, name that tenant in `TOKEN_ISSUER` and `JWKS_URL` as well
 
 The `d1_databases[0].database_id` placeholder does not matter locally: `--local` never contacts a
 remote database, and the id is only used before a deploy. The `r2_buckets` bindings `AVATARS`,
-`WORD_IMAGES`, `SHOP_IMAGES` and `DICTATION_PHOTOS` are emulated the same way: uploads land in the local persistence directory and need
+`WORD_IMAGES`, `SHOP_IMAGES`, `BUDDY_IMAGES` and `DICTATION_PHOTOS` are emulated the same way: uploads land in the local persistence directory and need
 no credentials. There is no local secret, so no
 `.dev.vars` file is needed. To try an override without editing the file, pass it on the command
 line:
@@ -140,6 +140,23 @@ prefix (`shop-images/<itemId>/<uuid>.<ext>`), which the public route adds before
 comes from `avatar.ts`. The object is written before the row update and deleted if the update
 fails; the previous object is deleted best-effort only after success. A missing binding fails
 with `config_missing` naming `SHOP_IMAGES`.
+
+### Buddy stage images
+
+Buddy stage pictures use a **fourth** bucket, `words-wizard-buddy-images`, bound as
+`BUDDY_IMAGES`. The R2 key is `buddy-images/<avatarId>/<stage>/<uuid>.<ext>` and the public URL is
+`<origin>/v1/buddy-images/<avatarId>/<stage>/<uuid>.<ext>`; the route adds the `buddy-images/`
+prefix before key validation.
+
+| Route | Behaviour |
+|---|---|
+| `POST /v1/admin/buddies/:id/stages/:stage/image` | multipart `file`, ≤2 MiB, JPEG/PNG/WebP by magic bytes; stores the stage under a fresh key, upserts `avatar_stages.file` with the absolute URL, bumps the content version and deletes the previous uploaded object best-effort |
+| `DELETE /v1/admin/buddies/:id/stages/:stage/image` | refuses `409` while the buddy is active; deletes the stage row and the uploaded object (if any), bumps the content version; removing an absent stage is a no-op |
+| `GET /v1/buddy-images/*` | public, no auth; validates the key shape before R2, serves the stored type with `Cache-Control: public, max-age=31536000, immutable` |
+
+`src/worker/buddyImage.ts` owns the key shape, URL derivation and cap; `detectImageType` still
+comes from `avatar.ts`. A failed row write deletes the new object, and a missing binding fails
+with `config_missing` naming `BUDDY_IMAGES`.
 
 ### Legacy import
 
@@ -374,6 +391,33 @@ day.
   defaults inactive and rejects `active: true` before an image exists; PATCH validates the merged
   active state against the stored image; no delete route. Shop writes do not bump the content
   version.
+
+### Buddy catalogue (feature 73)
+
+- **Schema — migration `0011_buddy_catalogue`:** adds nullable `avatars.archived_at` (null = active
+  and selectable, timestamp = archived/inactive) and clears legacy per-child custom names with
+  `UPDATE buddies SET name = NULL`. Existing eight buddies, their stage rows and child buddy
+  assignments are preserved.
+- **Content rules:** variable avatar count with **at least one active** buddy; unique ids; both
+  bilingual names non-empty; valid `#rrggbb` colours; every active buddy requires all five stage
+  files (bundled relative path or absolute http(s) URL). Archived/inactive buddies stay in
+  `/v1/content` (so existing owners render them) and may have incomplete stage sets while drafts.
+- **Admin routes (staff gate, no-store, `If-Match` version handling, content-version bump):**
+  - `GET /v1/admin/buddies`, `GET /v1/admin/buddies/:id` → `{ contentVersion, buddies|buddy }`
+    including archived entries and stage maps.
+  - `POST /v1/admin/buddies` creates an **inactive** buddy with a generated slug id and appended
+    `sort_order`; `PATCH /v1/admin/buddies/:id` edits bilingual names and colours;
+    `PUT /v1/admin/buddies/order` reorders every buddy; `POST /v1/admin/buddies/:id/archive`
+    keeps at least one active buddy; `POST .../restore` requires all five stage images.
+  - Stage image routes are described under *Buddy stage images* above.
+- **Child/owner behaviour:** `POST /v1/me/profile` and `POST /v1/me/buddy/select` accept only
+  active (`archived_at IS NULL`) avatars; selecting a new buddy no longer rewrites
+  `profiles.character_name`. New buddy rows store `name = NULL`; buddy display names are resolved
+  in the child app from the admin catalogue (`name`/`nameZh` by locale), ignoring legacy
+  `buddies.name`. Existing archived buddies remain renderable from `/v1/content`.
+- **Content validation callers:** admin topic/word writes continue to validate the full bundle;
+  the relaxed avatar rules make an incomplete inactive draft buddy valid until its images are
+  uploaded and it is activated.
 
 ### Whole-pack daily session commits (feature 67)
 

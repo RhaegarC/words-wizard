@@ -15,13 +15,14 @@ const NOW = 1_760_000_000_000
 
 const AVATAR_IDS = ["alex", "cody", "creeper", "malenia", "may", "steve"]
 
-function makeAvatar(id: string): Avatar {
+function makeAvatar(id: string, archivedAt: number | null = null): Avatar {
   return {
     id,
     name: id,
     nameZh: id,
     color: "#000000",
     pale: "#ffffff",
+    archivedAt,
     stages: Object.fromEntries(
       STAGE_IDS.map((stage) => [stage, `${id}-${stage}.webp`]),
     ) as Avatar["stages"],
@@ -43,7 +44,10 @@ const BUNDLE: ContentBundle = {
   topics: [TOPIC],
   packs: [],
   words: [],
-  avatars: AVATAR_IDS.map(makeAvatar),
+  avatars: [
+    ...AVATAR_IDS.map((id) => makeAvatar(id)),
+    makeAvatar("retired", 10),
+  ],
 }
 
 beforeAll(() => {
@@ -136,9 +140,12 @@ describe("validateAvatarId", () => {
     },
   )
 
-  it.each(["../../evil", "", "Luma", "dragon"])("rejects %j", (id) => {
-    expect(validateAvatarId(id)).toEqual({ ok: false })
-  })
+  it.each(["../../evil", "", "Luma", "dragon", "retired"])(
+    "rejects %j",
+    (id) => {
+      expect(validateAvatarId(id)).toEqual({ ok: false })
+    },
+  )
 })
 
 describe("buildNewProfile", () => {

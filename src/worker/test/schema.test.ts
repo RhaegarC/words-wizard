@@ -146,6 +146,19 @@ describe("content model", () => {
     ).toEqual(["content_meta_dataset", "content_meta_id"])
   })
 
+  it("adds the nullable archive flag to the buddy catalogue", () => {
+    expect(columnNames(avatars)).toEqual([
+      "id",
+      "name",
+      "name_zh",
+      "color",
+      "pale",
+      "sort_order",
+      "archived_at",
+    ])
+    expect(avatars.archivedAt.notNull).toBe(false)
+  })
+
   it("constrains a word's level and its JSON columns", () => {
     expect(
       getTableConfig(words)
@@ -713,6 +726,19 @@ describe("committed migrations", () => {
     expect(migration).toContain('CONSTRAINT "shop_items_active"')
     expect(migration).toContain('CONSTRAINT "owned_cards_price"')
     expect(migration).toMatch(/ON DELETE cascade/i)
+  })
+
+  it("writes the buddy catalogue migration without destructive avatar rewrites", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0011_buddy_catalogue.sql"),
+      "utf8",
+    )
+
+    expect(migration).toContain(
+      "ALTER TABLE `avatars` ADD COLUMN `archived_at` integer",
+    )
+    expect(migration).toContain("UPDATE `buddies` SET `name` = NULL")
+    expect(migration).not.toMatch(/DROP TABLE|DELETE FROM/i)
   })
 
   it("has a migration file for every journal entry", () => {

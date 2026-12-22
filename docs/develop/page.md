@@ -132,6 +132,24 @@ cached profile's `coins`. Empty states are “No rewards in the shop yet.” and
 is empty.”; all copy exists in both locales. Owned cards render their stored snapshot, never the
 live item.
 
+## Buddy catalogue (feature 73)
+
+Buddy names and artwork are admin-managed catalogue data, not child input. Character Creation
+(`#/create`) no longer shows a name field: it lists only **active** avatars from `getActiveAvatars()`
+(in configured order), previews the selected catalogue art, and posts that avatar's English
+catalogue name in the compatibility `characterName` field. The worker still stores that field on
+the profile for backward compatibility, but buddy display names are resolved everywhere from the
+catalogue with `buddyDisplayName(avatar, locale)` (localized name, other-language fallback, then id).
+
+- `getAvatarSet()` returns every catalogue entry including archived buddies so an existing owner's
+  current/collected buddy still resolves its name and art; `getActiveAvatars()` filters
+  `archivedAt === null` for Creation and the Legendary picker.
+- Home, My Buddy and the collection ignore legacy `buddies.name` and `profile.characterName` for
+  buddy labels; `AvatarPortrait` / `AvatarStage` use `assetSrc`, which passes absolute
+  `http(s)` stage URLs through and resolves bundled relative paths with `./`, falling back to a
+  localized initial tile when a stage is missing or fails to load.
+- No child screen edits a buddy name. The separate user nickname arrives in feature 76.
+
 ## Profile, avatar, and role
 
 `GET /v1/me` carries `email`, `profile.role`, and `profile.userAvatarKey`. The page shows the
@@ -211,10 +229,12 @@ client's one `401` refresh-retry applies to them like any other request.
 
 ## My Buddy: feeding and collection (feature 57)
 
-`GET /v1/me` carries `profile.buddyFedXp` and `profile.buddies` (`avatarId`, optional custom
-`name`, `fedXp`, `createdAt`, `legendaryAt`); `profile.xp` is the unspent wallet and `avatar` is
-the current buddy. Stage and progress on Home/My Buddy derive from the current buddy's fed XP
-with the existing `config.stages` thresholds (`buddyGrowth` in `src/shared/buddy.ts`).
+`GET /v1/me` carries `profile.buddyFedXp` and `profile.buddies` (`avatarId`, legacy `name` now
+always null, `fedXp`, `createdAt`, `legendaryAt`); `profile.xp` is the unspent wallet and `avatar`
+is the current buddy. Stage and progress on Home/My Buddy derive from the current buddy's fed XP
+with the existing `config.stages` thresholds (`buddyGrowth` in `src/shared/buddy.ts`). Buddy
+display names are the catalogue's localized names (feature 73); legacy per-child custom names are
+cleared/ignored.
 
 - **Feeding:** My Buddy shows `feedXp / target` (Egg x/50, Hatchling x/300, Juvenile x/900, Adult
   x/2000, Legendary 2000/2000), the wallet and a **Feed** button. One click calls
@@ -222,11 +242,12 @@ with the existing `config.stages` thresholds (`buddyGrowth` in `src/shared/buddy
   `min(target − fedXp, wallet)`; the button is disabled when the wallet is empty or Legendary.
   The server sets `legendary_at` at 2,000 and records `stage.up`.
 - **Collection:** `collectionBuddies(profile.buddies)` lists Legendary buddies view-only with
-  their names (custom name or built-in avatar name) out of 8.
+  their catalogue names; an owned archived buddy keeps rendering from the full catalogue.
 - **Select new buddy:** when the current buddy is Legendary and `uncollectedAvatarIds(...)` is
-  non-empty, the picker offers only avatars with no buddy row. Choosing one calls
-  `progressProvider.selectBuddy(avatarId)` → `POST /v1/me/buddy/select`; the new buddy starts at
-  Egg with `name: null` (built-in name), fresh dormancy clock and becomes current.
+  non-empty, the picker offers only **active** avatars with no buddy row (archived buddies are
+  never newly selectable). Choosing one calls `progressProvider.selectBuddy(avatarId)` →
+  `POST /v1/me/buddy/select`; the new buddy starts at Egg with `name: null` (catalogue name),
+  fresh dormancy clock and becomes current without changing `profile.characterName`.
 
 ## Paper dictation
 

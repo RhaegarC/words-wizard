@@ -10,6 +10,7 @@ const LABELS: Record<PortalSection, string> = {
   words: "Words",
   archived: "Archived",
   dictations: "Dictations",
+  buddies: "Buddies",
   shop: "Shop",
 }
 
@@ -145,9 +146,11 @@ function SectionIcon({ section }: { section: PortalSection }) {
       ? "M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"
       : section === "words"
         ? "M4 4.5A2.5 2.5 0 0 1 6.5 2H11v18H6.5A2.5 2.5 0 0 0 4 22ZM20 4.5A2.5 2.5 0 0 0 17.5 2H13v18h4.5A2.5 2.5 0 0 1 20 22Z"
-        : section === "shop"
-          ? "M4 8h16l-1 12H5L4 8ZM3 8l2-5h14l2 5M9 12a3 3 0 0 0 6 0"
-          : "M4 8v12h16V8M3 4h18v4H3ZM9 12h6"
+        : section === "buddies"
+          ? "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM5 21a7 7 0 0 1 14 0"
+          : section === "shop"
+            ? "M4 8h16l-1 12H5L4 8ZM3 8l2-5h14l2 5M9 12a3 3 0 0 0 6 0"
+            : "M4 8v12h16V8M3 4h18v4H3ZM9 12h6"
 
   return (
     <svg

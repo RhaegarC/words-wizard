@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { Word } from "../../types"
-import { resolveArtwork } from "../../content/artwork"
+import { assetSrc, resolveArtwork } from "../../content/artwork"
 
 const word: Word = {
   id: "w-bag",
@@ -55,5 +55,25 @@ describe("resolveArtwork", () => {
       emoji: "B",
       label: "bag",
     })
+  })
+})
+
+describe("assetSrc", () => {
+  it("passes absolute http(s) URLs through for admin-uploaded buddy art", () => {
+    expect(assetSrc("https://wordsapi.nioh.uk/v1/buddy-images/nova/egg/a.png")).toBe(
+      "https://wordsapi.nioh.uk/v1/buddy-images/nova/egg/a.png",
+    )
+    expect(assetSrc("http://localhost:8787/v1/buddy-images/nova/egg/a.png")).toBe(
+      "http://localhost:8787/v1/buddy-images/nova/egg/a.png",
+    )
+  })
+
+  it("keeps relative bundled paths working and resolves missing stages to null", () => {
+    expect(assetSrc("art/avatars/alex.jpeg")).toBe("./art/avatars/alex.jpeg")
+    expect(assetSrc("./art/avatars/alex.jpeg")).toBe("./art/avatars/alex.jpeg")
+    expect(assetSrc("/art/avatars/alex.jpeg")).toBe("/art/avatars/alex.jpeg")
+    expect(assetSrc(undefined)).toBeNull()
+    expect(assetSrc(null)).toBeNull()
+    expect(assetSrc("   ")).toBeNull()
   })
 })

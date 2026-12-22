@@ -1868,3 +1868,172 @@ VALUES ('shop-old', 'Lumi', 'cody', NULL, 120, 1000, 2000, NULL, 2, 3, 1, 7, 3, 
     240_000,
   )
 })
+
+describe("buddy catalogue, as executed", () => {
+  it(
+    "defaults avatars active, round-trips archived_at, and keeps one row per stage",
+    () => {
+      execute(
+        `INSERT INTO avatars (id, name, name_zh, color, pale, sort_order)
+VALUES ('db-buddy', 'Buddy', '伙伴', '#7059dc', '#eeeafd', 99);`,
+      )
+      expect(
+        query<{ archived_at: number | null }>(
+          "SELECT archived_at FROM avatars WHERE id = 'db-buddy'",
+        ),
+      ).toEqual([{ archived_at: null }])
+
+      execute("UPDATE avatars SET archived_at = 77 WHERE id = 'db-buddy'")
+      expect(
+        query<{ archived_at: number | null }>(
+          "SELECT archived_at FROM avatars WHERE id = 'db-buddy'",
+        ),
+      ).toEqual([{ archived_at: 77 }])
+
+      execute(
+        "INSERT INTO avatar_stages (avatar_id, stage, file) VALUES ('db-buddy', 'egg', 'https://example.test/egg.png');",
+      )
+      expectRefused(
+        "INSERT INTO avatar_stages (avatar_id, stage, file) VALUES ('db-buddy', 'egg', 'https://example.test/second.png');",
+        "SELECT COUNT(*) AS present FROM avatar_stages WHERE avatar_id = 'db-buddy' AND stage = 'egg' AND file LIKE '%second%'",
+      )
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM avatar_stages WHERE avatar_id = 'db-buddy' AND stage = 'egg'",
+        ),
+      ).toEqual([{ count: 1 }])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "refuses a stage row for an unknown avatar",
+    () => {
+      expectRefused(
+        "INSERT INTO avatar_stages (avatar_id, stage, file) VALUES ('db-buddy-missing', 'egg', 'x.png');",
+        "SELECT COUNT(*) AS present FROM avatar_stages WHERE avatar_id = 'db-buddy-missing'",
+      )
+    },
+    TIMEOUT,
+  )
+})
+
+describe("migration 0011 buddy catalogue on a fresh scratch database", () => {
+  const BEFORE_0011 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+    "0007_buddy_collection.sql",
+    "0008_daily_task_streak.sql",
+    "0009_topic_drafts.sql",
+    "0010_shop_coins.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+    if (result.status !== 0) throw new Error(`scratch query failed\n${output(result)}`)
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "preserves avatars, stages and buddy assignments while clearing legacy custom names",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-buddies-"))
+
+      try {
+        for (const file of BEFORE_0011) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+          if (result.status !== 0) throw new Error(`${file} failed\n${output(result)}`)
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('buddy-old', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
+VALUES ('buddy-old', 'Lumi', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user');
+INSERT INTO buddies (user_id, avatar_id, name, fed_xp, created_at, legendary_at)
+VALUES ('buddy-old', 'alex', 'My Custom Buddy', 120, 500, NULL);`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0011_buddy_catalogue.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM avatars",
+          ),
+        ).toEqual([{ count: 8 }])
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM avatars WHERE archived_at IS NULL",
+          ),
+        ).toEqual([{ count: 8 }])
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM avatar_stages",
+          ),
+        ).toEqual([{ count: 40 }])
+        expect(
+          scratchQuery<{ name: string | null; avatar_id: string; fed_xp: number }>(
+            dir,
+            "SELECT name, avatar_id, fed_xp FROM buddies WHERE user_id = 'buddy-old'",
+          ),
+        ).toEqual([{ name: null, avatar_id: "alex", fed_xp: 120 }])
+        expect(
+          scratchQuery<{ avatar: string; character_name: string }>(
+            dir,
+            "SELECT avatar, character_name FROM profiles WHERE user_id = 'buddy-old'",
+          ),
+        ).toEqual([{ avatar: "alex", character_name: "Lumi" }])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    240_000,
+  )
+})

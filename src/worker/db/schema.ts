@@ -130,6 +130,8 @@ export const avatars = sqliteTable("avatars", {
   color: text("color").notNull(),
   pale: text("pale").notNull(),
   sortOrder: integer("sort_order").notNull(),
+  /** Feature 73: null is active/selectable; a timestamp is inactive/archived. */
+  archivedAt: integer("archived_at"),
 })
 
 export const avatarStages = sqliteTable(

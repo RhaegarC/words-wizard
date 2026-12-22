@@ -57,6 +57,16 @@ describe("parsePortalHash", () => {
     })
   })
 
+  it("reads the buddy list, create and edit routes", () => {
+    expect(parsePortalHash("#/buddies")).toEqual({ screen: "buddies" })
+    expect(parsePortalHash("#/buddies/new")).toEqual({ screen: "buddyNew" })
+    expect(parsePortalHash("#/buddies/nova")).toEqual({
+      screen: "buddy",
+      buddyId: "nova",
+    })
+    expect(parsePortalHash("#/buddies/new/extra")).toEqual({ screen: "topics" })
+  })
+
   it("reads the shop list, create and item routes", () => {
     expect(parsePortalHash("#/shop")).toEqual({ screen: "shop" })
     expect(parsePortalHash("#/shop/new")).toEqual({ screen: "shopNew" })
@@ -140,6 +150,9 @@ describe("routeHref", () => {
       { screen: "dictations" },
       { screen: "dictationChild", oid: "oid-1" },
       { screen: "dictationRecord", oid: "oid-1", id: "d-1" },
+      { screen: "buddies" },
+      { screen: "buddyNew" },
+      { screen: "buddy", buddyId: "nova" },
       { screen: "shop" },
       { screen: "shopNew" },
       { screen: "shopItem", itemId: "card-gift" },
@@ -200,6 +213,12 @@ describe("sectionOf", () => {
     expect(
       sectionOf({ screen: "dictationRecord", oid: "oid-1", id: "d-1" }),
     ).toBe("dictations")
+  })
+
+  it("keeps every buddy route under Buddies", () => {
+    expect(sectionOf({ screen: "buddies" })).toBe("buddies")
+    expect(sectionOf({ screen: "buddyNew" })).toBe("buddies")
+    expect(sectionOf({ screen: "buddy", buddyId: "nova" })).toBe("buddies")
   })
 
   it("keeps every shop route under Shop", () => {

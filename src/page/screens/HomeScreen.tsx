@@ -10,6 +10,7 @@ import { topicTone } from "../components/tone"
 import { UpdateStatusSlot } from "../components/UpdateStatusSlot"
 import { useProfileProgress } from "../components/useProfileProgress"
 import { config } from "@shared/config"
+import { buddyDisplayName } from "@shared/buddies"
 import { getHomeContent, getTopic } from "../content"
 import { progressProvider } from "../api/provider"
 import { METRIC_NAMES } from "@shared/metrics"
@@ -91,13 +92,9 @@ export function HomeScreen({
 
   const avatar = view.avatar
   const avatarName = avatar
-    ? locale === "zh"
-      ? avatar.nameZh
-      : avatar.name
+    ? buddyDisplayName(avatar, locale)
     : profile.characterName
-  const buddyName =
-    profile.buddies.find((buddy) => buddy.avatarId === profile.avatar)?.name ??
-    avatarName
+  const buddyName = avatarName
   const stageName = t(stageMessageKey(view.character.stage))
   const stageStatus =
     view.stage.nextStage === null

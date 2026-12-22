@@ -1,6 +1,6 @@
 # Feature 72 — Shop and Prop Warehouse
 
-> Priority: High · Mission 12 · **Status: In review**
+> Priority: High · Mission 12 · **Status: Done — merged in [PR #218](https://github.com/RhaegarC/words-wizard/pull/218)**
 > Depends on: 09 (XP/session accounting), 14 and 26 (Profile and account), 59–60 (daily tasks and
 > their streak), 64 (Profile tabs/nav patterns), 71 (Profile polish); 28–31 for the admin portal
 > and R2 image patterns.
