@@ -7,6 +7,7 @@ import {
   CHALLENGE_SCORE_BASE,
   CHALLENGE_SCORE_CORRECT,
   CHALLENGE_SCORE_INCORRECT,
+  CHALLENGE_SCORE_LIMIT,
   CHALLENGE_START_SECONDS,
   CHALLENGE_WRONG_PENALTY_SECONDS,
   appendChallengeLetter,
@@ -18,6 +19,8 @@ import {
   challengeRemainingSeconds,
   challengeResultScore,
   challengeScore,
+  challengeScoreLimitReached,
+  challengeTimeBonus,
   challengeTypedLetter,
   createChallengeQueue,
   decodeChallengeCursor,
@@ -99,6 +102,46 @@ describe("challenge score", () => {
     expect(challengeResultScore(2, 1)).toBe(115)
     expect(challengeResultScore(0, 20)).toBe(0)
     expect(challengeResultScore(1, 100)).toBe(0)
+  })
+
+  it("defines the 1000-point limit and its early-stop boundary", () => {
+    expect(CHALLENGE_SCORE_LIMIT).toBe(1000)
+    expect(challengeScore(89, 0)).toBe(990)
+    expect(challengeScoreLimitReached(89, 0)).toBe(false)
+    expect(challengeScore(90, 0)).toBe(1000)
+    expect(challengeScoreLimitReached(90, 0)).toBe(true)
+    expect(challengeScore(91, 1)).toBe(1005)
+    expect(challengeScoreLimitReached(91, 1)).toBe(true)
+
+    // A wrong answer lowers the score and does not create a bonus.
+    expect(challengeScoreLimitReached(90, 1)).toBe(false)
+    expect(challengeScore(90, 1)).toBe(995)
+  })
+
+  it("turns leftover whole seconds into a 1:1 time bonus on early finish", () => {
+    // 90 correct: total clock = 60 + 450 = 510 seconds.
+    expect(challengeTimeBonus(90, 0, 510)).toBe(0)
+    expect(challengeTimeBonus(90, 0, 500)).toBe(10)
+    expect(challengeTimeBonus(90, 0, 120)).toBe(390)
+    expect(challengeTimeBonus(90, 0, 600)).toBe(0)
+
+    // 91 correct, 1 incorrect: total clock = 60 + 455 - 3 = 512.
+    expect(challengeTimeBonus(91, 1, 450)).toBe(62)
+  })
+
+  it("adds the time bonus only when the pre-bonus score reached the limit", () => {
+    // Below the limit: normal timeout and fast finishes keep the live score.
+    expect(challengeResultScore(5, 3, 76)).toBe(135)
+    expect(challengeResultScore(5, 3, 10)).toBe(135)
+    expect(challengeResultScore(0, 0, 1)).toBe(0)
+
+    // At/above the limit: pre-bonus score + remaining whole seconds.
+    expect(challengeResultScore(90, 0, 500)).toBe(1010)
+    expect(challengeResultScore(91, 1, 450)).toBe(1067)
+    expect(challengeResultScore(90, 0, 510)).toBe(1000)
+
+    // Without a duration the bonus is zero, preserving legacy callers.
+    expect(challengeResultScore(90, 0)).toBe(1000)
   })
 })
 

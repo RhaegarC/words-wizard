@@ -1,6 +1,10 @@
 import { useEffect, type FormEvent } from "react"
 
-import { challengeScore, formatChallengeClock } from "@shared/challenge"
+import {
+  CHALLENGE_SCORE_LIMIT,
+  challengeScore,
+  formatChallengeClock,
+} from "@shared/challenge"
 import {
   appendSpellingLetter,
   removeSpellingLetter,
@@ -85,6 +89,7 @@ export function ChallengeRunScreen() {
         <p className="challenge-score">
           <small>{t("challenge.scoreLabel")}</small>
           <b>{score}</b>
+          <small>{t("challenge.scoreGoal", { limit: CHALLENGE_SCORE_LIMIT })}</small>
         </p>
       </div>
 

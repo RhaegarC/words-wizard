@@ -24,6 +24,8 @@ const COPY_KEYS = [
   "challenge.ruleCorrect",
   "challenge.ruleWrong",
   "challenge.ruleScore",
+  "challenge.ruleLimit",
+  "challenge.ruleBonus",
   "challenge.ruleReadOnce",
   "challenge.poolSize",
   "challenge.start",
@@ -40,6 +42,7 @@ const COPY_KEYS = [
   "challenge.incorrectLabel",
   "challenge.timeLabel",
   "challenge.scoreLabel",
+  "challenge.scoreGoal",
   "challenge.xpLabel",
   "challenge.saving",
   "challenge.saved",
@@ -112,5 +115,21 @@ describe("challenge copy", () => {
     )
     expect(en["challenge.rowCounts"]).toContain("{score}")
     expect(zh["challenge.rowCounts"]).toContain("{score}")
+  })
+
+  it("states the 1000 limit, early finish and time bonus in both locales", () => {
+    const en = readLocale("en")
+    const zh = readLocale("zh")
+
+    expect(en["challenge.ruleLimit"]).toBe(
+      "Reach {limit} points to finish early",
+    )
+    expect(zh["challenge.ruleLimit"]).toBe("达到 {limit} 分即刻结束")
+    expect(en["challenge.ruleBonus"]).toBe(
+      "Leftover seconds become bonus points (1 second = 1 point)",
+    )
+    expect(zh["challenge.ruleBonus"]).toBe("剩余每秒加 1 分作为奖励")
+    expect(en["challenge.scoreGoal"]).toBe("Goal {limit}")
+    expect(zh["challenge.scoreGoal"]).toBe("目标 {limit}")
   })
 })

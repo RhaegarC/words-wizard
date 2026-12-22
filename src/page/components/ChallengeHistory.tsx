@@ -58,6 +58,7 @@ export function ChallengeHistory({ profileId }: { profileId: string }) {
                   score: challengeResultScore(
                     item.correctCount,
                     item.incorrectCount,
+                    item.durationSeconds,
                   ),
                   correct: item.correctCount,
                   incorrect: item.incorrectCount,
