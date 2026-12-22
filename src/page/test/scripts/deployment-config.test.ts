@@ -112,6 +112,19 @@ describe("deployment configuration", () => {
     expect(config).not.toContain("https://admin.words.nioh.uk")
   })
 
+  it("keeps local Worker development on the local request origin", () => {
+    const packageUrl = new URL(
+      "package.json",
+      new URL("../../../", import.meta.url),
+    )
+    const scripts = (
+      JSON.parse(read(packageUrl)) as { scripts: Record<string, string> }
+    ).scripts
+
+    expect(scripts["worker:dev"]).toContain("--infer-origin-from-routes false")
+    expect(read(workersDoc)).toContain("--infer-origin-from-routes false")
+  })
+
   it("records the Worker Builds migration contract", () => {
     const doc = read(workersDoc)
     const config = read(wrangler)

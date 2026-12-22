@@ -18,7 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db:remote": "vitest run worker/test/remote.test.ts",
-    "worker:dev": "wrangler dev --config worker/wrangler.jsonc",
+    "worker:dev": "wrangler dev --config worker/wrangler.jsonc --infer-origin-from-routes false",
     "worker:deploy": "wrangler deploy --config worker/wrangler.jsonc",
     "worker:typecheck": "tsc --noEmit -p tsconfig.worker.json",
     "typecheck": "tsc --noEmit -p tsconfig.page.json && tsc --noEmit -p tsconfig.portal.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.worker.json",

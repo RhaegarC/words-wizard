@@ -58,6 +58,31 @@ describe("readAuthConfig", () => {
       ).avatarBaseUrl,
     ).toBe("https://api.example.test/v1/avatars")
   })
+  it("uses the API avatar route on loopback origins despite a configured production domain", () => {
+    const withLocalApi = {
+      ...ENV,
+      VITE_API_BASE_URL: "http://localhost:8787",
+      VITE_AVATAR_BASE_URL: "https://avatars.nioh.uk",
+    }
+
+    for (const origin of [
+      "http://localhost:8443",
+      "http://127.0.0.1:8443",
+      "http://[::1]:8443",
+    ]) {
+      expect(readAuthConfig(withLocalApi, origin).avatarBaseUrl, origin).toBe(
+        "http://localhost:8787/v1/avatars",
+      )
+    }
+
+    expect(
+      readAuthConfig(
+        { ...ENV, VITE_AVATAR_BASE_URL: "https://avatars.nioh.uk" },
+        "http://localhost:8443",
+      ).avatarBaseUrl,
+    ).toBe("https://api.example.test/v1/avatars")
+  })
+
   it("trims surrounding whitespace", () => {
     expect(
       readAuthConfig(

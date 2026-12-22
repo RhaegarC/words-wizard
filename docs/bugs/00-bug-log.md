@@ -15,3 +15,5 @@ Bugs are tracked separately from features. One file per bug; resolved bugs move 
 | 08 | [A plural example blanks the fill-blank exercise and the page](archive/08-plural-example-blank-page.md) | Normal | Fixed — [PR #134](https://github.com/RhaegarC/words-wizard/pull/134) merged |
 | 09 | [The session landing previews more words than the plan has](archive/09-session-preview-tile-count.md) | Normal | Fixed — [PR #138](https://github.com/RhaegarC/words-wizard/pull/138) merged |
 | 10 | [The Home hero copy overlaps the buddy artwork at the 900px breakpoint](archive/10-home-hero-overlap.md) | Normal | Fixed — [PR #140](https://github.com/RhaegarC/words-wizard/pull/140) merged |
+| 11 | [Locally uploaded images are stored with the production API origin](11-local-image-prod-origin.md) | Normal | In review — [PR #221](https://github.com/RhaegarC/words-wizard/pull/221) |
+| 12 | [Local avatars load from the production R2 domain](12-local-avatar-prod-domain.md) | Normal | In review — [PR #221](https://github.com/RhaegarC/words-wizard/pull/221) |
