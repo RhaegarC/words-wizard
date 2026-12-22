@@ -13,6 +13,7 @@ export const PORTAL_SECTIONS = [
   "archived",
   "dictations",
   "buddies",
+  "badges",
   "shop",
 ] as const
 
@@ -34,6 +35,8 @@ export type PortalRoute =
   | { readonly screen: "buddies" }
   | { readonly screen: "buddyNew" }
   | { readonly screen: "buddy"; readonly buddyId: string }
+  | { readonly screen: "badges" }
+  | { readonly screen: "badge"; readonly badgeId: string }
   | { readonly screen: "shop" }
   | { readonly screen: "shopNew" }
   | { readonly screen: "shopItem"; readonly itemId: string }
@@ -120,6 +123,13 @@ export function parsePortalHash(hash: string): PortalRoute {
     return { screen: "buddy", buddyId: first }
   }
 
+  if (section === "badges") {
+    if (first === undefined || first === "") return { screen: "badges" }
+    if (parts.length !== 2) return DEFAULT_ROUTE
+
+    return { screen: "badge", badgeId: first }
+  }
+
   if (section === "shop") {
     if (first === undefined || first === "") return { screen: "shop" }
     if (parts.length !== 2) return DEFAULT_ROUTE
@@ -177,6 +187,10 @@ export function routeHref(route: PortalRoute): string {
       return "#/buddies/new"
     case "buddy":
       return `#/buddies/${encodeURIComponent(route.buddyId)}`
+    case "badges":
+      return "#/badges"
+    case "badge":
+      return `#/badges/${encodeURIComponent(route.badgeId)}`
     case "shop":
       return "#/shop"
     case "shopNew":
@@ -214,6 +228,9 @@ export function sectionOf(route: PortalRoute): PortalSection {
     case "buddyNew":
     case "buddy":
       return "buddies"
+    case "badges":
+    case "badge":
+      return "badges"
     case "shop":
     case "shopNew":
     case "shopItem":

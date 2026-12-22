@@ -1,3 +1,5 @@
+import { useState } from "react"
+
 import {
   TOPIC_CATEGORY,
   type BadgeDefinition,
@@ -6,7 +8,7 @@ import type { Profile } from "@shared/types"
 
 import { useBadgeFacts } from "./useBadgeFacts"
 import { BADGE_CATEGORY_KEYS } from "../domain/badges"
-import { badgeCopy, earnedBadgeGroups } from "../domain/badgeView"
+import { badgeCopy, badgeImageUrlForId, earnedBadgeGroups } from "../domain/badgeView"
 import { useLocale } from "../i18n/LocaleProvider"
 
 /**
@@ -87,14 +89,26 @@ export function BadgeShelf({ profile }: { profile: Profile }) {
 
 function BadgeTile({ definition }: { definition: BadgeDefinition }) {
   const { locale, t } = useLocale()
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const copy = badgeCopy(definition, locale, t)
   const trophy = definition.tier === "trophy"
+  const imageSrc = badgeImageUrlForId(definition.id)
 
   return (
     <article className="badge-tile" data-state="earned">
-      <span className="badge-mark" aria-hidden="true">
-        {trophy ? "🏆" : "🏅"}
-      </span>
+      {imageSrc !== null && failedSrc !== imageSrc ? (
+        <img
+          className="badge-mark badge-mark-image"
+          src={imageSrc}
+          alt=""
+          aria-hidden="true"
+          onError={() => setFailedSrc(imageSrc)}
+        />
+      ) : (
+        <span className="badge-mark" aria-hidden="true">
+          {trophy ? "🏆" : "🏅"}
+        </span>
+      )}
       <b>{copy.name}</b>
       <p>{copy.description}</p>
       <span className="badge-status">{t("badges.earned")}</span>

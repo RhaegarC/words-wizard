@@ -108,10 +108,8 @@ export function BuddyForm({
         const result = await api.createBuddy(input, version)
         setVersion(result.contentVersion)
         await refresh()
-        notify("Buddy created inactive. Upload all five stage images, then activate it.")
-        if (result.buddy !== undefined) {
-          navigate({ screen: "buddy", buddyId: result.buddy.id })
-        }
+        notify("Buddy created inactive. Open it to upload all five stage images and activate it.")
+        navigate({ screen: "buddies" })
         return
       }
 
@@ -120,6 +118,7 @@ export function BuddyForm({
       if (result.buddy !== undefined) setBuddy(result.buddy)
       await refresh()
       notify("Buddy saved. Children see the new name and colours immediately.")
+      navigate({ screen: "buddies" })
     } catch (caught) {
       setIssues(issueMessages(caught))
       report(caught)

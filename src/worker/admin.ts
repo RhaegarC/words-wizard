@@ -4,6 +4,7 @@ import { readAdminSnapshot } from "./adminContent"
 import { registerAdminWriteRoutes } from "./adminWrite"
 import { registerAdminDictationReviewRoutes } from "./dictationReview"
 import { registerAdminBuddyRoutes } from "./adminBuddies"
+import { registerAdminBadgeRoutes } from "./adminBadges"
 import { registerAdminShopRoutes } from "./shop"
 import { requireAuth, requireRole } from "./auth"
 import type { TokenVerifier } from "./auth"
@@ -62,4 +63,7 @@ export function registerAdminRoutes(
 
   // Buddy catalogue and stage images (feature 73).
   registerAdminBuddyRoutes(app)
+
+  // Badge copy and image overrides (feature 74).
+  registerAdminBadgeRoutes(app)
 }

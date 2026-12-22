@@ -9,6 +9,8 @@ import { TopicsList } from "../screens/TopicsList"
 import type { ScreenProps } from "../screens/types"
 import { WordForm } from "../screens/WordForm"
 import { Words } from "../screens/Words"
+import { BadgeForm } from "../screens/BadgeForm"
+import { Badges } from "../screens/Badges"
 import { Buddies } from "../screens/Buddies"
 import { BuddyForm } from "../screens/BuddyForm"
 import { ShopItemForm } from "../screens/ShopItemForm"
@@ -50,6 +52,10 @@ function screenFor(props: ScreenProps) {
       return <Dictations {...props} />
     case "buddies":
       return <Buddies {...props} />
+    case "badges":
+      return <Badges {...props} />
+    case "badge":
+      return <BadgeForm {...props} />
     case "buddyNew":
     case "buddy":
       return <BuddyForm {...props} />

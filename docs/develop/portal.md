@@ -13,6 +13,8 @@ draft-aware editing, the downloaded UPDATE script, **Active** validation/activat
 draft**. Feature 72 adds the **Shop** section: the reward-card list, create/edit form, image
 upload/replace/remove, stock and active controls. Feature 73 adds the **Buddies** section: the
 catalogue list with reorder/archive controls and the create/edit form with five stage image slots.
+Feature 74 adds the **Badges** section: the fixed badge catalogue list and the copy/image override
+editor.
 
 ## One-time setup
 
@@ -109,6 +111,8 @@ from the API also lands on Access Denied; a `401` clears the session and shows t
 | `#/buddies` | buddy catalogue list, including archived buddies, with reorder/archive controls |
 | `#/buddies/new` | buddy create (starts archived/inactive) |
 | `#/buddies/:id` | buddy edit, names/colours, five stage image slots and active/archive state |
+| `#/badges` | fixed badge catalogue grouped by category, with effective copy/image and Edit |
+| `#/badges/:id` | badge edit: bilingual copy override, image upload/remove, read-only rule metadata |
 | `#/shop` | shop card list, including inactive cards |
 | `#/shop/new` | shop card create (starts inactive) |
 | `#/shop/:id` | shop card edit, image upload/remove, stock and active state |
@@ -125,6 +129,14 @@ Buddy writes send `If-Match` with the content version and bump it on success. Cr
 always starts archived/inactive with no stage images; an active buddy requires all five stage
 slots, and stage images cannot be removed while active (archive first). A stale version reports
 `409 conflict` through the shell banner.
+
+Badge copy/image writes also send `If-Match` and bump the content version. Saving sends all four
+bilingual copy fields (required together); resetting sends all four empty to clear the copy
+override. Image upload is multipart `file`; removing the image restores the emoji mark. There is
+no create/delete/threshold control.
+
+Saving a Shop card, Buddy or Badge create/edit form returns to its list screen after a successful
+save; image upload/remove, badge reset and archive/activate actions keep the detail screen open.
 
 Every active write sends `If-Match` with the snapshot's `contentVersion`. A `409 conflict` loads
 the latest snapshot and shows a banner: the teacher reviews the change and saves again. A `409

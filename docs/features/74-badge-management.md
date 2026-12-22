@@ -1,6 +1,6 @@
 # Feature 74 — Badge Management
 
-> Priority: Medium · Mission 12 · **Status: Specced**
+> Priority: Medium · Mission 12 · **Status: In review**
 > Depends on: 28–31 (admin portal/content writes and R2 image patterns), 37 (badges and
 > achievements), 60 (streak badge tiers), 71 (earned-only Badge shelf and copy keys).
 > Blocks: none.
@@ -85,21 +85,21 @@ to show the school's wording and artwork.
 
 ## Acceptance criteria
 
-- [ ] Admin portal has a Badges section listing all 18 fixed medals and each topic's trophy,
+- [x] Admin portal has a Badges section listing all 18 fixed medals and each topic's trophy,
       with current effective name/description/image preview; teacher/admin access only (401
       anonymous, 403 signed-in `user`).
-- [ ] Admins can edit bilingual name and short description and upload/replace/remove a badge
+- [x] Admins can edit bilingual name and short description and upload/replace/remove a badge
       image for any existing badge; saving validates required bilingual text/image type/size,
       updates only that badge, bumps content version, and clearing reverts to defaults.
-- [ ] `0012_badge_content` applies cleanly on fresh/existing databases; overrides round-trip
+- [x] `0012_badge_content` applies cleanly on fresh/existing databases; overrides round-trip
       keyed by fixed medal/topic-trophy ids; thresholds, facts, badge derivation, earned state
       and automatic trophy generation are unchanged; no create/delete/threshold editing.
-- [ ] `BADGE_IMAGES` uploads are served publicly/immutably with key validation and cleanup on
+- [x] `BADGE_IMAGES` uploads are served publicly/immutably with key validation and cleanup on
       failure/replace; missing image uses the existing emoji mark.
-- [ ] Child Badges tab and NewBadgeStrip show overridden bilingual names/descriptions and images
+- [x] Child Badges tab and NewBadgeStrip show overridden bilingual names/descriptions and images
       in both locales, with default copy/emoji fallback for non-overridden or archived items;
       earned-only filtering and ordering unchanged.
-- [ ] Tests cover model/migration, host admin/auth/image/content-version routes, content
+- [x] Tests cover model/migration, host admin/auth/image/content-version routes, content
       bundle/validation, badge copy/rendering fallbacks and locale parity; docs/operations
       updated for the bucket.
 
@@ -120,12 +120,33 @@ to show the school's wording and artwork.
   earned badge/summary display with images and emoji fallback, mobile/desktop.
 - **Docs/ops** — scripts/link tests; bucket provisioning notes for `BADGE_IMAGES`.
 
+## Verification
+
+- `cd src && pnpm exec vitest run shared/test/badgeContent.test.ts` — 7 unit tests for override
+  merge/fallback, default copy, id/image URL validation and copy patch parsing.
+- `cd src && pnpm exec vitest run shared/test/content/validate.test.ts` — override content
+  validation (valid medals/trophies, unknown/duplicate ids, incomplete copy, invalid image URL).
+- `cd src && pnpm exec vitest run worker/test/badgeImage.test.ts` — 4 unit tests for key/URL/cap
+  rules including traversal rejection.
+- `cd src && pnpm exec vitest run worker/test/badgeAdmin.test.ts` — 10 host tests on the real
+  Worker, local D1 and emulated R2: admin auth (401/403), catalogue listing/effective defaults,
+  copy overrides/clear, content version + `/v1/content`, image upload/replace/remove/public
+  serving, bad uploads, archived-topic trophy overrides and public 404s.
+- `cd src && pnpm exec vitest run worker/test/database.test.ts -t "badge content"` — 2 passed:
+  round-trip/constraints and the `0012_badge_content` scratch migration preserving topics and
+  profiles.
+- `cd src && pnpm exec vitest run shared/test portal/test page/test worker/test/schema.test.ts worker/test/content.test.ts worker/test/app.test.ts worker/test/adminWrite.test.ts worker/test/badgeImage.test.ts page/test/scripts`
+  — 1202 passed across shared, portal, page, schema, content, app, admin gate and docs scripts,
+  including badge override fallback/image tests and shared/locale default-copy parity.
+- `cd src && pnpm typecheck`, `pnpm build`, `pnpm build:portal`, `pnpm check:dist` passed.
+  Existing related host suites (`badges`, `host`, `clientSeam`, `adminContent`, `adminWrite`)
+  were rerun: 40 passed.
+
 ## Documentation impact
 
-- PRD [50-PRD-Profile.md](../prd/50-PRD-Profile.md) (badge surfaces/content), existing badges PRD
-  references in [40-PRD-MyBuddy.md](../prd/40-PRD-MyBuddy.md)/[80-PRD-Appendix.md](../prd/80-PRD-Appendix.md)
-  (admin-managed badge content, fixed derivation), [70-PRD-Platform.md](../prd/70-PRD-Platform.md)
-  (new bucket/table).
+- PRD [50-PRD-Profile.md](../prd/50-PRD-Profile.md) (admin-managed badge content and fixed
+  derivation), [70-PRD-Platform.md](../prd/70-PRD-Platform.md) (new bucket/table) and
+  [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md) decision 44.
 - `docs/Portal.md` and `docs/develop/portal.md` (Badges admin section/routes/API);
   `docs/develop/worker.md` (migration 0012, admin badge content/image routes, content bundle/
   validation); `docs/develop/page.md` (override/image rendering in badges/summaries);

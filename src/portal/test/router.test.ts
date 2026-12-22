@@ -67,6 +67,18 @@ describe("parsePortalHash", () => {
     expect(parsePortalHash("#/buddies/new/extra")).toEqual({ screen: "topics" })
   })
 
+  it("reads the badge list and edit routes", () => {
+    expect(parsePortalHash("#/badges")).toEqual({ screen: "badges" })
+    expect(parsePortalHash("#/badges/collection.bronze")).toEqual({
+      screen: "badge",
+      badgeId: "collection.bronze",
+    })
+    expect(parsePortalHash("#/badges/topic.forest")).toEqual({
+      screen: "badge",
+      badgeId: "topic.forest",
+    })
+  })
+
   it("reads the shop list, create and item routes", () => {
     expect(parsePortalHash("#/shop")).toEqual({ screen: "shop" })
     expect(parsePortalHash("#/shop/new")).toEqual({ screen: "shopNew" })
@@ -219,6 +231,13 @@ describe("sectionOf", () => {
     expect(sectionOf({ screen: "buddies" })).toBe("buddies")
     expect(sectionOf({ screen: "buddyNew" })).toBe("buddies")
     expect(sectionOf({ screen: "buddy", buddyId: "nova" })).toBe("buddies")
+  })
+
+  it("keeps badge routes under Badges", () => {
+    expect(sectionOf({ screen: "badges" })).toBe("badges")
+    expect(sectionOf({ screen: "badge", badgeId: "collection.bronze" })).toBe(
+      "badges",
+    )
   })
 
   it("keeps every shop route under Shop", () => {

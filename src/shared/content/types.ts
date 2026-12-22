@@ -1,4 +1,7 @@
 import type { Pack, StageId, Topic, Word } from "../types"
+import type { BadgeContentOverride } from "../badgeContent"
+
+export type { BadgeContentOverride } from "../badgeContent"
 
 export type DatasetKind = "dev" | "final"
 
@@ -29,6 +32,8 @@ export interface ContentBundle {
   packs: Pack[]
   words: Word[]
   avatars: Avatar[]
+  /** Feature 74: overrides for fixed medals and topic trophies; absent on older caches. */
+  badgeOverrides?: BadgeContentOverride[]
 }
 
 export type ContentIssueCode =
@@ -55,6 +60,9 @@ export type ContentIssueCode =
   | "avatar-color"
   | "avatar-stage-missing"
   | "avatar-stage-invalid"
+  | "badge-override-id"
+  | "badge-override-copy"
+  | "badge-override-image"
   | "example-missing-word"
   | "forbidden-term"
   | "abstract-word-missing"

@@ -25,6 +25,13 @@
   categories with at least one earned medal and trophies for completed topics — under non-empty
   category headings, with no header and a short empty state when none are earned. Session and exam
   summaries show badges newly earned by that result; Home has no badge card.
+- **Admin-managed content (feature 74):** teachers/admins can edit any existing badge's bilingual
+  name and short description and upload/replace/remove an image in the portal's **Badges**
+  section (`badge_content`, migration `0012_badge_content`; images in `BADGE_IMAGES`). Overrides
+  replace the default copy/image only and are delivered through `/v1/content`; badge ids,
+  categories, thresholds, facts, derivation, earned state and automatic topic trophies stay fixed.
+  Badges without overrides keep the default i18n copy and 🏅/🏆 emoji mark. There is no create,
+  delete, manual award or threshold editing.
 
 ## Coins and Shop (feature 72)
 

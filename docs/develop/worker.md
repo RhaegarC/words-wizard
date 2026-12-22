@@ -29,7 +29,7 @@ sign-in to one tenant, name that tenant in `TOKEN_ISSUER` and `JWKS_URL` as well
 
 The `d1_databases[0].database_id` placeholder does not matter locally: `--local` never contacts a
 remote database, and the id is only used before a deploy. The `r2_buckets` bindings `AVATARS`,
-`WORD_IMAGES`, `SHOP_IMAGES`, `BUDDY_IMAGES` and `DICTATION_PHOTOS` are emulated the same way: uploads land in the local persistence directory and need
+`WORD_IMAGES`, `SHOP_IMAGES`, `BUDDY_IMAGES`, `BADGE_IMAGES` and `DICTATION_PHOTOS` are emulated the same way: uploads land in the local persistence directory and need
 no credentials. There is no local secret, so no
 `.dev.vars` file is needed. To try an override without editing the file, pass it on the command
 line:
@@ -167,6 +167,44 @@ prefix before key validation.
 `src/worker/buddyImage.ts` owns the key shape, URL derivation and cap; `detectImageType` still
 comes from `avatar.ts`. A failed row write deletes the new object, and a missing binding fails
 with `config_missing` naming `BUDDY_IMAGES`.
+
+### Badge images
+
+Badge pictures use a **fifth** bucket, `words-wizard-badge-images`, bound as `BADGE_IMAGES`.
+The R2 key is `badge-images/<badgeId>/<uuid>.<ext>` and the public URL is
+`<origin>/v1/badge-images/<badgeId>/<uuid>.<ext>`; the route prepends the `badge-images/` prefix
+before key validation (badge ids include dots such as `collection.bronze` and `topic.forest`).
+
+| Route | Behaviour |
+|---|---|
+| `POST /v1/admin/badges/:id/image` | multipart `file`, ≤2 MiB, JPEG/PNG/WebP by magic bytes; writes the image URL into `badge_content`, bumps the content version and deletes the previous uploaded object best-effort |
+| `DELETE /v1/admin/badges/:id/image` | clears the image URL, deletes the object, deletes an image-only row or keeps the copy override, bumps the content version; absent image is a no-op |
+| `GET /v1/badge-images/*` | public, no auth; validates the key shape before R2, serves the stored type with `Cache-Control: public, max-age=31536000, immutable` |
+
+`src/worker/badgeImage.ts` owns key/URL/cap rules. A failed row write deletes the new object; a
+missing binding fails with `config_missing` naming `BADGE_IMAGES`.
+
+### Badge content overrides (feature 74)
+
+- **Schema — migration `0012_badge_content`:** creates `badge_content` keyed by `badge_id` with
+  nullable bilingual name/description overrides, nullable `image_url` and `updated_at`. A CHECK
+  requires all four copy fields to be present/non-empty together or all null; image-only rows are
+  valid.
+- **Overrides:** rows are created lazily and replace both localized names and descriptions as one
+  complete package, or default copy applies; `image_url` overrides the emoji mark independently.
+  Fixed medal ids and topic-trophy ids (`topic.<topicId>`) are validated against
+  `MEDAL_DEFINITIONS` or existing `topics` rows (archived topics keep editable overrides);
+  thresholds, facts, categories, derivation and earned state are untouched.
+- **Admin routes (staff gate, no-store, `If-Match`, content-version bump):**
+  `GET /v1/admin/badges` returns the 18 medals + live-topic trophies + archived topics with stored
+  overrides, with effective copy/image and raw override fields; `GET /v1/admin/badges/:id` returns
+  one entry; `PATCH /v1/admin/badges/:id` saves or clears bilingual copy (all four non-empty
+  strings, or all blank to clear); image routes are described above. Unknown ids are `404`,
+  partial/overlong copy is `422`.
+- **Content delivery:** `/v1/content` includes `badgeOverrides` (all stored rows, sorted by
+  badge id) alongside the existing bundle; `validateContent` rejects malformed ids, duplicates,
+  incomplete copy and non-http(s) image URLs. Cached bundles without `badgeOverrides` remain valid
+  and fall back to defaults.
 
 ### Legacy import
 

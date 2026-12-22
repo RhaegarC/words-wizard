@@ -199,7 +199,10 @@ After sign-in, the app calls `GET /v1/me`.
   whether served from `/v1/images/` or an older R2 URL. Admin-uploaded buddy stage images
   (feature 73) are served immutably from the separate `BUDDY_IMAGES` bucket through
   `/v1/buddy-images/*`; bundled relative stage paths remain valid. Shop card images use the
-  separate `SHOP_IMAGES` bucket. API responses are never cached by the service worker.
+  separate `SHOP_IMAGES` bucket. Admin-uploaded badge images (feature 74) use the separate
+  `BADGE_IMAGES` bucket and `/v1/badge-images/*`, with badge copy/image overrides stored in
+  `badge_content` (migration `0012_badge_content`) and served in `/v1/content`. API responses
+  are never cached by the service worker.
 - A new service worker **does not** silently `skipWaiting`; the app shows "A new pack is
   ready!" and refreshes on confirmation.
 - Content updates are server-side: a new `contentVersion` and `ETag` make a stale cache

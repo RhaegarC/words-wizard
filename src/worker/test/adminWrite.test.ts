@@ -94,6 +94,9 @@ describe("the write gate", () => {
       ["POST", "/v1/admin/buddies/alex/restore"],
       ["POST", "/v1/admin/buddies/alex/stages/egg/image"],
       ["DELETE", "/v1/admin/buddies/alex/stages/egg/image"],
+      ["PATCH", "/v1/admin/badges/collection.bronze"],
+      ["POST", "/v1/admin/badges/collection.bronze/image"],
+      ["DELETE", "/v1/admin/badges/collection.bronze/image"],
     ] as const
 
     for (const [method, path] of routes) {

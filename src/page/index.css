@@ -4455,6 +4455,19 @@ img.buddy-stage {
   font-size: 26px;
 }
 
+.badge-mark-image {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.new-badge-mark {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
 .badge-tile b {
   font-size: 14px;
 }

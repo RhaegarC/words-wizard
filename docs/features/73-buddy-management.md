@@ -1,6 +1,6 @@
 # Feature 73 — Buddy Management
 
-> Priority: Medium · Mission 12 · **Status: In review**
+> Priority: Medium · Mission 12 · **Status: Done — merged in [PR #219](https://github.com/RhaegarC/words-wizard/pull/219)**
 > Depends on: 06 (first run and Character Creation), 17 (avatar catalogue/content), 28–31 (admin
 > portal, content writes/R2 image patterns), 57 (buddy collection), 67 (whole-pack daily
 > sessions/avatar selection surfaces).

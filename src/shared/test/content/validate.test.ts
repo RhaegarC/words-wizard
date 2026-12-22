@@ -491,3 +491,58 @@ describe("validateContent", () => {
     expect(codes(duplicate)).toEqual(["duplicate-id"])
   })
 })
+
+describe("badge content overrides", () => {
+  const override = {
+    badgeId: "collection.bronze",
+    nameEn: "Star Reader",
+    nameZh: "阅读之星",
+    descriptionEn: "Read 10 words.",
+    descriptionZh: "读 10 个单词。",
+    imageUrl: "https://api.test/v1/badge-images/collection.bronze/a.png",
+    updatedAt: 1,
+  }
+
+  it("accepts complete overrides for medals and topic trophies", () => {
+    const bundle = makeBundle()
+    bundle.badgeOverrides = [
+      override,
+      {
+        ...override,
+        badgeId: "topic.topic-a",
+        nameEn: "Forest Champion",
+        nameZh: "森林冠军",
+      },
+      {
+        ...override,
+        badgeId: "topic.gone",
+        nameEn: null,
+        nameZh: null,
+        descriptionEn: null,
+        descriptionZh: null,
+        imageUrl: null,
+      },
+    ]
+
+    expect(codes(bundle)).toEqual([])
+  })
+
+  it("rejects unknown ids, duplicates, incomplete copy and invalid image URLs", () => {
+    const bundle = makeBundle()
+    bundle.badgeOverrides = [
+      { ...override, badgeId: "collection.platinum" },
+      { ...override, nameZh: null },
+      { ...override, badgeId: "topic.topic-a", imageUrl: "ftp://bad/badge.png" },
+    ]
+
+    expect(codes(bundle)).toEqual([
+      "badge-override-id",
+      "badge-override-copy",
+      "badge-override-image",
+    ])
+
+    const duplicate = makeBundle()
+    duplicate.badgeOverrides = [override, { ...override }]
+    expect(codes(duplicate)).toEqual(["duplicate-id"])
+  })
+})

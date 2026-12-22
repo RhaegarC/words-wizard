@@ -7,7 +7,7 @@ import type { ContentBundle } from "@shared/content/types"
 import type { Topic } from "@shared/types"
 
 import { loadContent } from "../../content"
-import { badgeCatalogueFor, badgeCopy, badgeCopyForId, earnedBadgeGroups } from "../../domain/badgeView"
+import { badgeCatalogueFor, badgeCopy, badgeCopyForId, badgeImageUrlForId, earnedBadgeGroups } from "../../domain/badgeView"
 import { createTranslator, type Dictionary } from "../../i18n/messages"
 
 function readLocale(locale: "en" | "zh"): Dictionary {
@@ -189,5 +189,95 @@ describe("earnedBadgeGroups", () => {
     expect(groups.trophies.map((definition) => definition.topicId)).toEqual([
       "t1",
     ])
+  })
+})
+
+describe("badge content overrides (feature 74)", () => {
+  const t = createTranslator("en", en, en)
+  const tZh = createTranslator("zh", zh, en)
+
+  const OVERRIDES = [
+    {
+      badgeId: "collection.bronze",
+      nameEn: "Star Reader",
+      nameZh: "阅读之星",
+      descriptionEn: "Read 10 words.",
+      descriptionZh: "读 10 个单词。",
+      imageUrl: "https://api.test/v1/badge-images/collection.bronze/a.png",
+      updatedAt: 1,
+    },
+    {
+      badgeId: "topic.gone",
+      nameEn: "Old Forest Champion",
+      nameZh: "旧森林冠军",
+      descriptionEn: "Completed the old forest.",
+      descriptionZh: "完成了旧森林。",
+      imageUrl: null,
+      updatedAt: 2,
+    },
+  ]
+
+  it("prefers complete overrides in each locale and keeps defaults elsewhere", () => {
+    loadContent({ ...BUNDLE, badgeOverrides: OVERRIDES })
+
+    try {
+      const definition = badgeCatalogueFor(NO_FACTS).find(
+        (entry) => entry.id === "collection.bronze",
+      ) as BadgeDefinition
+
+      expect(badgeCopy(definition, "en", t)).toEqual({
+        name: "Star Reader",
+        description: "Read 10 words.",
+      })
+      expect(badgeCopy(definition, "zh", tZh)).toEqual({
+        name: "阅读之星",
+        description: "读 10 个单词。",
+      })
+      expect(badgeCopyForId("collection.bronze", "en", t).name).toBe(
+        "Star Reader",
+      )
+      expect(badgeCopyForId("topic.gone", "en", t).name).toBe(
+        "Old Forest Champion",
+      )
+      expect(badgeCopyForId("collection.silver", "en", t).name).toBe(
+        "Word Curator",
+      )
+      expect(badgeImageUrlForId("collection.bronze")).toBe(
+        "https://api.test/v1/badge-images/collection.bronze/a.png",
+      )
+      expect(badgeImageUrlForId("topic.gone")).toBeNull()
+      expect(badgeImageUrlForId("collection.silver")).toBeNull()
+    } finally {
+      loadContent(BUNDLE)
+    }
+  })
+
+  it("uses defaults when an override is incomplete", () => {
+    loadContent({
+      ...BUNDLE,
+      badgeOverrides: [
+        {
+          ...OVERRIDES[0]!,
+          nameZh: null,
+          descriptionZh: null,
+        },
+      ],
+    })
+
+    try {
+      const definition = badgeCatalogueFor(NO_FACTS).find(
+        (entry) => entry.id === "collection.bronze",
+      ) as BadgeDefinition
+
+      expect(badgeCopy(definition, "en", t)).toEqual({
+        name: "Word Collector",
+        description: "Learn 10 words.",
+      })
+      expect(badgeCopyForId("collection.bronze", "zh", tZh).name).toBe(
+        "单词收藏家",
+      )
+    } finally {
+      loadContent(BUNDLE)
+    }
   })
 })

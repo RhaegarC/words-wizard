@@ -78,6 +78,7 @@ a menu button on narrow screens.
 │  Archived     │                                                  │
 │  Dictations   │                                                  │
 │  Buddies      │                                                  │
+│  Badges       │                                                  │
 │  Shop         │                                                  │
 │               │                                                  │
 │               │                                                  │
@@ -110,6 +111,8 @@ Dictations
 Buddies
   ├── New buddy
   └── Buddy
+Badges
+  └── Edit badge
 Shop
   ├── New shop card
   └── Shop card
@@ -436,6 +439,22 @@ active buddy requires all five stage images, so image removal is disabled while 
 unarchive/activation refuses until all five exist. Buddy writes check the content version with
 `If-Match` and bump it on success; the child catalogue refreshes immediately. There is no hard
 delete — archive instead; existing owners keep rendering an archived buddy.
+
+### 5.14 Badges
+
+Sidebar item **Badges** lists every badge that exists in the system, grouped by category
+(Collection, Mastery, Streak, Sessions, Reviews, Topic trophies): the 18 fixed medals and one
+trophy per live topic, plus archived topics that already have a stored override (shown with an
+Archived topic marker). Each row shows the effective English name and description, a custom image
+preview when present or the built-in emoji mark (🏅 medal, 🏆 trophy), whether it uses custom
+overrides or defaults, and an **Edit** action. There is no New, Delete or manual-award action.
+
+The edit form shows the badge id, category/tier, topic and earning rule as read-only context and
+edits the required English/Chinese names and short descriptions plus an optional image
+upload/replace/remove control (JPEG/PNG/WebP, ≤2 MiB). Saving validates both languages as a
+complete package, bumps the content version with `If-Match` checking and refreshes children
+immediately. **Reset copy to defaults** clears the copy override; removing the image restores the
+emoji mark. Thresholds, facts, ids, trophy generation and earned state cannot be edited.
 
 ## 6. Shared behaviours
 

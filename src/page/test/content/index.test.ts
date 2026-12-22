@@ -9,6 +9,8 @@ import {
   getAllWords,
   getActiveAvatars,
   getAvatarSet,
+  getBadgeOverride,
+  getBadgeOverrides,
   getContentMeta,
   getHomeContent,
   getPack,
@@ -93,6 +95,17 @@ const BUNDLE: ContentBundle = {
     makeWord("w-c", ["t1", "t2"]),
   ],
   avatars: [makeAvatar("luma"), makeAvatar("retired", 10)],
+  badgeOverrides: [
+    {
+      badgeId: "collection.bronze",
+      nameEn: "Star Reader",
+      nameZh: "阅读之星",
+      descriptionEn: "Read 10 words.",
+      descriptionZh: "读 10 个单词。",
+      imageUrl: null,
+      updatedAt: 1,
+    },
+  ],
 }
 
 beforeEach(() => {
@@ -112,6 +125,8 @@ describe("content before boot", () => {
     expect(getAllPacks()).toEqual([])
     expect(getAvatarSet()).toEqual([])
     expect(getActiveAvatars()).toEqual([])
+    expect(getBadgeOverrides()).toEqual([])
+    expect(getBadgeOverride("collection.bronze")).toBeUndefined()
   })
 
   it("reports an empty content version, not a missing bundle", () => {
@@ -179,6 +194,11 @@ describe("loadContent", () => {
       "retired",
     ])
     expect(getActiveAvatars().map((avatar) => avatar.id)).toEqual(["luma"])
+    expect(getBadgeOverrides().map((override) => override.badgeId)).toEqual([
+      "collection.bronze",
+    ])
+    expect(getBadgeOverride("collection.bronze")?.nameEn).toBe("Star Reader")
+    expect(getBadgeOverride("topic.forest")).toBeUndefined()
   })
 
   it("freezes the bundle and every collection it derives", () => {
