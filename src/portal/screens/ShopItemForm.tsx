@@ -95,15 +95,16 @@ export function ShopItemForm({ route, api, navigate, notify, report }: ScreenPro
 
     try {
       if (itemId === null) {
-        const result = await api.createShopItem({ ...payload(), active: false })
-        notify("Shop card created. Upload its image, then activate it.")
-        navigate({ screen: "shopItem", itemId: result.item.id })
+        await api.createShopItem({ ...payload(), active: false })
+        notify("Shop card created. Open it to upload its image and activate it.")
+        navigate({ screen: "shop" })
         return
       }
 
       const result = await api.updateShopItem(itemId, payload())
       setItem(result.item)
       notify("Shop card saved.")
+      navigate({ screen: "shop" })
     } catch (caught) {
       setIssues(issueMessages(caught))
       report(caught)

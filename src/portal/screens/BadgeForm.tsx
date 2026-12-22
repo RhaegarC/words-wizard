@@ -107,6 +107,7 @@ export function BadgeForm({
       })
       await refresh()
       notify("Badge saved. Children see the new copy immediately.")
+      navigate({ screen: "badges" })
     } catch (caught) {
       setIssues(issueMessages(caught))
       report(caught)

@@ -135,6 +135,9 @@ bilingual copy fields (required together); resetting sends all four empty to cle
 override. Image upload is multipart `file`; removing the image restores the emoji mark. There is
 no create/delete/threshold control.
 
+Saving a Shop card, Buddy or Badge create/edit form returns to its list screen after a successful
+save; image upload/remove, badge reset and archive/activate actions keep the detail screen open.
+
 Every active write sends `If-Match` with the snapshot's `contentVersion`. A `409 conflict` loads
 the latest snapshot and shows a banner: the teacher reviews the change and saves again. A `409
 archived` means the row must be restored first. A `422` lists the validator's findings above the
