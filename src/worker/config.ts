@@ -16,6 +16,7 @@ export interface WorkerEnv {
   WORD_IMAGES?: R2Bucket | undefined
   DICTATION_PHOTOS?: R2Bucket | undefined
   SHOP_IMAGES?: R2Bucket | undefined
+  BUDDY_IMAGES?: R2Bucket | undefined
 }
 
 /** Validated configuration; handlers never read `WorkerEnv` directly. */
@@ -158,6 +159,12 @@ export function requireDictationPhotos(env: WorkerEnv): R2Bucket {
 export function requireShopImages(env: WorkerEnv): R2Bucket {
   if (env.SHOP_IMAGES === undefined) throw new ConfigError("SHOP_IMAGES")
   return env.SHOP_IMAGES
+}
+
+/** The R2 bucket for admin-uploaded buddy stage images (feature 73). */
+export function requireBuddyImages(env: WorkerEnv): R2Bucket {
+  if (env.BUDDY_IMAGES === undefined) throw new ConfigError("BUDDY_IMAGES")
+  return env.BUDDY_IMAGES
 }
 
 function parseOrigins(value: string): string[] {

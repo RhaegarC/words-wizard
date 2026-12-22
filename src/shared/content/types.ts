@@ -16,7 +16,10 @@ export interface Avatar {
   nameZh: string
   color: string
   pale: string
-  stages: Record<StageId, string>
+  /** Feature 73: archived/inactive avatars stay in content for existing owners. */
+  archivedAt: number | null
+  /** Active avatars have all five stages; an inactive draft may be incomplete. */
+  stages: Partial<Record<StageId, string>>
 }
 
 /** Everything `GET /v1/content` serves, in the shape the validator checks. */
@@ -48,7 +51,10 @@ export type ContentIssueCode =
   | "word-invalid-tags"
   | "image-url"
   | "avatar-count"
+  | "avatar-name"
+  | "avatar-color"
   | "avatar-stage-missing"
+  | "avatar-stage-invalid"
   | "example-missing-word"
   | "forbidden-term"
   | "abstract-word-missing"

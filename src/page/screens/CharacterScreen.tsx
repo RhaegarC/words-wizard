@@ -6,7 +6,8 @@ import { Icon } from "../components/Icon"
 import { useCareAction } from "../components/useCareAction"
 import { progressProvider } from "../api/provider"
 import { config } from "@shared/config"
-import { getAvatarSet } from "../content"
+import { getActiveAvatars, getAvatarSet } from "../content"
+import { buddyDisplayName } from "@shared/buddies"
 import {
   canFreeze,
   canQuickWake,
@@ -46,6 +47,7 @@ export function CharacterScreen({
   const { locale, t } = useLocale()
   const { pending, failed, run } = useCareAction(profile, onProfileUpdated)
   const avatars = getAvatarSet()
+  const activeAvatars = getActiveAvatars()
   const [feedPending, setFeedPending] = useState(false)
   const [feedFailed, setFeedFailed] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -58,9 +60,7 @@ export function CharacterScreen({
   const character = deriveCharacterState(profile, now)
   const avatar = avatars.find((entry) => entry.id === profile.avatar)
   const builtInName = avatar
-    ? locale === "zh"
-      ? avatar.nameZh
-      : avatar.name
+    ? buddyDisplayName(avatar, locale)
     : profile.characterName
   const currentBuddy =
     profile.buddies.find((buddy) => buddy.avatarId === profile.avatar) ??
@@ -68,14 +68,14 @@ export function CharacterScreen({
   const feedXp = currentBuddy?.fedXp ?? profile.buddyFedXp
   const growth = buddyGrowth(feedXp)
   const progress = stageProgress(feedXp)
-  const buddyName = currentBuddy?.name ?? builtInName
+  const buddyName = builtInName
   const wallet = profile.xp
   const canFeed = buddyFeedAmount(feedXp, wallet) > 0
   const percent = Math.round(
     Math.min(1, Math.max(0, feedXp) / growth.target) * 100,
   )
   const collection = collectionBuddies(profile.buddies)
-  const avatarIds = avatars.map((entry) => entry.id)
+  const avatarIds = activeAvatars.map((entry) => entry.id)
   const uncollected = uncollectedAvatarIds(avatarIds, profile.buddies)
   const showSelect = canSelectNewBuddy(currentBuddy, profile.buddies, avatarIds)
   const stageName = t(stageMessageKey(character.stage))
@@ -301,7 +301,7 @@ export function CharacterScreen({
             <b>
               {t("character.collectionCount", {
                 count: collection.length,
-                total: avatars.length,
+                total: activeAvatars.length,
               })}
             </b>
           </header>
@@ -313,13 +313,9 @@ export function CharacterScreen({
                 const entry = avatars.find(
                   (candidate) => candidate.id === buddy.avatarId,
                 )
-                const name =
-                  buddy.name ??
-                  (entry
-                    ? locale === "zh"
-                      ? entry.nameZh
-                      : entry.name
-                    : buddy.avatarId)
+                const name = entry
+                  ? buddyDisplayName(entry, locale)
+                  : buddy.avatarId
 
                 return (
                   <li key={buddy.avatarId}>
@@ -330,7 +326,7 @@ export function CharacterScreen({
               })}
             </ul>
           )}
-          {collection.length >= avatars.length ? (
+          {collection.length >= activeAvatars.length ? (
             <small>{t("character.collectionComplete")}</small>
           ) : null}
           {showSelect ? (
@@ -365,9 +361,7 @@ export function CharacterScreen({
                     onClick={() => chooseBuddy(avatarId)}
                   >
                     <AvatarPortrait avatar={entry} />
-                    <span>
-                      {locale === "zh" ? entry.nameZh : entry.name}
-                    </span>
+                    <span>{buddyDisplayName(entry, locale)}</span>
                   </button>
                 )
               })}

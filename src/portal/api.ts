@@ -21,6 +21,14 @@ import type {
   DictationProfile,
 } from "../shared/dictation"
 import type {
+  BuddyCreateInput,
+  BuddyListResponse,
+  BuddyPatchInput,
+  BuddyReadResponse,
+  BuddyWriteResponse,
+} from "../shared/buddies"
+import type { StageId } from "../shared/types"
+import type {
   ShopItem,
   ShopItemInput,
   ShopItemPatch,
@@ -168,6 +176,39 @@ export interface AdminApi {
   ): Promise<{ item: ShopItem }>
   uploadShopItemImage(itemId: string, file: Blob): Promise<{ item: ShopItem }>
   removeShopItemImage(itemId: string): Promise<{ item: ShopItem }>
+
+  /** Feature 73: admin buddy catalogue and stage images. */
+  listBuddies(): Promise<BuddyListResponse>
+  getBuddy(buddyId: string): Promise<BuddyReadResponse>
+  createBuddy(
+    input: BuddyCreateInput,
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+  updateBuddy(
+    buddyId: string,
+    input: BuddyPatchInput,
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+  orderBuddies(
+    ids: readonly string[],
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+  setBuddyArchived(
+    buddyId: string,
+    archived: boolean,
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+  uploadBuddyStageImage(
+    buddyId: string,
+    stage: StageId,
+    file: Blob,
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+  removeBuddyStageImage(
+    buddyId: string,
+    stage: StageId,
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
 }
 
 interface ErrorPayload {
@@ -465,6 +506,62 @@ export function createAdminApi(
       shopWrite<{ item: ShopItem }>(
         `/v1/admin/shop/items/${encodeURIComponent(itemId)}/image`,
         "DELETE",
+      ),
+
+    listBuddies: () => get<BuddyListResponse>("/v1/admin/buddies"),
+    getBuddy: (buddyId) =>
+      get<BuddyReadResponse>(
+        `/v1/admin/buddies/${encodeURIComponent(buddyId)}`,
+      ),
+    createBuddy: (input, contentVersion) =>
+      write<BuddyWriteResponse>("/v1/admin/buddies", "POST", input, contentVersion),
+    updateBuddy: (buddyId, input, contentVersion) =>
+      write<BuddyWriteResponse>(
+        `/v1/admin/buddies/${encodeURIComponent(buddyId)}`,
+        "PATCH",
+        input,
+        contentVersion,
+      ),
+    orderBuddies: (ids, contentVersion) =>
+      write<BuddyWriteResponse>(
+        "/v1/admin/buddies/order",
+        "PUT",
+        { ids: [...ids] },
+        contentVersion,
+      ),
+    setBuddyArchived: (buddyId, archived, contentVersion) =>
+      write<BuddyWriteResponse>(
+        `/v1/admin/buddies/${encodeURIComponent(buddyId)}/${archived ? "archive" : "restore"}`,
+        "POST",
+        {},
+        contentVersion,
+      ),
+    uploadBuddyStageImage: (buddyId, stage, file, contentVersion) => {
+      const body = new FormData()
+      body.append("file", file)
+
+      return send<BuddyWriteResponse>(
+        request,
+        apiBaseUrl,
+        token,
+        `/v1/admin/buddies/${encodeURIComponent(buddyId)}/stages/${encodeURIComponent(stage)}/image`,
+        {
+          method: "POST",
+          headers: { "If-Match": `"${contentVersion}"` },
+          body,
+        },
+      )
+    },
+    removeBuddyStageImage: (buddyId, stage, contentVersion) =>
+      send<BuddyWriteResponse>(
+        request,
+        apiBaseUrl,
+        token,
+        `/v1/admin/buddies/${encodeURIComponent(buddyId)}/stages/${encodeURIComponent(stage)}/image`,
+        {
+          method: "DELETE",
+          headers: { "If-Match": `"${contentVersion}"` },
+        },
       ),
   }
 }

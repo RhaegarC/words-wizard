@@ -467,6 +467,75 @@ describe("shop catalogue", () => {
   })
 })
 
+describe("buddy catalogue", () => {
+  const BUDDY = {
+    id: "nova",
+    name: "Nova",
+    nameZh: "诺娃",
+    color: "#7059dc",
+    pale: "#eeeafd",
+    sortOrder: 1,
+    archivedAt: 10,
+    stages: {},
+  }
+
+  it("reads, creates, patches, orders, archives and restores buddies with version headers", async () => {
+    const { api, calls } = apiWith((url) =>
+      url.endsWith("/v1/admin/buddies") || url.endsWith("/order")
+        ? jsonResponse({ contentVersion: "0.3.1", warnings: [], buddies: [BUDDY] })
+        : jsonResponse({ contentVersion: "0.3.1", warnings: [], buddy: BUDDY }),
+    )
+    const input = { name: "Nova", nameZh: "诺娃", color: "#7059dc", pale: "#eeeafd" }
+
+    await expect(api.listBuddies()).resolves.toMatchObject({ buddies: [BUDDY] })
+    await expect(api.getBuddy("nova")).resolves.toMatchObject({ buddy: BUDDY })
+    await api.createBuddy(input, "0.3.0")
+    await api.updateBuddy("nova", { nameZh: "新星" }, "0.3.1")
+    await api.orderBuddies(["nova", "alex"], "0.3.1")
+    await api.setBuddyArchived("nova", true, "0.3.1")
+    await api.setBuddyArchived("nova", false, "0.3.1")
+
+    expect(calls.map((call) => `${call.init.method ?? "GET"} ${call.url}`)).toEqual([
+      "GET https://api.test/v1/admin/buddies",
+      "GET https://api.test/v1/admin/buddies/nova",
+      "POST https://api.test/v1/admin/buddies",
+      "PATCH https://api.test/v1/admin/buddies/nova",
+      "PUT https://api.test/v1/admin/buddies/order",
+      "POST https://api.test/v1/admin/buddies/nova/archive",
+      "POST https://api.test/v1/admin/buddies/nova/restore",
+    ])
+    expect(headersOf(calls[2]!.init)["If-Match"]).toBe('"0.3.0"')
+    expect(JSON.parse(String(calls[2]?.init.body))).toEqual(input)
+    expect(headersOf(calls[4]!.init)["If-Match"]).toBe('"0.3.1"')
+    expect(JSON.parse(String(calls[4]?.init.body))).toEqual({ ids: ["nova", "alex"] })
+  })
+
+  it("uploads and removes stage images with multipart and If-Match", async () => {
+    const { api, calls } = apiWith(() =>
+      jsonResponse({ contentVersion: "0.3.1", warnings: [], buddy: BUDDY }),
+    )
+    const file = new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })
+
+    await api.uploadBuddyStageImage("nova", "egg", file, "0.3.0")
+    await api.removeBuddyStageImage("nova", "egg", "0.3.1")
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/buddies/nova/stages/egg/image",
+    )
+    expect(calls[0]?.init.method).toBe("POST")
+    expect(headersOf(calls[0]!.init)).toMatchObject({
+      Authorization: "Bearer token-abc",
+      "If-Match": '"0.3.0"',
+    })
+    expect(calls[0]?.init.body).toBeInstanceOf(FormData)
+    expect(calls[1]?.url).toBe(
+      "https://api.test/v1/admin/buddies/nova/stages/egg/image",
+    )
+    expect(calls[1]?.init.method).toBe("DELETE")
+    expect(headersOf(calls[1]!.init)["If-Match"]).toBe('"0.3.1"')
+  })
+})
+
 describe("errors the screen acts on", () => {
   it("carries the conflict code from a stale version", async () => {
     const { api } = apiWith(() =>

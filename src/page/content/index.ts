@@ -125,6 +125,13 @@ export function getAvatarSet(): readonly Avatar[] {
   return loaded?.avatars ?? EMPTY
 }
 
+/** Feature 73: only active buddies may be newly chosen or selected. */
+export function getActiveAvatars(): readonly Avatar[] {
+  return (loaded?.avatars ?? EMPTY).filter(
+    (avatar) => avatar.archivedAt === null,
+  )
+}
+
 export function getContentMeta(): ContentBundle["meta"] {
   return loaded?.meta ?? { schemaVersion: 1, dataset: "dev", contentVersion: "" }
 }

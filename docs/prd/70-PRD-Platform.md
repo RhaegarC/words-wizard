@@ -196,8 +196,10 @@ After sign-in, the app calls `GET /v1/me`.
 - Precache the app shell only: built JS/CSS/HTML, locales, manifest, and icons. Content
   comes from `/v1/content` and is never precached.
 - Avatar art is cache-first at runtime; word images are cache-first with a bounded cache,
-  whether served from `/v1/images/` or an older R2 URL. API responses are never cached by the
-  service worker.
+  whether served from `/v1/images/` or an older R2 URL. Admin-uploaded buddy stage images
+  (feature 73) are served immutably from the separate `BUDDY_IMAGES` bucket through
+  `/v1/buddy-images/*`; bundled relative stage paths remain valid. Shop card images use the
+  separate `SHOP_IMAGES` bucket. API responses are never cached by the service worker.
 - A new service worker **does not** silently `skipWaiting`; the app shows "A new pack is
   ready!" and refreshes on confirmation.
 - Content updates are server-side: a new `contentVersion` and `ETag` make a stale cache

@@ -1,4 +1,4 @@
-import { getAvatarSet, getTopic } from "../content"
+import { getActiveAvatars, getTopic } from "../content"
 import type { Avatar } from "@shared/content/types"
 import type { Locale, Profile } from "@shared/types"
 
@@ -16,9 +16,9 @@ export type NewCharacterInput = {
   avatar: string
 }
 
-/** Only an id from the bundled avatar set may be stored. */
+/** Only an active avatar id from the catalogue may be stored. */
 export function validateAvatarId(id: string): AvatarValidation {
-  const avatar = getAvatarSet().find((entry) => entry.id === id)
+  const avatar = getActiveAvatars().find((entry) => entry.id === id)
 
   return avatar ? { ok: true, avatar } : { ok: false }
 }

@@ -1,8 +1,10 @@
 import { useState } from "react"
 
 import { assetSrc } from "@shared/content/artwork"
+import { buddyDisplayName } from "@shared/buddies"
 import type { Avatar } from "@shared/content/types"
 import type { StageId } from "@shared/types"
+import { useLocale } from "../i18n/LocaleProvider"
 
 export type AvatarStageProps = {
   avatar: Avatar | undefined
@@ -26,9 +28,11 @@ export function AvatarStage({
   stageLabel,
   className,
 }: AvatarStageProps) {
+  const { locale } = useLocale()
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const src = avatar ? assetSrc(avatar.stages[stage]) : null
   const classes = ["avatar-stage", className].filter(Boolean).join(" ")
+  const displayName = avatar ? buddyDisplayName(avatar, locale) : "?"
 
   if (src !== null && failedSrc !== src) {
     return (
@@ -54,7 +58,7 @@ export function AvatarStage({
       }}
     >
       <span className="avatar-stage-mark" aria-hidden="true">
-        {avatar ? avatar.name.charAt(0) : "?"}
+        {displayName.charAt(0)}
       </span>
       <span className="avatar-stage-label" aria-hidden="true">
         {stageLabel}

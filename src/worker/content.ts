@@ -78,6 +78,7 @@ export interface AvatarRow {
   color: string
   pale: string
   sort_order: number
+  archived_at: number | null
 }
 
 export interface AvatarStageRow {
@@ -305,6 +306,7 @@ function toAvatars(
         nameZh: row.name_zh,
         color: row.color,
         pale: row.pale,
+        archivedAt: row.archived_at ?? null,
         stages: mapped as Avatar["stages"],
       }
     })
@@ -340,7 +342,8 @@ const SELECT = {
   words:
     "SELECT id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, image, emoji, level, tags, archived_at FROM words",
   packWords: "SELECT pack_id, word_id, position FROM pack_words",
-  avatars: "SELECT id, name, name_zh, color, pale, sort_order FROM avatars",
+  avatars:
+    "SELECT id, name, name_zh, color, pale, sort_order, archived_at FROM avatars",
   avatarStages: "SELECT avatar_id, stage, file FROM avatar_stages",
 } as const
 

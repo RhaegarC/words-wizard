@@ -1,6 +1,6 @@
 # Feature 73 — Buddy Management
 
-> Priority: Medium · Mission 12 · **Status: Specced**
+> Priority: Medium · Mission 12 · **Status: In review**
 > Depends on: 06 (first run and Character Creation), 17 (avatar catalogue/content), 28–31 (admin
 > portal, content writes/R2 image patterns), 57 (buddy collection), 67 (whole-pack daily
 > sessions/avatar selection surfaces).
@@ -39,9 +39,10 @@ pictures.
   - presentation colours `color` / `pale` (existing avatar tile palette style; editable/validated
     or sensible defaults, keeping fallbacks readable);
   - `sortOrder` (editable/reorderable with move up/down) controlling picker/catalogue order;
-  - active/archived state (new buddies start inactive until all five stage images exist; admin
-    can archive/unarchive) — hard delete is not offered for buddies referenced by any child or
-    archived history (soft archive is the delete behavior);
+  - active/archived state (new buddies start archived/inactive until all five stage images
+    exist; admin can archive/unarchive and restoring requires all five stages) — hard delete is
+    not offered for buddies referenced by any child or archived history (soft archive is the
+    delete behavior);
   - five **independent stage image slots** — `egg`, `hatchling`, `juvenile`, `adult`, `legendary`
     — each upload/replace/remove separately; active buddies require all five images present.
 - **Image upload pattern:** multipart JPEG/PNG/WebP detected by magic bytes, max 2 MiB, stored in
@@ -102,24 +103,24 @@ pictures.
 
 ## Acceptance criteria
 
-- [ ] Admin portal Buddies section lists all buddies and supports create, edit, reorder and
+- [x] Admin portal Buddies section lists all buddies and supports create, edit, reorder and
       archive/unarchive, with bilingual names, colours/order and active state; anonymous 401 and
       signed-in `user` 403.
-- [ ] Each buddy has five independent stage image slots; admins upload/replace/remove JPEG/PNG/
+- [x] Each buddy has five independent stage image slots; admins upload/replace/remove JPEG/PNG/
       WebP ≤2 MiB images served publicly/immutably from `BUDDY_IMAGES`; active buddies require all
       five images; existing bundled paths keep working until replaced.
-- [ ] `/v1/content` exposes the full catalogue including archived entries; child pickers show
+- [x] `/v1/content` exposes the full catalogue including archived entries; child pickers show
       only active buddies, while existing children owning archived buddies still render their
       name/art; content validation accepts variable catalogue size (≥1 active) and updated
       stage/name rules.
-- [ ] Character Creation no longer asks for a buddy name and uses the admin catalogue name; all
+- [x] Character Creation no longer asks for a buddy name and uses the admin catalogue name; all
       buddy displays use admin-managed bilingual catalogue names; per-child custom buddy names
       no longer override names; selecting a new buddy keeps the existing eligibility/threshold/
       feeding rules.
-- [ ] `0011_buddy_catalogue` applies cleanly on fresh and existing databases, preserving current
+- [x] `0011_buddy_catalogue` applies cleanly on fresh and existing databases, preserving current
       buddy assignments and stage art; admin changes bump content version and refresh child
       content.
-- [ ] Tests cover model/migration, admin host routes/auth/image handling, content validation and
+- [x] Tests cover model/migration, admin host routes/auth/image handling, content validation and
       child catalogue rendering; locale parity for any new copy; docs/operations updated for the
       new bucket.
 
@@ -141,6 +142,29 @@ pictures.
   rendering; locale key parity; manual portal CRUD/image upload, child picker/Legendary flow,
   archived buddy rendering, phone/desktop layouts.
 - **Docs/ops** — scripts/link tests; bucket provisioning notes for `BUDDY_IMAGES`.
+
+## Verification
+
+- `cd src && pnpm exec vitest run shared/test/buddies.test.ts` — 8 unit tests for buddy payload
+  validation, ids, stage completeness, active filtering and localized name resolution.
+- `cd src && pnpm exec vitest run shared/test/content/validate.test.ts shared/test/content/artwork.test.ts`
+  — 32 validation tests plus asset URL resolution for absolute and bundled stage paths.
+- `cd src && pnpm exec vitest run worker/test/buddyCatalogue.test.ts` — 11 host tests on the real
+  Worker, local D1 and emulated R2: admin auth (401/403), catalogue CRUD/order/archive, five stage
+  uploads/replacement/removal, public image serving, content version bumps, archived content
+  exposure, active-only Creation/selection and stable profile names.
+- `cd src && pnpm exec vitest run worker/test/buddy.test.ts worker/test/buddyCatalogue.test.ts`
+  — 20 passed (feature 57 feeding/selection plus feature 73 host coverage).
+- `cd src && pnpm exec vitest run worker/test/buddyImage.test.ts` — 4 unit tests for stage image
+  key/URL rules.
+- `cd src && pnpm exec vitest run worker/test/database.test.ts -t "buddy catalogue"` — 3 passed:
+  archive flag/stage uniqueness, unknown-avatar FK refusal and the `0011_buddy_catalogue` scratch
+  migration preserving avatars/stages/assignments while clearing legacy custom names.
+- `cd src && pnpm exec vitest run shared/test portal/test page/test worker/test/schema.test.ts worker/test/content.test.ts worker/test/app.test.ts worker/test/adminWrite.test.ts worker/test/buddyImage.test.ts page/test/scripts`
+  — 1181 passed across shared, portal, page, schema, content, app, admin gate and docs scripts.
+- `cd src && pnpm typecheck`, `pnpm build`, `pnpm build:portal` and `pnpm check:dist` passed.
+  Existing admin and user-data host suites (`admin.test.ts`, `userData.test.ts`) were rerun:
+  98 passed.
 
 ## Documentation impact
 

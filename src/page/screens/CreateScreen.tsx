@@ -3,34 +3,25 @@ import { useState, type CSSProperties, type FormEvent } from "react"
 import { AvatarPortrait } from "../components/AvatarPortrait"
 import { Brand } from "../components/Brand"
 import { Icon } from "../components/Icon"
-import { getAvatarSet } from "../content"
+import { getActiveAvatars } from "../content"
 import { progressProvider } from "../api/provider"
 import { autoImportLegacy } from "../db/legacyImport"
-import {
-  buildNewProfile,
-  validateAvatarId,
-  validateCharacterName,
-  type NameRejection,
-} from "@/domain/firstRun"
+import { buildNewProfile, validateAvatarId } from "@/domain/firstRun"
 import type { Profile } from "@shared/types"
+import { buddyDisplayName } from "@shared/buddies"
 import { useLocale } from "../i18n/LocaleProvider"
 import type { MessageKey } from "../i18n/messages"
 
-const NAME_SUGGESTIONS = ["Mia", "Leo", "小雨", "Noah"]
-
-type CreateError = NameRejection | "avatar" | "save"
+type CreateError = "avatar" | "save"
 
 const ERROR_KEYS: Record<CreateError, MessageKey> = {
-  empty: "create.error.empty",
-  "too-long": "create.error.tooLong",
-  "invalid-character": "create.error.invalidCharacter",
   avatar: "create.error.avatar",
   save: "create.error.save",
 }
 
 /**
- * The only blocking gate in the product. One name field feeds both `name` and
- * `characterName` (PRD §7.0); the avatar must be one of the bundled ids.
+ * The only blocking gate in the product. Feature 73 removes the buddy-name
+ * input: the chosen active avatar's catalogue name is authoritative.
  */
 export function CreateScreen({
   onCreated,
@@ -38,18 +29,13 @@ export function CreateScreen({
   onCreated: (profile: Profile) => void
 }) {
   const { locale, t } = useLocale()
-  const avatars = getAvatarSet()
-  const [name, setName] = useState("")
+  const avatars = getActiveAvatars()
   const [avatarId, setAvatarId] = useState<string | null>(null)
   const [error, setError] = useState<CreateError | null>(null)
   const [saving, setSaving] = useState(false)
 
   const selected = avatars.find((avatar) => avatar.id === avatarId) ?? null
-  const selectedName = selected
-    ? locale === "zh"
-      ? selected.nameZh
-      : selected.name
-    : null
+  const selectedName = selected ? buddyDisplayName(selected, locale) : null
 
   const chooseAvatar = (id: string) => {
     setAvatarId(id)
@@ -60,13 +46,6 @@ export function CreateScreen({
     event.preventDefault()
 
     if (saving) {
-      return
-    }
-
-    const nameResult = validateCharacterName(name)
-
-    if (!nameResult.ok) {
-      setError(nameResult.reason)
       return
     }
 
@@ -81,7 +60,10 @@ export function CreateScreen({
     setSaving(true)
 
     const draft = buildNewProfile(
-      { characterName: nameResult.value, avatar: avatarResult.avatar.id },
+      {
+        characterName: avatarResult.avatar.name,
+        avatar: avatarResult.avatar.id,
+      },
       Date.now(),
       locale,
     )
@@ -116,40 +98,6 @@ export function CreateScreen({
           <span className="eyebrow">{t("create.eyebrow")}</span>
           <h1>{t("create.heading")}</h1>
           <p className="creation-lead">{t("create.subheading")}</p>
-
-          <label className="name-field" htmlFor="character-name">
-            <b>{t("create.nameLabel")}</b>
-            <input
-              id="character-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t("create.namePlaceholder")}
-              autoComplete="off"
-              autoCapitalize="words"
-              enterKeyHint="done"
-              aria-invalid={error !== null && error !== "avatar" && error !== "save"}
-              aria-describedby={
-                error !== null ? "create-hint create-error" : "create-hint"
-              }
-            />
-          </label>
-          <p id="create-hint" className="field-hint">
-            {t("create.nameHint")}
-          </p>
-
-          <div className="name-suggestions">
-            <span className="field-hint">{t("create.suggestionsLabel")}</span>
-            {NAME_SUGGESTIONS.map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                className="suggestion-chip"
-                onClick={() => setName(suggestion)}
-              >
-                {suggestion}
-              </button>
-            ))}
-          </div>
 
           {error !== null ? (
             <p id="create-error" className="form-error" role="alert">
@@ -199,7 +147,7 @@ export function CreateScreen({
                     />
                     <AvatarPortrait avatar={avatar} />
                     <span className="avatar-choice-name">
-                      {locale === "zh" ? avatar.nameZh : avatar.name}
+                      {buddyDisplayName(avatar, locale)}
                     </span>
                     {active ? (
                       <b className="avatar-check" aria-hidden="true">

@@ -20,8 +20,6 @@ export interface ValidateOptions {
   allowlist?: readonly string[]
 }
 
-const REQUIRED_AVATARS = 8
-
 const WORD_TEXT_FIELDS = [
   "text",
   "phonetic",
@@ -34,6 +32,13 @@ const WORD_TEXT_FIELDS = [
 
 /** `http(s)://…` with a host and no whitespace. */
 const ABSOLUTE_URL = /^https?:\/\/[^\s/]+(\/\S*)?$/i
+const BUDDY_COLOR = /^#[0-9a-fA-F]{6}$/
+const STAGE_FILE = /^(?:https?:\/\/[^\s/]+(?:\/\S*)?|[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*)$/i
+
+function isValidStageFile(file: string): boolean {
+  if (!STAGE_FILE.test(file)) return false
+  return !file.split(/[/?#]/).some((part) => part === "." || part === "..")
+}
 
 /**
  * Check a bundle against the content contract (features 04, 17, and 22).
@@ -89,6 +94,7 @@ export function validateContent(
     ["topics", bundle.topics],
     ["packs", bundle.packs],
     ["words", bundle.words],
+    ["avatars", bundle.avatars],
   ] as const) {
     for (const id of findDuplicates(items)) {
       error("duplicate-id", file, id, `Duplicate id "${id}" in ${file}.`)
@@ -391,24 +397,57 @@ export function validateContent(
     }
   }
 
-  // Avatar shape: one identity per buddy, every stage present.
-  if (bundle.avatars.length !== REQUIRED_AVATARS) {
+  // Avatar catalogue: variable size, but at least one active buddy; every
+  // active buddy needs all five stage images. Inactive draft buddies may be
+  // incomplete until an admin uploads their stages.
+  if (!bundle.avatars.some((avatar) => avatar.archivedAt === null)) {
     error(
       "avatar-count",
       "avatars",
       "",
-      `Expected ${REQUIRED_AVATARS} avatars, found ${bundle.avatars.length}.`,
+      "At least one active avatar is required.",
     )
   }
 
   for (const avatar of bundle.avatars) {
+    if (avatar.name.trim() === "" || avatar.nameZh.trim() === "") {
+      error(
+        "avatar-name",
+        "avatars",
+        avatar.id,
+        `Avatar "${avatar.id}" needs both English and Chinese names.`,
+      )
+    }
+
+    if (!BUDDY_COLOR.test(avatar.color) || !BUDDY_COLOR.test(avatar.pale)) {
+      error(
+        "avatar-color",
+        "avatars",
+        avatar.id,
+        `Avatar "${avatar.id}" needs valid hex colours.`,
+      )
+    }
+
     for (const stage of STAGE_IDS) {
-      if (!avatar.stages[stage]) {
+      const file = avatar.stages[stage]
+      if (file === undefined || file.trim() === "") {
+        if (avatar.archivedAt === null) {
+          error(
+            "avatar-stage-missing",
+            "avatars",
+            avatar.id,
+            `Avatar "${avatar.id}" is missing stage "${stage}".`,
+          )
+        }
+        continue
+      }
+
+      if (!isValidStageFile(file.trim())) {
         error(
-          "avatar-stage-missing",
+          "avatar-stage-invalid",
           "avatars",
           avatar.id,
-          `Avatar "${avatar.id}" is missing stage "${stage}".`,
+          `Avatar "${avatar.id}" stage "${stage}" is not a bundled path or http(s) URL.`,
         )
       }
     }

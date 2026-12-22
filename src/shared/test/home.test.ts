@@ -79,6 +79,7 @@ const AVATAR: Avatar = {
   nameZh: "露玛",
   color: "#7059dc",
   pale: "#eeeafd",
+  archivedAt: null,
   stages: {
     egg: "luma-egg",
     hatchling: "luma-hatchling",

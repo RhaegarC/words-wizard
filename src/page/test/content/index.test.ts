@@ -7,6 +7,7 @@ import {
   clearContent,
   getAllPacks,
   getAllWords,
+  getActiveAvatars,
   getAvatarSet,
   getContentMeta,
   getHomeContent,
@@ -59,13 +60,14 @@ function makeWord(id: string, topicIds: string[]): Word {
   }
 }
 
-function makeAvatar(id: string): Avatar {
+function makeAvatar(id: string, archivedAt: number | null = null): Avatar {
   return {
     id,
     name: id,
     nameZh: id,
     color: "#000000",
     pale: "#ffffff",
+    archivedAt,
     stages: {
       egg: `${id}-egg.webp`,
       hatchling: `${id}-hatchling.webp`,
@@ -90,7 +92,7 @@ const BUNDLE: ContentBundle = {
     makeWord("w-b", ["t1"]),
     makeWord("w-c", ["t1", "t2"]),
   ],
-  avatars: [makeAvatar("luma")],
+  avatars: [makeAvatar("luma"), makeAvatar("retired", 10)],
 }
 
 beforeEach(() => {
@@ -109,6 +111,7 @@ describe("content before boot", () => {
     expect(getAllWords()).toEqual([])
     expect(getAllPacks()).toEqual([])
     expect(getAvatarSet()).toEqual([])
+    expect(getActiveAvatars()).toEqual([])
   })
 
   it("reports an empty content version, not a missing bundle", () => {
@@ -171,7 +174,11 @@ describe("loadContent", () => {
 
     expect(getAllWords().map((word) => word.id)).toEqual(["w-a", "w-b", "w-c"])
     expect(getAllPacks().map((pack) => pack.id)).toEqual(["t1-b", "t1-a", "t2-a"])
-    expect(getAvatarSet().map((avatar) => avatar.id)).toEqual(["luma"])
+    expect(getAvatarSet().map((avatar) => avatar.id)).toEqual([
+      "luma",
+      "retired",
+    ])
+    expect(getActiveAvatars().map((avatar) => avatar.id)).toEqual(["luma"])
   })
 
   it("freezes the bundle and every collection it derives", () => {

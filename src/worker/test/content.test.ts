@@ -95,6 +95,7 @@ const AVATARS: AvatarRow[] = [
     color: "#7059dc",
     pale: "#eeeafd",
     sort_order: 2,
+    archived_at: null,
   },
   {
     id: "alex",
@@ -103,6 +104,7 @@ const AVATARS: AvatarRow[] = [
     color: "#000000",
     pale: "#ffffff",
     sort_order: 1,
+    archived_at: null,
   },
 ]
 
@@ -320,12 +322,41 @@ describe("toContentBundle", () => {
     const bundle = toContentBundle(rows())
 
     expect(bundle.avatars.map((item) => item.id)).toEqual(["alex", "luma"])
+    expect(bundle.avatars[1]?.archivedAt).toBeNull()
     expect(bundle.avatars[1]?.stages).toEqual({
       egg: "luma-egg.webp",
       hatchling: "luma-hatchling.webp",
       juvenile: "luma-juvenile.webp",
       adult: "luma-adult.webp",
       legendary: "luma-legendary.webp",
+    })
+  })
+
+  it("keeps an archived avatar in the catalogue with its archived state", () => {
+    const bundle = toContentBundle(
+      rows({
+        avatars: [
+          ...AVATARS,
+          {
+            id: "retired",
+            name: "Retired",
+            name_zh: "退休",
+            color: "#7059dc",
+            pale: "#eeeafd",
+            sort_order: 3,
+            archived_at: 1234,
+          },
+        ],
+        avatarStages: [
+          ...STAGES,
+          { avatar_id: "retired", stage: "egg", file: "retired-egg.webp" },
+        ],
+      }),
+    )
+
+    expect(bundle.avatars.find((item) => item.id === "retired")).toMatchObject({
+      archivedAt: 1234,
+      stages: { egg: "retired-egg.webp" },
     })
   })
 })

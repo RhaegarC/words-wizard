@@ -12,12 +12,13 @@ Install Prompt and Topic Picker screens listed in the [Appendix](80-PRD-Appendix
 After sign-in, check for a profile with a character. If none exists, route to **Character
 Creation** before practice.
 
-- **Name:** free text with suggestions, maximum 16 characters. This names the buddy;
-  `profile.name` defaults to the same value.
-- **Avatar:** choose one of eight bundled buddy portraits; the file name is the
-  character's name (Alex, Cody, Creeper, Malenia, May, Radahn, Steve, Warden).
+- **Name:** no buddy-name input (feature 73). The chosen buddy's admin-managed catalogue name is
+  authoritative; the compatibility `characterName` field stores that name and feature 76 adds a
+  separate editable user nickname.
+- **Avatar:** choose one of the **active** buddies from the admin-managed catalogue, in configured
+  order with its catalogue name, colours and adult-stage art; archived buddies are not offered.
 - Confirm sets `createdAt = lastPracticeAt = now` and starts the dormancy clock.
-- Re-customization in Profile does not reset the clock.
+- Re-customization in Profile does not reset the clock and does not edit buddy names.
 
 Creation is the only blocking gate. Install guidance and topic selection are separate,
 non-fused steps that follow.
@@ -26,9 +27,11 @@ non-fused steps that follow.
 
 - Triggered whenever a signed-in identity has no profile or character (first sign-in,
   or a profile that no longer exists — see §8.4).
-- Fields: `characterName` (string), `avatar` (id from bundled `avatars[]`).
+- Fields: `avatar` (id from the active admin-managed `avatars[]`); the compatibility
+  `characterName` is the selected catalogue name. There is no buddy-name input.
 - `createdAt` is set at creation and is the origin of the dormancy clock.
-- Re-customization (name, avatar) is available in Profile; it does not reset the clock.
+- Profile no longer edits the buddy name or avatar; a child's buddy changes only through the
+  Legendary collection selection (feature 57), and feature 76 adds the separate user nickname.
 
 ## 8.4 Startup
 
