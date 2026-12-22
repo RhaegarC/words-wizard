@@ -317,21 +317,22 @@ Feature 53 adds the timed spelling game beside dictation:
 
 | Hash | Screen |
 |---|---|
-| `#/session/challenge` | Rules (60s, +5/-3, 100-base score, read once) and Start |
-| `#/session/challenge/run` | Clock, live score, picture/meaning clue, in-app keyboard and feedback |
-| `#/session/challenge/summary` | Score, correct/incorrect, time played, XP, badges, save state and Done |
+| `#/session/challenge` | Rules (60s, +5/-3, 100-base score, 1000 early finish + time bonus, read once) and Start |
+| `#/session/challenge/run` | Clock, live score + 1000 goal hint, picture/meaning clue, in-app keyboard and feedback |
+| `#/session/challenge/summary` | Final score (including time bonus), correct/incorrect, time played, XP, badges, save state and Done |
 | `#/settings?tab=challenges` | The owner's history embedded in Profile, 5 per page with lazy Load more |
 
 `ChallengeProvider` (`src/page/challenge/`) wraps the three session routes, keyed by
 `profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
 (`challengePool`) and creates the shuffled cycle queue (`createChallengeQueue`). The pure rules live
 in `src/shared/challenge.ts`: the clock deltas (`CHALLENGE_START_SECONDS`,
-`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), the feature 66 score
+`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), the feature 66/75 score
 constants/helpers (`CHALLENGE_SCORE_BASE = 100`, `CHALLENGE_SCORE_CORRECT = 10`,
-`CHALLENGE_SCORE_INCORRECT = 5`, `challengeScore`, `challengeResultScore`),
-`formatChallengeClock`, `gradeChallengeAnswer`, `buildChallengeResult`,
-`challengeDurationSeconds`, and the keyset cursor. The shared spelling-input helpers live in
-`src/shared/spellingInput.ts` (`appendSpellingLetter`, `removeSpellingLetter`,
+`CHALLENGE_SCORE_INCORRECT = 5`, `CHALLENGE_SCORE_LIMIT = 1000`, `challengeScore`,
+`challengeScoreLimitReached`, `challengeTotalClockSeconds`, `challengeTimeBonus`,
+`challengeResultScore`), `formatChallengeClock`, `gradeChallengeAnswer`,
+`buildChallengeResult`, `challengeDurationSeconds`, and the keyset cursor. The shared spelling-input
+helpers live in `src/shared/spellingInput.ts` (`appendSpellingLetter`, `removeSpellingLetter`,
 `spellingTypedLetter`); `challenge.ts` re-exports them under its feature 54 names.
 
 The landing wraps Start challenge and Back to practice in one no-wrap `.challenge-actions` row.
@@ -343,10 +344,14 @@ Pointer presses on the keys keep focus on the field; `useSpellingKeys`
 (Ctrl/Meta/Alt are ignored). The keyboard labels are `common.keyboardLabel` and
 `common.backspace`; the confirm key's label comes from the screen. The run HUD shows the live
 `challengeScore(correctCount, incorrectCount)` (starting at 100, +10 correct, −5 incorrect, floor
-0) beside the clock; `ChallengeSummaryScreen` and each `ChallengeHistory` row use
-`challengeResultScore` so a zero-answer timeout shows 0 while the live HUD still starts at 100.
-The score is computed from counts only — no API/schema/commit field or persisted column — so old
-history rows also show their calculated score.
+0) with the 1000 goal hint beside the clock. `ChallengeSummaryScreen` and each `ChallengeHistory`
+row pass stored duration to `challengeResultScore` so a zero-answer timeout shows 0, a below-limit
+run keeps its live score, and a run that reached or crossed 1000 adds the leftover whole-second
+time bonus (1:1, possibly above 1000). In `ChallengeProvider.submit`, after an accepted answer
+updates the counts and deadline, `challengeScoreLimitReached(...)` finishes the run immediately
+before another word is loaded; the existing phase/deadline guards prevent double finish. The
+score is computed from counts plus duration only — no API/schema/commit field or persisted column
+— so old history rows also show their calculated score.
 
 ## Topic Exam part keyboard
 
@@ -400,13 +405,13 @@ by +5s or -3s, the counts and feedback line update, and the next word loads imme
 feedback shows the outcome and the correct spelling for 1.5s. Feedback shows the **previous** word's
 spelling, never the current word's.
 
-At the deadline the provider builds a normal `SessionResult` with `kind: "challenge"` through
-`buildChallengeResult`, turns it into the standard payload with `buildSessionCommit`, adds the
-`challenge` block, and saves once through `ProgressProvider.saveChallenge`. A run with zero
-submitted answers sends a history-only payload with the profile values unchanged, so the Worker
-stores only the session and history rows. The summary auto-saves, retries with the same id, shows
-`NewBadgeStrip`, and enables Done only after the save succeeds. The leave guard and `beforeunload`
-prompt cover the run and an unsaved summary.
+At the deadline **or** when the score limit is reached, the provider builds a normal `SessionResult`
+with `kind: "challenge"` through `buildChallengeResult`, turns it into the standard payload with
+`buildSessionCommit`, adds the `challenge` block, and saves once through
+`ProgressProvider.saveChallenge`. A run with zero submitted answers sends a history-only payload
+with the profile values unchanged, so the Worker stores only the session and history rows. The
+summary auto-saves, retries with the same id, shows `NewBadgeStrip`, and enables Done only after
+the save succeeds. The leave guard and `beforeunload` prompt cover the run and an unsaved summary.
 
 ## Daily sessions (feature 67)
 

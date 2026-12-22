@@ -1,6 +1,6 @@
 # Feature 74 — Badge Management
 
-> Priority: Medium · Mission 12 · **Status: In review**
+> Priority: Medium · Mission 12 · **Status: Done — merged in [PR #220](https://github.com/RhaegarC/words-wizard/pull/220)**
 > Depends on: 28–31 (admin portal/content writes and R2 image patterns), 37 (badges and
 > achievements), 60 (streak badge tiers), 71 (earned-only Badge shelf and copy keys).
 > Blocks: none.

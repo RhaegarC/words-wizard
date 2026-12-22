@@ -1,6 +1,6 @@
 # Feature 75 — Timed-challenge score limit
 
-> Priority: Medium · Mission 12 · **Status: Specced**
+> Priority: Medium · Mission 12 · **Status: In review**
 > Depends on: 53 (timed challenge), 66 (computed challenge score and history display).
 > Blocks: none.
 > Source of truth: [Mission 12 sprint](00-mission-12-sprint.md).
@@ -83,20 +83,20 @@ after reaching the target.
 
 ## Acceptance criteria
 
-- [ ] Shared score helpers implement `CHALLENGE_SCORE_LIMIT = 1000` and the
+- [x] Shared score helpers implement `CHALLENGE_SCORE_LIMIT = 1000` and the
       `>= 1000` early-stop condition; a wrong answer still subtracts 5 (floor 0) and cannot
       trigger a higher score.
-- [ ] A timed challenge stops immediately when the score reaches/crosses 1000, awards no
+- [x] A timed challenge stops immediately when the score reaches/crosses 1000, awards no
       further words, and saves a normal result/history row with the answers so far.
-- [ ] Final score for an early-stopped run equals pre-bonus score + remaining whole seconds
+- [x] Final score for an early-stopped run equals pre-bonus score + remaining whole seconds
       (1:1, possibly >1000); normal timeout below 1000 keeps the current score; zero-answer
       timeout remains 0.
-- [ ] Run HUD, summary and history all display the final score consistently (history computes
+- [x] Run HUD, summary and history all display the final score consistently (history computes
       from stored counts + duration); no migration/API field is added; clock/+5s/−3s, XP,
       badges, streak and daily-task behavior are unchanged.
-- [ ] Challenge landing copy in both locales states the 1000 limit/early finish and time bonus;
+- [x] Challenge landing copy in both locales states the 1000 limit/early finish and time bonus;
       existing score copy/tests remain green with key parity.
-- [ ] Unit tests cover boundary scores (990/1000/1005), time bonus calculation at 0/partial/
+- [x] Unit tests cover boundary scores (990/1000/1005), time bonus calculation at 0/partial/
       exact seconds, zero-answer, and normal timeout; page/typecheck tests cover provider early
       stop and displays.
 
@@ -113,6 +113,21 @@ after reaching the target.
 - **Host/database** — existing challenge host/database tests stay green proving no API/schema
   change; no new migration.
 - **Docs** — script/link tests; PRD/page doc updated.
+
+## Verification
+
+- `cd src && pnpm exec vitest run shared/test/challenge.test.ts` — 29 passed, including the
+  1000 limit boundary (990/1000/1005, wrong-answer cases), time bonus at zero/partial/exact
+  seconds and `challengeResultScore` for below-limit, early-stop, normal timeout and zero-answer
+  runs.
+- `cd src && pnpm exec vitest run shared/test/challenge.test.ts page/test/domain/challengeCopy.test.ts page/test/i18n/keys.test.ts`
+  — 41 passed (score helpers, new landing/HUD copy in both locales and key parity).
+- `cd src && pnpm exec vitest run page/test` — 51 files / 441 tests passed (type-safe display
+  wiring and existing page behavior).
+- `cd src && pnpm exec vitest run worker/test/challenge.test.ts` — 8 host tests passed, proving
+  the Worker/API/storage shape is unchanged.
+- `cd src && pnpm exec vitest run page/test/scripts` — 46 passed; `pnpm typecheck`, `pnpm build`
+  and `pnpm check:dist` passed.
 
 ## Documentation impact
 

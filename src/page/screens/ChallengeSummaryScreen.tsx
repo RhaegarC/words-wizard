@@ -49,6 +49,7 @@ export function ChallengeSummaryScreen() {
   const score = challengeResultScore(
     result?.correctCount ?? correctCount,
     result?.incorrectCount ?? incorrectCount,
+    result?.durationSeconds ?? durationSeconds,
   )
 
   return (
