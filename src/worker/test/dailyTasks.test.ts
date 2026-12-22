@@ -114,12 +114,22 @@ async function request(
   }
   if (options.body !== undefined) headers["Content-Type"] = "application/json"
 
-  return fetch(`${worker.baseUrl}${path}`, {
+  const init = {
     method: options.method ?? "GET",
     headers,
     body:
       options.body === undefined ? undefined : JSON.stringify(options.body),
-  })
+  }
+
+  try {
+    return await fetch(`${worker.baseUrl}${path}`, init)
+  } catch {
+    // This suite runs synchronous `wrangler d1 execute` commands between HTTP
+    // calls; during that pause wrangler dev can close an idle keep-alive
+    // socket, and the next fetch fails with SocketError before the request
+    // reaches the Worker. Retry once on a fresh connection.
+    return fetch(`${worker.baseUrl}${path}`, init)
+  }
 }
 
 async function call(
