@@ -67,6 +67,16 @@ cd src
 pnpm worker:dev    # http://localhost:8787
 ```
 
+`pnpm worker:dev` passes `--infer-origin-from-routes false`, so the Worker sees the real local
+request origin (`http://localhost:8787`) instead of the configured production route. Every
+uploaded image URL derives from that origin, so without the flag local uploads would be stored
+with `http://wordsapi.nioh.uk/...` and fail to load on localhost. If you invoke `wrangler dev`
+directly, pass the same flag:
+
+```bash
+pnpm exec wrangler dev --config worker/wrangler.jsonc --infer-origin-from-routes false
+```
+
 `pnpm worker:deploy` targets production — do not run it to test a local change.
 
 ### Avatars
@@ -116,8 +126,8 @@ upload writes nothing and leaves the version alone.
 The stored URL is derived from the **request origin**: `<origin>/v1/images/<key>`. In production
 that is the public API host; locally it is the dev server's origin. `wrangler dev` rewrites the
 origin to the first configured custom-domain route unless it is started with
-`--infer-origin-from-routes false`, which is what the host-tier harness does — without it a stored
-image URL points at production and cannot be fetched on a developer machine.
+`--infer-origin-from-routes false`; `pnpm worker:dev` and the host-tier harness both pass it.
+Without it a stored image URL points at production and cannot be fetched on a developer machine.
 
 The object is written before the row update and deleted again if the batch fails; the previous
 object is deleted best-effort only after the row update succeeds, so a failed delete leaves no row

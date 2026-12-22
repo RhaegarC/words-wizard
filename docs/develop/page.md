@@ -67,7 +67,7 @@ pnpm install
 | `VITE_ENTRA_TENANT_ID` | `common`, or one tenant id to restrict sign-in |
 | `VITE_ENTRA_SCOPE` | `api://<client-id>/access_as_user` |
 | `VITE_API_BASE_URL` | `http://localhost:8787` |
-| `VITE_AVATAR_BASE_URL` | optional; unset means `http://localhost:8787/v1/avatars` |
+| `VITE_AVATAR_BASE_URL` | optional; ignored on localhost/loopback, which always use `<VITE_API_BASE_URL>/v1/avatars` (`http://localhost:8787/v1/avatars`) |
 
 `VITE_API_BASE_URL` points at the local Worker, never at production. With the registration set to
 **Accounts in any organizational directory and personal Microsoft accounts**, keep

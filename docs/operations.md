@@ -246,9 +246,11 @@ new key, so a stale cache never serves the old picture. A missing binding
 fails the route with `config_missing` naming `WORD_IMAGES`.
 
 When running `wrangler dev` locally, pass `--infer-origin-from-routes false`
-if you upload images. Otherwise wrangler rewrites the request origin to the
-configured production route, and the stored URL points at the live host
-instead of the local server.
+if you upload images (`pnpm worker:dev` already includes it). Otherwise
+wrangler rewrites the request origin to the configured production route, and
+the stored URL points at the live host instead of the local server; locally
+stored images from before this flag was added need re-uploading or resetting
+the local persistence directory.
 
 ### Shop card images
 
