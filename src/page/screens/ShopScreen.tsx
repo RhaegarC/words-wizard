@@ -106,164 +106,165 @@ export function ShopScreen({
     }
   }
 
-  if (loadState === "loading") {
-    return (
-      <section className="word-page">
-        <p role="status" className="session-loading">
-          {t("common.loading")}
-        </p>
-      </section>
-    )
-  }
-
-  if (loadState === "error" || state === null) {
-    return (
-      <section className="word-page">
-        <p role="alert">{t("shop.loadError")}</p>
-        <button
-          type="button"
-          className="button primary"
-          onClick={() => setReloadKey((key) => key + 1)}
-        >
-          {t("common.retry")}
-        </button>
-      </section>
-    )
-  }
-
-  const coins = state.coins
+  const coins = state?.coins ?? profile.coins
 
   return (
     <section className="word-page shop-page">
-      <header>
-        <div>
-          <span className="eyebrow">{t("common.screen.shop")}</span>
+      <div className="shop-sticky">
+        <header>
           <h2>{t("common.screen.shop")}</h2>
-        </div>
-        <aside className="shop-coins">
-          <span>{t("shop.coinsCount", { count: coins })}</span>
-        </aside>
-      </header>
+          <aside className="shop-coins">
+            <span>{t("shop.coinsCount", { count: coins })}</span>
+          </aside>
+        </header>
 
-      <nav className="word-tabs" role="tablist" aria-label={t("common.screen.shop")}>
-        {(["shop", "warehouse"] as const).map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`shop-tab-${id}`}
-            className={tab === id ? "active" : undefined}
-            aria-selected={tab === id}
-            aria-controls={`shop-panel-${id}`}
-            onClick={() => navigate({ id: "shop", tab: id })}
-          >
-            {t(id === "shop" ? "shop.tab.shop" : "shop.tab.warehouse")}
-          </button>
-        ))}
-      </nav>
-
-      {error === null ? null : (
-        <p role="alert" className="form-error shop-message">
-          {error}
-        </p>
-      )}
-      {notice === null ? null : (
-        <p role="status" className="shop-message shop-notice">
-          {notice}
-        </p>
-      )}
-
-      <div
-        role="tabpanel"
-        id={`shop-panel-${tab}`}
-        aria-labelledby={`shop-tab-${tab}`}
-      >
-        {tab === "shop" ? (
-          state.items.length === 0 ? (
-            <p className="session-lead">{t("shop.empty")}</p>
-          ) : (
-            <ul className="shop-grid">
-              {state.items.map((item) => {
-                const text = localizeShopItem(item, locale)
-                const block = purchaseBlockReason(item, coins)
-
-                return (
-                  <li key={item.id} className="shop-card">
-                    <div className="shop-card-art">
-                      {item.imageUrl === null ? (
-                        <span aria-hidden="true">🎁</span>
-                      ) : (
-                        <img src={item.imageUrl} alt="" />
-                      )}
-                    </div>
-                    <b>{text.title}</b>
-                    <p>{text.description}</p>
-                    <div className="shop-card-foot">
-                      <span className="shop-price">
-                        {t("shop.price", { price: item.priceCoins })}
-                      </span>
-                      <button
-                        type="button"
-                        className="button primary"
-                        disabled={block !== null || busy !== null}
-                        onClick={() => void buy(item)}
-                      >
-                        {block === "sold-out"
-                          ? t("shop.soldOut")
-                          : block === "insufficient-coins"
-                            ? t("shop.insufficientCoins")
-                            : busy === item.id
-                              ? t("common.loading")
-                              : t("shop.buy")}
-                      </button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )
-        ) : state.cards.length === 0 ? (
-          <p className="session-lead">{t("shop.warehouseEmpty")}</p>
-        ) : (
-          <ul className="shop-grid">
-            {state.cards.map((card) => {
-              const text = localizeShopItem(card, locale)
-              const available = ownedCardAvailable(card)
-
-              return (
-                <li key={card.id} className="shop-card">
-                  <div className="shop-card-art">
-                    {card.imageUrl === null ? (
-                      <span aria-hidden="true">🎁</span>
-                    ) : (
-                      <img src={card.imageUrl} alt="" />
-                    )}
-                  </div>
-                  <b>{text.title}</b>
-                  <p>{text.description}</p>
-                  <div className="shop-card-foot">
-                    <span
-                      className={`shop-state ${available ? "available" : "used"}`}
-                    >
-                      {available ? t("shop.available") : t("shop.used")}
-                    </span>
-                    {available ? (
-                      <button
-                        type="button"
-                        className="button primary"
-                        disabled={busy !== null}
-                        onClick={() => void use(card)}
-                      >
-                        {busy === card.id ? t("common.loading") : t("shop.use")}
-                      </button>
-                    ) : null}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+        <nav
+          className="word-tabs"
+          role="tablist"
+          aria-label={t("common.screen.shop")}
+        >
+          {(["shop", "warehouse"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`shop-tab-${id}`}
+              className={tab === id ? "active" : undefined}
+              aria-selected={tab === id}
+              aria-controls={`shop-panel-${id}`}
+              onClick={() => navigate({ id: "shop", tab: id })}
+            >
+              {t(id === "shop" ? "shop.tab.shop" : "shop.tab.warehouse")}
+            </button>
+          ))}
+        </nav>
       </div>
+
+      {state === null || loadState !== "ready" ? (
+        loadState === "error" ? (
+          <>
+            <p role="alert">{t("shop.loadError")}</p>
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => setReloadKey((key) => key + 1)}
+            >
+              {t("common.retry")}
+            </button>
+          </>
+        ) : (
+          <p role="status" className="session-loading">
+            {t("common.loading")}
+          </p>
+        )
+      ) : (
+        <>
+          {error === null ? null : (
+            <p role="alert" className="form-error shop-message">
+              {error}
+            </p>
+          )}
+          {notice === null ? null : (
+            <p role="status" className="shop-message shop-notice">
+              {notice}
+            </p>
+          )}
+
+          <div
+            role="tabpanel"
+            id={`shop-panel-${tab}`}
+            aria-labelledby={`shop-tab-${tab}`}
+          >
+            {tab === "shop" ? (
+              state.items.length === 0 ? (
+                <p className="session-lead">{t("shop.empty")}</p>
+              ) : (
+                <ul className="shop-grid">
+                  {state.items.map((item) => {
+                    const text = localizeShopItem(item, locale)
+                    const block = purchaseBlockReason(item, coins)
+
+                    return (
+                      <li key={item.id} className="shop-card">
+                        <div className="shop-card-art">
+                          {item.imageUrl === null ? (
+                            <span aria-hidden="true">🎁</span>
+                          ) : (
+                            <img src={item.imageUrl} alt="" />
+                          )}
+                        </div>
+                        <b>{text.title}</b>
+                        <p>{text.description}</p>
+                        <div className="shop-card-foot">
+                          <span className="shop-price">
+                            {t("shop.price", { price: item.priceCoins })}
+                          </span>
+                          <button
+                            type="button"
+                            className="button primary"
+                            disabled={block !== null || busy !== null}
+                            onClick={() => void buy(item)}
+                          >
+                            {block === "sold-out"
+                              ? t("shop.soldOut")
+                              : block === "insufficient-coins"
+                                ? t("shop.insufficientCoins")
+                                : busy === item.id
+                                  ? t("common.loading")
+                                  : t("shop.buy")}
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )
+            ) : state.cards.length === 0 ? (
+              <p className="session-lead">{t("shop.warehouseEmpty")}</p>
+            ) : (
+              <ul className="shop-grid">
+                {state.cards.map((card) => {
+                  const text = localizeShopItem(card, locale)
+                  const available = ownedCardAvailable(card)
+
+                  return (
+                    <li key={card.id} className="shop-card">
+                      <div className="shop-card-art">
+                        {card.imageUrl === null ? (
+                          <span aria-hidden="true">🎁</span>
+                        ) : (
+                          <img src={card.imageUrl} alt="" />
+                        )}
+                      </div>
+                      <b>{text.title}</b>
+                      <p>{text.description}</p>
+                      <div className="shop-card-foot">
+                        <span
+                          className={`shop-state ${available ? "available" : "used"}`}
+                        >
+                          {available ? t("shop.available") : t("shop.used")}
+                        </span>
+                        {available ? (
+                          <button
+                            type="button"
+                            className="button primary"
+                            disabled={busy !== null}
+                            onClick={() => void use(card)}
+                          >
+                            {busy === card.id
+                              ? t("common.loading")
+                              : t("shop.use")}
+                          </button>
+                        ) : null}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
     </section>
   )
 }

@@ -121,14 +121,16 @@ including how to re-apply migrations and reset the local database, is in
 ## Shop and Prop Warehouse (feature 72)
 
 The child sidebar/mobile navigation includes **Shop** (`#/shop?tab=shop`, default). The screen has
-two URL-synced tabs: **Shop** lists active reward cards with image, localized title/description,
-coin price and stock state; **Prop Warehouse** (`#/shop?tab=warehouse`) lists one entry per owned
-purchase with image, localized text, Available/Used state and **Use** for available cards. The coin
-balance is shown in both tab headers. Buying and using both confirm first, show busy/error/notice
-states, and replace the screen state from the returned `ShopState` (`coins`, `items`, `cards`);
-the provider also updates the cached profile's `coins`. Empty states are “No rewards in the shop
-yet.” and “Your Prop Warehouse is empty.”; all copy exists in both locales. Owned cards render
-their stored snapshot, never the live item.
+a pinned title/coin-balance header and tab strip (like Profile, so the tab position does not jump
+when switching or scrolling) above two URL-synced tabs: **Shop** lists active reward cards with
+image, localized title/description, coin price and stock state; **Prop Warehouse**
+(`#/shop?tab=warehouse`) lists one entry per owned purchase with image, localized text,
+Available/Used state and **Use** for available cards. The coin balance is shown in both tab
+headers. Buying and using both confirm first, show busy/error/notice states, and replace the screen
+state from the returned `ShopState` (`coins`, `items`, `cards`); the provider also updates the
+cached profile's `coins`. Empty states are “No rewards in the shop yet.” and “Your Prop Warehouse
+is empty.”; all copy exists in both locales. Owned cards render their stored snapshot, never the
+live item.
 
 ## Profile, avatar, and role
 

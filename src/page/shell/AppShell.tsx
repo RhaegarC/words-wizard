@@ -112,6 +112,7 @@ export function AppShell({
   const hideChip = hidesProfileChip(route.id)
   const compactPractice = isCompactPracticeRoute(route.id)
   const settingsPage = route.id === "settings"
+  const shopPage = route.id === "shop"
   const photo =
     auth.config === null
       ? null
@@ -169,6 +170,7 @@ export function AppShell({
           "content",
           compactPractice ? "content-compact-practice" : "",
           settingsPage ? "content-settings" : "",
+          shopPage ? "content-pinned" : "",
         ]
           .filter(Boolean)
           .join(" ")}

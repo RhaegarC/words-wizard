@@ -3802,16 +3802,19 @@ img.buddy-stage {
    the active tab panel scrolls under them. The settings content starts at the
    top of the viewport (no grid-auto vertical centring, padding or mobile brand
    row above it), so the sticky block never changes position between tabs. */
-.content.content-settings {
+.content.content-settings,
+.content.content-pinned {
   margin: 0 auto;
   padding-top: 0;
 }
 
-.content-settings .shell-topbar {
+.content-settings .shell-topbar,
+.content-pinned .shell-topbar {
   display: none;
 }
 
-.content.content-settings > * {
+.content.content-settings > *,
+.content.content-pinned > * {
   animation: none;
 }
 
@@ -4545,7 +4548,7 @@ img.buddy-stage {
     height: 68px;
     padding: 7px 12px;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     border: 1px solid var(--line);
     border-radius: 21px;
     background: white;
@@ -4895,11 +4898,13 @@ img.buddy-stage {
     height: 58px;
   }
 
-  .word-page > header {
+  .word-page > header,
+  .shop-sticky > header {
     align-items: flex-start;
   }
 
-  .word-page > header h2 {
+  .word-page > header h2,
+  .shop-sticky > header h2 {
     font-size: 31px;
   }
 
@@ -5345,7 +5350,40 @@ img.buddy-stage {
 
 /* Shop -------------------------------------------------------------------- */
 
-.shop-page > header aside.shop-coins {
+/* Feature 72 follow-up: the Shop title/balance and tab strip stay pinned
+   while the panel scrolls, matching the Profile page. */
+.shop-page {
+  padding-top: 0;
+}
+
+.shop-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  margin: 0 0 8px;
+  padding: 12px 0 10px;
+  background: #fbfaf7;
+}
+
+.shop-sticky > header {
+  margin: 0 0 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.shop-sticky > header h2 {
+  margin: 0;
+  font-size: 38px;
+  letter-spacing: -1.5px;
+}
+
+.shop-sticky .word-tabs {
+  margin-bottom: 0;
+}
+
+.shop-page aside.shop-coins {
   padding: 10px 16px;
   border-radius: 15px;
   color: var(--purple);
