@@ -11,6 +11,7 @@ const LABELS: Record<PortalSection, string> = {
   archived: "Archived",
   dictations: "Dictations",
   buddies: "Buddies",
+  badges: "Badges",
   shop: "Shop",
 }
 
@@ -148,7 +149,9 @@ function SectionIcon({ section }: { section: PortalSection }) {
         ? "M4 4.5A2.5 2.5 0 0 1 6.5 2H11v18H6.5A2.5 2.5 0 0 0 4 22ZM20 4.5A2.5 2.5 0 0 0 17.5 2H13v18h4.5A2.5 2.5 0 0 1 20 22Z"
         : section === "buddies"
           ? "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM5 21a7 7 0 0 1 14 0"
-          : section === "shop"
+          : section === "badges"
+            ? "M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9Z"
+            : section === "shop"
             ? "M4 8h16l-1 12H5L4 8ZM3 8l2-5h14l2 5M9 12a3 3 0 0 0 6 0"
             : "M4 8v12h16V8M3 4h18v4H3ZM9 12h6"
 

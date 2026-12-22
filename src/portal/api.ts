@@ -27,6 +27,12 @@ import type {
   BuddyReadResponse,
   BuddyWriteResponse,
 } from "../shared/buddies"
+import type {
+  BadgeCopyInput,
+  BadgeListResponse,
+  BadgeReadResponse,
+  BadgeWriteResponse,
+} from "../shared/badgeContent"
 import type { StageId } from "../shared/types"
 import type {
   ShopItem,
@@ -209,6 +215,24 @@ export interface AdminApi {
     stage: StageId,
     contentVersion: string,
   ): Promise<BuddyWriteResponse>
+
+  /** Feature 74: admin badge content/image overrides. */
+  listBadges(): Promise<BadgeListResponse>
+  getBadge(badgeId: string): Promise<BadgeReadResponse>
+  updateBadgeCopy(
+    badgeId: string,
+    copy: BadgeCopyInput | null,
+    contentVersion: string,
+  ): Promise<BadgeWriteResponse>
+  uploadBadgeImage(
+    badgeId: string,
+    file: Blob,
+    contentVersion: string,
+  ): Promise<BadgeWriteResponse>
+  removeBadgeImage(
+    badgeId: string,
+    contentVersion: string,
+  ): Promise<BadgeWriteResponse>
 }
 
 interface ErrorPayload {
@@ -558,6 +582,51 @@ export function createAdminApi(
         apiBaseUrl,
         token,
         `/v1/admin/buddies/${encodeURIComponent(buddyId)}/stages/${encodeURIComponent(stage)}/image`,
+        {
+          method: "DELETE",
+          headers: { "If-Match": `"${contentVersion}"` },
+        },
+      ),
+
+    listBadges: () => get<BadgeListResponse>("/v1/admin/badges"),
+    getBadge: (badgeId) =>
+      get<BadgeReadResponse>(
+        `/v1/admin/badges/${encodeURIComponent(badgeId)}`,
+      ),
+    updateBadgeCopy: (badgeId, copy, contentVersion) =>
+      write<BadgeWriteResponse>(
+        `/v1/admin/badges/${encodeURIComponent(badgeId)}`,
+        "PATCH",
+        copy ?? {
+          nameEn: "",
+          nameZh: "",
+          descriptionEn: "",
+          descriptionZh: "",
+        },
+        contentVersion,
+      ),
+    uploadBadgeImage: (badgeId, file, contentVersion) => {
+      const body = new FormData()
+      body.append("file", file)
+
+      return send<BadgeWriteResponse>(
+        request,
+        apiBaseUrl,
+        token,
+        `/v1/admin/badges/${encodeURIComponent(badgeId)}/image`,
+        {
+          method: "POST",
+          headers: { "If-Match": `"${contentVersion}"` },
+          body,
+        },
+      )
+    },
+    removeBadgeImage: (badgeId, contentVersion) =>
+      send<BadgeWriteResponse>(
+        request,
+        apiBaseUrl,
+        token,
+        `/v1/admin/badges/${encodeURIComponent(badgeId)}/image`,
         {
           method: "DELETE",
           headers: { "If-Match": `"${contentVersion}"` },

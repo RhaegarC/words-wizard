@@ -9,6 +9,7 @@ import type { WorkerConfig } from "./config"
 import {
   readConfig,
   requireAvatars,
+  requireBadgeImages,
   requireBuddyImages,
   requireDb,
   requireShopImages,
@@ -27,6 +28,7 @@ import { registerMeRoutes } from "./me"
 import { WORD_IMAGE_CACHE_CONTROL, isWordImageKey } from "./wordImage"
 import { SHOP_IMAGE_CACHE_CONTROL, isShopImageKey } from "./shopImage"
 import { BUDDY_IMAGE_CACHE_CONTROL, isBuddyImageKey } from "./buddyImage"
+import { BADGE_IMAGE_CACHE_CONTROL, isBadgeImageKey } from "./badgeImage"
 
 /**
  * Paths the Worker answers, with the methods each accepts. The error handler
@@ -79,6 +81,9 @@ export const ROUTES: Readonly<Record<string, readonly string[]>> = {
   "/v1/admin/buddies/:id/archive": ["POST"],
   "/v1/admin/buddies/:id/restore": ["POST"],
   "/v1/admin/buddies/:id/stages/:stage/image": ["POST", "DELETE"],
+  "/v1/admin/badges": ["GET"],
+  "/v1/admin/badges/:id": ["GET", "PATCH"],
+  "/v1/admin/badges/:id/image": ["POST", "DELETE"],
 }
 
 /**
@@ -199,6 +204,20 @@ export function createApp(options: AppOptions = {}): Hono<AppEnv> {
       object.httpMetadata?.contentType ?? "application/octet-stream",
     )
     c.header("Cache-Control", BUDDY_IMAGE_CACHE_CONTROL)
+    return c.body(object.body)
+  })
+
+  // Public badge images (feature 74), same immutable pattern.
+  app.get("/v1/badge-images/*", async (c) => {
+    const key = `badge-images/${c.req.path.slice("/v1/badge-images/".length)}`
+    if (!isBadgeImageKey(key)) return c.notFound()
+    const object = await requireBadgeImages(c.env).get(key)
+    if (object === null) return c.notFound()
+    c.header(
+      "Content-Type",
+      object.httpMetadata?.contentType ?? "application/octet-stream",
+    )
+    c.header("Cache-Control", BADGE_IMAGE_CACHE_CONTROL)
     return c.body(object.body)
   })
 

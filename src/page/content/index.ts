@@ -1,4 +1,5 @@
 import type { Avatar, ContentBundle } from "@shared/content/types"
+import type { BadgeContentOverride } from "@shared/badgeContent"
 import type { HomeContent } from "@shared/home"
 import type { Pack, Topic, Word } from "@shared/types"
 
@@ -16,6 +17,7 @@ interface LoadedContent {
   readonly packs: readonly Pack[]
   readonly words: readonly Word[]
   readonly avatars: readonly Avatar[]
+  readonly badgeOverrides: readonly BadgeContentOverride[]
   readonly topicsById: ReadonlyMap<string, Topic>
   readonly packsById: ReadonlyMap<string, Pack>
   readonly wordsById: ReadonlyMap<string, Word>
@@ -37,6 +39,7 @@ export function loadContent(bundle: ContentBundle): void {
   const packs = deepFreeze([...bundle.packs])
   const words = deepFreeze([...bundle.words])
   const avatars = deepFreeze([...bundle.avatars])
+  const badgeOverrides = deepFreeze([...(bundle.badgeOverrides ?? [])])
 
   const packsByTopic = new Map<string, readonly Pack[]>(
     topics.map((topic) => [
@@ -55,6 +58,7 @@ export function loadContent(bundle: ContentBundle): void {
     packs,
     words,
     avatars,
+    badgeOverrides,
     topicsById: new Map(topics.map((topic) => [topic.id, topic])),
     packsById: new Map(packs.map((pack) => [pack.id, pack])),
     wordsById: new Map(words.map((word) => [word.id, word])),
@@ -129,6 +133,19 @@ export function getAvatarSet(): readonly Avatar[] {
 export function getActiveAvatars(): readonly Avatar[] {
   return (loaded?.avatars ?? EMPTY).filter(
     (avatar) => avatar.archivedAt === null,
+  )
+}
+
+/** Feature 74: badge copy/image overrides served with the content bundle. */
+export function getBadgeOverrides(): readonly BadgeContentOverride[] {
+  return loaded?.badgeOverrides ?? EMPTY
+}
+
+export function getBadgeOverride(
+  badgeId: string,
+): BadgeContentOverride | undefined {
+  return loaded?.badgeOverrides.find(
+    (override) => override.badgeId === badgeId,
   )
 }
 

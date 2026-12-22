@@ -50,6 +50,11 @@
     {
       "binding": "BUDDY_IMAGES",
       "bucket_name": "words-wizard-buddy-images"
+    },
+    // Badge images (feature 74). Public through the Worker's immutable route.
+    {
+      "binding": "BADGE_IMAGES",
+      "bucket_name": "words-wizard-badge-images"
     }
   ],
   "routes": [{ "pattern": "wordsapi.nioh.uk", "custom_domain": true }]

@@ -2037,3 +2037,185 @@ VALUES ('buddy-old', 'alex', 'My Custom Buddy', 120, 500, NULL);`,
     240_000,
   )
 })
+
+describe("badge content overrides, as executed", () => {
+  it(
+    "round-trips copy and image overrides and enforces complete bilingual copy",
+    () => {
+      execute(
+        `INSERT INTO badge_content (badge_id, name_en, name_zh, description_en, description_zh, updated_at)
+VALUES ('db.badge.copy', 'Star Reader', '阅读之星', 'Read 10 words.', '读 10 个单词。', 10);`,
+      )
+      execute(
+        "UPDATE badge_content SET name_en = 'Star Reader 2', updated_at = 20 WHERE badge_id = 'db.badge.copy'",
+      )
+      expect(
+        query<{
+          name_en: string
+          name_zh: string
+          description_en: string
+          description_zh: string
+          updated_at: number
+        }>(
+          "SELECT name_en, name_zh, description_en, description_zh, updated_at FROM badge_content WHERE badge_id = 'db.badge.copy'",
+        ),
+      ).toEqual([
+        {
+          name_en: "Star Reader 2",
+          name_zh: "阅读之星",
+          description_en: "Read 10 words.",
+          description_zh: "读 10 个单词。",
+          updated_at: 20,
+        },
+      ])
+
+      execute(
+        "INSERT INTO badge_content (badge_id, image_url, updated_at) VALUES ('db.badge.image', 'https://example.test/a.png', 30);",
+      )
+      expect(
+        query<{ image_url: string; name_en: string | null }>(
+          "SELECT image_url, name_en FROM badge_content WHERE badge_id = 'db.badge.image'",
+        ),
+      ).toEqual([{ image_url: "https://example.test/a.png", name_en: null }])
+
+      expectRefused(
+        "INSERT INTO badge_content (badge_id, name_en, updated_at) VALUES ('db.badge.partial', 'Only English', 1);",
+        "SELECT COUNT(*) AS present FROM badge_content WHERE badge_id = 'db.badge.partial'",
+      )
+      expectRefused(
+        "INSERT INTO badge_content (badge_id, name_en, name_zh, description_en, description_zh, updated_at) VALUES ('db.badge.blank', ' ', '甲', 'd', 'd', 1);",
+        "SELECT COUNT(*) AS present FROM badge_content WHERE badge_id = 'db.badge.blank'",
+      )
+      expectRefused(
+        "INSERT INTO badge_content (badge_id, name_en, updated_at) VALUES ('db.badge.copy', 'Dup', 1);",
+        "SELECT COUNT(*) AS present FROM badge_content WHERE badge_id = 'db.badge.copy' AND name_en = 'Dup'",
+      )
+    },
+    TIMEOUT,
+  )
+})
+
+describe("migration 0012 badge content on a fresh scratch database", () => {
+  const BEFORE_0012 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+    "0007_buddy_collection.sql",
+    "0008_daily_task_streak.sql",
+    "0009_topic_drafts.sql",
+    "0010_shop_coins.sql",
+    "0011_buddy_catalogue.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+    if (result.status !== 0) throw new Error(`scratch query failed\n${output(result)}`)
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "creates badge_content on an existing database without disturbing topics or profiles",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-badges-"))
+
+      try {
+        for (const file of BEFORE_0012) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+          if (result.status !== 0) throw new Error(`${file} failed\n${output(result)}`)
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('badge-old', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
+VALUES ('badge-old', 'Lumi', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user');
+INSERT INTO topics (id, title, title_zh, icon, description, description_zh, sort_order, created_at, updated_at)
+VALUES ('badge-topic', 'Forest', '森林', '🌲', 'd', 'd', 1, 0, 0);`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0012_badge_content.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM badge_content",
+          ),
+        ).toEqual([{ count: 0 }])
+        expect(
+          scratchQuery<{ title: string }>(
+            dir,
+            "SELECT title FROM topics WHERE id = 'badge-topic'",
+          ),
+        ).toEqual([{ title: "Forest" }])
+        expect(
+          scratchQuery<{ character_name: string }>(
+            dir,
+            "SELECT character_name FROM profiles WHERE user_id = 'badge-old'",
+          ),
+        ).toEqual([{ character_name: "Lumi" }])
+
+        const insert = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO badge_content (badge_id, name_en, name_zh, description_en, description_zh, updated_at)
+VALUES ('topic.badge-topic', 'Forest Champion', '森林冠军', 'Complete the forest.', '完成森林。', 1);`,
+        ])
+        if (insert.status !== 0) throw new Error(output(insert))
+        expect(
+          scratchQuery<{ name_en: string }>(
+            dir,
+            "SELECT name_en FROM badge_content WHERE badge_id = 'topic.badge-topic'",
+          ),
+        ).toEqual([{ name_en: "Forest Champion" }])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    240_000,
+  )
+})

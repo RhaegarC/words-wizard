@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest"
 import {
   avatarStages,
   avatars,
+  badgeContent,
   buddies,
   challengeSessions,
   coinAwards,
@@ -157,6 +158,22 @@ describe("content model", () => {
       "archived_at",
     ])
     expect(avatars.archivedAt.notNull).toBe(false)
+  })
+
+  it("adds the badge content override table with complete bilingual copy", () => {
+    expect(columnNames(badgeContent)).toEqual([
+      "badge_id",
+      "name_en",
+      "name_zh",
+      "description_en",
+      "description_zh",
+      "image_url",
+      "updated_at",
+    ])
+    expect(badgeContent.badgeId.primary).toBe(true)
+    expect(
+      getTableConfig(badgeContent).checks.map((check) => check.name),
+    ).toEqual(["badge_content_copy_complete"])
   })
 
   it("constrains a word's level and its JSON columns", () => {
@@ -739,6 +756,17 @@ describe("committed migrations", () => {
     )
     expect(migration).toContain("UPDATE `buddies` SET `name` = NULL")
     expect(migration).not.toMatch(/DROP TABLE|DELETE FROM/i)
+  })
+
+  it("writes the badge content migration with the complete-copy check", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0012_badge_content.sql"),
+      "utf8",
+    )
+    expect(migration).toMatch(/CREATE TABLE `badge_content`/)
+    expect(migration).toContain("PRIMARY KEY NOT NULL")
+    expect(migration).toContain("badge_content_copy_complete")
+    expect(migration).toContain("image_url")
   })
 
   it("has a migration file for every journal entry", () => {

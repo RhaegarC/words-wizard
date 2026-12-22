@@ -311,6 +311,7 @@ function sectionRoute(section: PortalSection): PortalRoute {
   if (section === "words") return { screen: "words" }
   if (section === "dictations") return { screen: "dictations" }
   if (section === "buddies") return { screen: "buddies" }
+  if (section === "badges") return { screen: "badges" }
   if (section === "shop") return { screen: "shop" }
   return { screen: "topics" }
 }

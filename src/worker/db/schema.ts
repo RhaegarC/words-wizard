@@ -146,6 +146,26 @@ export const avatarStages = sqliteTable(
   (table) => [primaryKey({ columns: [table.avatarId, table.stage] })],
 )
 
+/** Feature 74: optional admin-managed copy/image overrides for fixed badges. */
+export const badgeContent = sqliteTable(
+  "badge_content",
+  {
+    badgeId: text("badge_id").primaryKey(),
+    nameEn: text("name_en"),
+    nameZh: text("name_zh"),
+    descriptionEn: text("description_en"),
+    descriptionZh: text("description_zh"),
+    imageUrl: text("image_url"),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    check(
+      "badge_content_copy_complete",
+      sql`(${table.nameEn} IS NULL AND ${table.nameZh} IS NULL AND ${table.descriptionEn} IS NULL AND ${table.descriptionZh} IS NULL) OR (${table.nameEn} IS NOT NULL AND ${table.nameZh} IS NOT NULL AND ${table.descriptionEn} IS NOT NULL AND ${table.descriptionZh} IS NOT NULL AND length(trim(${table.nameEn})) > 0 AND length(trim(${table.nameZh})) > 0 AND length(trim(${table.descriptionEn})) > 0 AND length(trim(${table.descriptionZh})) > 0)`,
+    ),
+  ],
+)
+
 /* ------------------------------------------------------------------------- *
  * User data (feature 23)
  *

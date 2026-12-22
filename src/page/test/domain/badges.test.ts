@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
 import { MEDAL_DEFINITIONS, topicTrophyId } from "@shared/badges"
+import { MEDAL_DEFAULT_COPY, defaultTrophyCopy } from "@shared/badgeContent"
 import {
   BADGE_CATEGORY_KEYS,
   MEDAL_DESCRIPTION_KEYS,
@@ -83,5 +84,42 @@ describe("badge copy", () => {
     )
 
     expect(new Set(names).size).toBe(MEDAL_DEFINITIONS.length)
+  })
+})
+
+describe("shared admin badge default copy", () => {
+  it("matches the child locale defaults for every medal", () => {
+    for (const definition of MEDAL_DEFINITIONS) {
+      const defaults = MEDAL_DEFAULT_COPY[definition.id]
+      expect(defaults, definition.id).toBeDefined()
+      expect(defaults?.nameEn, definition.id).toBe(
+        en[MEDAL_NAME_KEYS[definition.id]],
+      )
+      expect(defaults?.nameZh, definition.id).toBe(
+        zh[MEDAL_NAME_KEYS[definition.id]],
+      )
+      expect(defaults?.descriptionEn, definition.id).toBe(
+        en[MEDAL_DESCRIPTION_KEYS[definition.id]],
+      )
+      expect(defaults?.descriptionZh, definition.id).toBe(
+        zh[MEDAL_DESCRIPTION_KEYS[definition.id]],
+      )
+    }
+  })
+
+  it("matches the trophy templates in both locales", () => {
+    const copy = defaultTrophyCopy({ title: "Forest", titleZh: "森林" })
+    expect(copy.nameEn).toBe(
+      en[TROPHY_NAME_KEY].replace("{topic}", "Forest"),
+    )
+    expect(copy.nameZh).toBe(
+      zh[TROPHY_NAME_KEY].replace("{topic}", "森林"),
+    )
+    expect(copy.descriptionEn).toBe(
+      en[TROPHY_DESCRIPTION_KEY].replace("{topic}", "Forest"),
+    )
+    expect(copy.descriptionZh).toBe(
+      zh[TROPHY_DESCRIPTION_KEY].replace("{topic}", "森林"),
+    )
   })
 })

@@ -536,6 +536,78 @@ describe("buddy catalogue", () => {
   })
 })
 
+describe("badge content overrides", () => {
+  const BADGE = {
+    id: "collection.bronze",
+    category: "collection",
+    tier: "bronze",
+    threshold: 10,
+    fact: "wordsLearned",
+    archivedTopic: false,
+    nameEn: "Word Collector",
+    nameZh: "单词收藏家",
+    descriptionEn: "Learn 10 words.",
+    descriptionZh: "学会 10 个单词。",
+    imageUrl: null,
+    override: null,
+  }
+
+  it("lists, reads, patches and clears badge copy with version headers", async () => {
+    const { api, calls } = apiWith((url) =>
+      url.endsWith("/v1/admin/badges")
+        ? jsonResponse({ contentVersion: "0.3.0", badges: [BADGE] })
+        : jsonResponse({ contentVersion: "0.3.1", warnings: [], badge: BADGE }),
+    )
+    const copy = {
+      nameEn: "Star Reader",
+      nameZh: "阅读之星",
+      descriptionEn: "Read 10 words.",
+      descriptionZh: "读 10 个单词。",
+    }
+
+    await expect(api.listBadges()).resolves.toMatchObject({ badges: [BADGE] })
+    await expect(api.getBadge("collection.bronze")).resolves.toMatchObject({
+      badge: BADGE,
+    })
+    await api.updateBadgeCopy("collection.bronze", copy, "0.3.0")
+    await api.updateBadgeCopy("collection.bronze", null, "0.3.1")
+
+    expect(calls.map((call) => `${call.init.method ?? "GET"} ${call.url}`)).toEqual([
+      "GET https://api.test/v1/admin/badges",
+      "GET https://api.test/v1/admin/badges/collection.bronze",
+      "PATCH https://api.test/v1/admin/badges/collection.bronze",
+      "PATCH https://api.test/v1/admin/badges/collection.bronze",
+    ])
+    expect(headersOf(calls[2]!.init)["If-Match"]).toBe('"0.3.0"')
+    expect(JSON.parse(String(calls[2]?.init.body))).toEqual(copy)
+    expect(JSON.parse(String(calls[3]?.init.body))).toEqual({
+      nameEn: "",
+      nameZh: "",
+      descriptionEn: "",
+      descriptionZh: "",
+    })
+  })
+
+  it("uploads and removes badge images with multipart and If-Match", async () => {
+    const { api, calls } = apiWith(() =>
+      jsonResponse({ contentVersion: "0.3.1", warnings: [], badge: BADGE }),
+    )
+    const file = new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })
+
+    await api.uploadBadgeImage("topic.forest", file, "0.3.0")
+    await api.removeBadgeImage("topic.forest", "0.3.1")
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/badges/topic.forest/image",
+    )
+    expect(calls[0]?.init.method).toBe("POST")
+    expect(headersOf(calls[0]!.init)["If-Match"]).toBe('"0.3.0"')
+    expect(calls[0]?.init.body).toBeInstanceOf(FormData)
+    expect(calls[1]?.init.method).toBe("DELETE")
+    expect(headersOf(calls[1]!.init)["If-Match"]).toBe('"0.3.1"')
+  })
+})
+
 describe("errors the screen acts on", () => {
   it("carries the conflict code from a stale version", async () => {
     const { api } = apiWith(() =>

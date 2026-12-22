@@ -9,7 +9,9 @@ import {
   type BadgeFacts,
 } from "@shared/badges"
 
-import { getTopic, getTopics } from "../content"
+import { badgeOverrideCopy } from "@shared/badgeContent"
+
+import { getBadgeOverride, getTopic, getTopics } from "../content"
 import type { Locale } from "../i18n/locale"
 import type { Translator } from "../i18n/messages"
 import {
@@ -76,6 +78,9 @@ export function badgeCopy(
   locale: Locale,
   t: Translator,
 ): BadgeCopy {
+  const override = badgeOverrideCopy(getBadgeOverride(definition.id), locale)
+  if (override !== null) return override
+
   if (definition.tier !== "trophy") {
     return {
       name: t(badgeNameKey(definition)),
@@ -103,6 +108,11 @@ export function badgeCopy(
   }
 }
 
+/** Feature 74: the admin-uploaded image for a badge, or null for the emoji. */
+export function badgeImageUrlForId(id: string): string | null {
+  return getBadgeOverride(id)?.imageUrl ?? null
+}
+
 /**
  * The same copy for an id that came from `newlyEarned`. A session's commit is
  * the only source of these ids, and it is read before any content reload.
@@ -112,6 +122,9 @@ export function badgeCopyForId(
   locale: Locale,
   t: Translator,
 ): BadgeCopy {
+  const override = badgeOverrideCopy(getBadgeOverride(id), locale)
+  if (override !== null) return override
+
   const topicId = topicIdFromTrophy(id)
 
   if (topicId !== null) {

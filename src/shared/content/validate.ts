@@ -1,5 +1,12 @@
 import { STAGE_IDS, type Word } from "../types"
 import {
+  BADGE_DESCRIPTION_MAX,
+  BADGE_NAME_MAX,
+  hasBadgeCopyOverride,
+  isValidBadgeIdShape,
+  isValidBadgeImageUrl,
+} from "../badgeContent"
+import {
   headwordKey,
   isPhraseHeadword,
   isValidHeadword,
@@ -450,6 +457,69 @@ export function validateContent(
           `Avatar "${avatar.id}" stage "${stage}" is not a bundled path or http(s) URL.`,
         )
       }
+    }
+  }
+
+  // Feature 74: badge copy/image overrides are complete bilingual packages
+  // keyed by a fixed medal id or a topic trophy id.
+  const badgeOverrides = bundle.badgeOverrides ?? []
+  const seenBadgeOverrides = new Set<string>()
+
+  for (const override of badgeOverrides) {
+    if (seenBadgeOverrides.has(override.badgeId)) {
+      error(
+        "duplicate-id",
+        "badges",
+        override.badgeId,
+        `Duplicate badge override "${override.badgeId}".`,
+      )
+    }
+    seenBadgeOverrides.add(override.badgeId)
+
+    if (!isValidBadgeIdShape(override.badgeId)) {
+      error(
+        "badge-override-id",
+        "badges",
+        override.badgeId,
+        `Badge override "${override.badgeId}" does not name a fixed medal or topic trophy.`,
+      )
+    }
+
+    const copyValues = [
+      override.nameEn,
+      override.nameZh,
+      override.descriptionEn,
+      override.descriptionZh,
+    ]
+    const anyCopy = copyValues.some(
+      (value) => value !== null && value.trim() !== "",
+    )
+    if (anyCopy) {
+      const tooLong =
+        (override.nameEn?.trim() ?? "").length > BADGE_NAME_MAX ||
+        (override.nameZh?.trim() ?? "").length > BADGE_NAME_MAX ||
+        (override.descriptionEn?.trim() ?? "").length > BADGE_DESCRIPTION_MAX ||
+        (override.descriptionZh?.trim() ?? "").length > BADGE_DESCRIPTION_MAX
+      if (!hasBadgeCopyOverride(override) || tooLong) {
+        error(
+          "badge-override-copy",
+          "badges",
+          override.badgeId,
+          `Badge override "${override.badgeId}" needs complete bilingual names and descriptions.`,
+        )
+      }
+    }
+
+    if (
+      override.imageUrl !== null &&
+      !isValidBadgeImageUrl(override.imageUrl)
+    ) {
+      error(
+        "badge-override-image",
+        "badges",
+        override.badgeId,
+        `Badge override "${override.badgeId}" has an invalid image URL.`,
+      )
     }
   }
 

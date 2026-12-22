@@ -216,7 +216,12 @@ short/long tabs.
 - **Badges:** `BadgeShelf` renders only earned badges via `earnedBadgeGroups` (feature 71): medal
   categories with at least one earned medal and trophies for completed topics only, with no
   header; zero earned badges shows `badges.empty`. The old Badges title link and `BadgesScreen`
-  are removed.
+  are removed. Feature 74 layers admin overrides from `getBadgeOverrides()` over the defaults:
+  `badgeCopy` / `badgeCopyForId` prefer complete bilingual override copy (including archived
+  trophies), otherwise keep the existing i18n/template copy; `badgeImageUrlForId` renders an
+  uploaded image with `object-fit: contain` in `BadgeShelf` tiles and `NewBadgeStrip`, falling
+  back to the existing 🏅/🏆 mark when absent or on image error. Earned-only filtering, category
+  order and badge order are unchanged.
 - **About:** About card/versions/licence plus `LegacyImportCard`. `UpdateStatusSlot` stays above
   the tabs inside the sticky region.
 

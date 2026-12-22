@@ -17,6 +17,7 @@ export interface WorkerEnv {
   DICTATION_PHOTOS?: R2Bucket | undefined
   SHOP_IMAGES?: R2Bucket | undefined
   BUDDY_IMAGES?: R2Bucket | undefined
+  BADGE_IMAGES?: R2Bucket | undefined
 }
 
 /** Validated configuration; handlers never read `WorkerEnv` directly. */
@@ -165,6 +166,12 @@ export function requireShopImages(env: WorkerEnv): R2Bucket {
 export function requireBuddyImages(env: WorkerEnv): R2Bucket {
   if (env.BUDDY_IMAGES === undefined) throw new ConfigError("BUDDY_IMAGES")
   return env.BUDDY_IMAGES
+}
+
+/** The R2 bucket for admin-uploaded badge images (feature 74). */
+export function requireBadgeImages(env: WorkerEnv): R2Bucket {
+  if (env.BADGE_IMAGES === undefined) throw new ConfigError("BADGE_IMAGES")
+  return env.BADGE_IMAGES
 }
 
 function parseOrigins(value: string): string[] {
