@@ -37,6 +37,23 @@ export class AuthConfigError extends Error {
   }
 }
 
+function isLoopbackOrigin(origin: string): boolean {
+  let hostname: string
+  try {
+    hostname = new URL(origin).hostname.toLowerCase()
+  } catch {
+    return false
+  }
+
+  return (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname === "127.0.0.1" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  )
+}
+
 export function readAuthConfig(
   env: AuthEnv,
   origin: string,
@@ -57,11 +74,17 @@ export function readAuthConfig(
   const apiBaseUrl = value("VITE_API_BASE_URL").replace(/\/+$/, "")
   const redirectUri = `${origin.replace(/\/+$/, "")}/`
 
-  // Optional: production sets the bucket's public domain; local leaves it
-  // unset and reads the same objects through the Worker's public route.
+  // Optional: production sets the bucket's public domain; local reads the
+  // same objects through the Worker's public route. A loopback page ignores
+  // a configured production domain so a copied .env cannot point local avatar
+  // keys at the production bucket (where the local object does not exist).
+  const configuredAvatarBase = env.VITE_AVATAR_BASE_URL
+    ?.trim()
+    .replace(/\/+$/, "")
   const avatarBaseUrl =
-    env.VITE_AVATAR_BASE_URL?.trim().replace(/\/+$/, "") ||
-    `${apiBaseUrl}/v1/avatars`
+    !isLoopbackOrigin(origin) && configuredAvatarBase
+      ? configuredAvatarBase
+      : `${apiBaseUrl}/v1/avatars`
   return {
     clientId,
     tenantId,
