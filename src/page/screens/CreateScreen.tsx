@@ -5,8 +5,13 @@ import { Brand } from "../components/Brand"
 import { Icon } from "../components/Icon"
 import { getActiveAvatars } from "../content"
 import { progressProvider } from "../api/provider"
+import { useAuth } from "../auth/AuthProvider"
 import { autoImportLegacy } from "../db/legacyImport"
-import { buildNewProfile, validateAvatarId } from "@/domain/firstRun"
+import {
+  buildNewProfile,
+  validateAvatarId,
+  validateCharacterName,
+} from "@/domain/firstRun"
 import type { Profile } from "@shared/types"
 import { buddyDisplayName } from "@shared/buddies"
 import { useLocale } from "../i18n/LocaleProvider"
@@ -29,6 +34,7 @@ export function CreateScreen({
   onCreated: (profile: Profile) => void
 }) {
   const { locale, t } = useLocale()
+  const auth = useAuth()
   const avatars = getActiveAvatars()
   const [avatarId, setAvatarId] = useState<string | null>(null)
   const [error, setError] = useState<CreateError | null>(null)
@@ -59,10 +65,12 @@ export function CreateScreen({
     setError(null)
     setSaving(true)
 
+    const accountName = validateCharacterName(auth.displayName)
     const draft = buildNewProfile(
       {
         characterName: avatarResult.avatar.name,
         avatar: avatarResult.avatar.id,
+        nickname: accountName.ok ? accountName.value : undefined,
       },
       Date.now(),
       locale,

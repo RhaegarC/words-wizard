@@ -10,8 +10,11 @@ import type { BuddyRecord, Locale, ProgressStatus, Role } from "./types"
  */
 
 export interface ServerProfile {
-  /** Mission 1 keeps `name` and `characterName` identical. */
+  /** Feature 76: the user's editable nickname, also exposed as `name`. */
   name: string
+  /** Feature 76: explicit nickname alias for the display name. */
+  nickname: string
+  /** Compatibility field; buddy display names use the content catalogue (feature 73). */
   characterName: string
   avatar: string
   currentTopicId: string | null
@@ -92,6 +95,8 @@ export const CARE_EVENT_NAMES: Readonly<Record<CareAction, string>> = {
 /** `POST /v1/me/profile`; `now` seeds `createdAt` and `lastPracticeAt`. */
 export interface CreateProfileInput {
   characterName: string
+  /** Feature 76: optional initial nickname; server falls back to Friend/朋友. */
+  nickname?: string
   avatar: string
   currentTopicId: string | null
   locale: Locale
@@ -101,4 +106,6 @@ export interface CreateProfileInput {
 export interface ProfilePatchInput {
   currentTopicId?: string | null
   locale?: Locale
+  /** Feature 76: editable user-owned nickname (1–16 code points). */
+  nickname?: string
 }

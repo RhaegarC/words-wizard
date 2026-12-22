@@ -1,10 +1,23 @@
+import type { Locale } from "./types"
+
 /**
  * The character-name rule shared by the page's first-run form and the Worker's
  * profile routes (PRD §7.0, feature 06). Pure domain: no storage, no UI.
+ * Feature 76 also uses the same validation for the user nickname.
  */
 
 /** The name bound is 16 Unicode code points. */
 export const MAX_CHARACTER_NAME_CODE_POINTS = 16
+
+/** Feature 76: fallback nickname when no usable account display name exists. */
+export const DEFAULT_NICKNAMES: Readonly<Record<Locale, string>> = {
+  en: "Friend",
+  zh: "朋友",
+}
+
+export function defaultNickname(locale: Locale): string {
+  return DEFAULT_NICKNAMES[locale]
+}
 
 export type NameRejection = "empty" | "too-long" | "invalid-character"
 

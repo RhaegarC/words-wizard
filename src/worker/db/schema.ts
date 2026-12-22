@@ -189,6 +189,8 @@ export const profiles = sqliteTable(
       .primaryKey()
       .references(() => users.oid, { onDelete: "cascade" }),
     characterName: text("character_name").notNull(),
+    /** Feature 76: user-owned nickname; character_name stays compatibility-only. */
+    nickname: text("nickname").notNull().default("Friend"),
     avatar: text("avatar").notNull(),
     currentTopicId: text("current_topic_id").references(() => topics.id),
     xp: integer("xp").notNull(),
@@ -218,6 +220,7 @@ export const profiles = sqliteTable(
     check("profiles_locale", sql`${table.locale} IN ('en', 'zh')`),
     check("profiles_role", sql`${table.role} IN ('user', 'teacher', 'admin')`),
     check("profiles_coins", sql`${table.coins} >= 0`),
+    check("profiles_nickname", sql`length(trim(${table.nickname})) > 0`),
   ],
 )
 

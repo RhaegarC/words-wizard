@@ -6,6 +6,8 @@ import { profileAtBoot, verifyProfileAfterSession } from "../../db/lifecycle"
 const PROFILE: Profile = {
   id: "profile-7",
   name: "Mia",
+
+  nickname: "Mia",
   characterName: "Luma",
   avatar: "luma",
   currentTopicId: "craft-and-build",

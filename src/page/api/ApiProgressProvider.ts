@@ -107,6 +107,7 @@ export class ApiProgressProvider implements ProgressProvider {
       method: "POST",
       body: {
         characterName: profile.characterName,
+        nickname: profile.nickname,
         avatar: profile.avatar,
         currentTopicId: profile.currentTopicId,
         locale: profile.locale,
@@ -591,6 +592,7 @@ function toProfilePatch(patch: ProfilePatch): Record<string, unknown> {
 
   if (patch.currentTopicId !== undefined) body.currentTopicId = patch.currentTopicId
   if (patch.locale !== undefined) body.locale = patch.locale
+  if (patch.nickname !== undefined) body.nickname = patch.nickname
 
   return body
 }

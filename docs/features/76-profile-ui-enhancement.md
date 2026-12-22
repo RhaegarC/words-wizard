@@ -1,6 +1,6 @@
 # Feature 76 — Profile UI enhancement
 
-> Priority: Medium · Mission 12 · **Status: Specced**
+> Priority: Medium · Mission 12 · **Status: In review**
 > Depends on: 06 (Character Creation/account display name), 14 (Settings/Profile), 26 (profile
 > email/role and R2 photo), 38 (Profile cleanup), 50 (Profile PRD), 64 (Profile tabs/User Info
 > table), 71 (Profile layout/table polish), 73 (admin-managed buddy names).
@@ -108,22 +108,22 @@ next to their values.
 
 ## Acceptance criteria
 
-- [ ] Profile no longer renders the visible “Your profile” eyebrow or “Profile” heading lines
+- [x] Profile no longer renders the visible “Your profile” eyebrow or “Profile” heading lines
       while update status + tabs remain sticky and the sr-only shell h1 still labels the page.
-- [ ] `0013_profile_nickname` applies cleanly; existing profiles keep their current displayed
+- [x] `0013_profile_nickname` applies cleanly; existing profiles keep their current displayed
       name as nickname; new profiles default to the Microsoft account display name captured at
       creation, falling back to “Friend”/“朋友” when unavailable.
-- [ ] User Info has a Nickname first row above Profile photo with inline input + Save; trimmed
+- [x] User Info has a Nickname first row above Profile photo with inline input + Save; trimmed
       1–16 code-point validation (no line breaks) rejects invalid/empty values; save persists via
       the authenticated profile patch and updates every user surface immediately; errors are
       shown inline.
-- [ ] Nickname is separate from admin-managed buddy names and appears in Home greeting, sidebar
+- [x] Nickname is separate from admin-managed buddy names and appears in Home greeting, sidebar
       mini-profile, shell profile chip, all avatar initials fallbacks and User Info placeholder;
       the Account row keeps the Microsoft account sign-in name; buddy screens/names are
       unaffected.
-- [ ] User Info left-column labels (including Nickname) are right-aligned in the two-column
+- [x] User Info left-column labels (including Nickname) are right-aligned in the two-column
       table and remain usable on narrow stacked layouts.
-- [ ] Both locales carry the new copy with key parity; old visible heading copy is removed/handled;
+- [x] Both locales carry the new copy with key parity; old visible heading copy is removed/handled;
       tests cover validation/backfill/profile patch/nickname rendering/CSS source and docs are
       updated.
 
@@ -144,6 +144,26 @@ next to their values.
   update status, nickname save/reload/error, greeting/sidebar/chip/initials update, account row
   unchanged, narrow stacked rows and right-aligned labels.
 - **Docs** — script/link tests; PRD/page docs updated.
+
+## Verification
+
+- `cd src && pnpm exec vitest run page/test shared/test worker/test/profileInput.test.ts worker/test/schema.test.ts`
+  — 88 files / 1101 tests passed, covering `validateCharacterName`/fallback selection,
+  `buildNewProfile`, CreateScreen display-name capture, profileInput create/patch nickname
+  validation (16 code-point boundary, emoji, CJK, blank/control/line-break rejection), provider
+  create/patch mapping, schema/migration assertions, locale key parity and the Feature 76
+  source/CSS tests (heading removal, sticky slot/tabs, first-row Nickname input/Save/errors,
+  user-name surfaces, Account row, right/left label alignment).
+- `cd src && pnpm exec vitest run worker/test/userData.test.ts -t "profile creation|profile patch"`
+  — 15 host tests passed (40 skipped by the name filter): creation defaults and fallback
+  `Friend`/`朋友`, account-name initial nickname, duplicate nicknames allowed, patch trim,
+  persistence on later reads, invalid nickname rejection leaving data unchanged, owner isolation
+  and nickname preservation across buddy selection.
+- `cd src && pnpm exec vitest run worker/test/database.test.ts -t "migration 0013"` — 1 scratch
+  database test passed (58 skipped): migration 0013 backfills existing profiles from
+  `character_name`, leaves buddy rows untouched, defaults new rows to `Friend` and rejects a
+  blank nickname through the CHECK constraint.
+- `pnpm typecheck`, `pnpm build` and `pnpm check:dist` passed.
 
 ## Documentation impact
 

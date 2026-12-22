@@ -1,6 +1,6 @@
 # Feature 75 — Timed-challenge score limit
 
-> Priority: Medium · Mission 12 · **Status: In review**
+> Priority: Medium · Mission 12 · **Status: Done — merged in [PR #222](https://github.com/RhaegarC/words-wizard/pull/222)**
 > Depends on: 53 (timed challenge), 66 (computed challenge score and history display).
 > Blocks: none.
 > Source of truth: [Mission 12 sprint](00-mission-12-sprint.md).

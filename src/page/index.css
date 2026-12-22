@@ -3900,6 +3900,8 @@ img.buddy-stage {
   padding: 18px 21px;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  text-align: right;
   color: var(--muted);
   font-size: 18px;
   font-weight: 850;
@@ -3922,6 +3924,54 @@ img.buddy-stage {
   display: grid;
   gap: 8px;
   justify-items: start;
+}
+
+.settings-nickname-form {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.settings-nickname-row {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-nickname-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.settings-nickname-input:focus {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.settings-row .settings-nickname-save {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.settings-nickname-saved {
+  margin: 0;
+  color: var(--green-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 .settings-row-main {
@@ -4988,6 +5038,8 @@ img.buddy-stage {
 
   .settings-row-label {
     padding: 14px 16px 4px;
+    justify-content: flex-start;
+    text-align: left;
     font-size: 11px;
     font-weight: 900;
     letter-spacing: 0.6px;

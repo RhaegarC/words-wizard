@@ -157,7 +157,8 @@ describe("buildNewProfile", () => {
         "zh",
       ),
     ).toEqual({
-      name: "Mia",
+      name: "朋友",
+      nickname: "朋友",
       characterName: "Mia",
       avatar: "luma",
       currentTopicId: null,
@@ -177,6 +178,37 @@ describe("buildNewProfile", () => {
       buddyFedXp: 0,
       buddies: [],
     })
+  })
+
+  it("uses the Microsoft account display name as the initial nickname", () => {
+    const profile = buildNewProfile(
+      { nickname: "  Mia  ", characterName: "Luma", avatar: "luma" },
+      NOW,
+      "en",
+    )
+
+    expect(profile.nickname).toBe("Mia")
+    expect(profile.name).toBe("Mia")
+    expect(profile.characterName).toBe("Luma")
+  })
+
+  it("falls back by locale when the account display name is unusable", () => {
+    for (const nickname of [undefined, "", "   ", "Mi\nla", "😀".repeat(17)]) {
+      expect(
+        buildNewProfile(
+          { nickname, characterName: "Mia", avatar: "luma" },
+          NOW,
+          "en",
+        ).nickname,
+      ).toBe("Friend")
+      expect(
+        buildNewProfile(
+          { nickname, characterName: "Mia", avatar: "luma" },
+          NOW,
+          "zh",
+        ).nickname,
+      ).toBe("朋友")
+    }
   })
 
   it("starts the dormancy clock at creation", () => {

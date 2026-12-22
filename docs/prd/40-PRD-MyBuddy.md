@@ -89,7 +89,8 @@ No stored `characterStage` or `vitality`.
   one active buddy is required.
 - The catalogue's localized name (`name`/`nameZh`) is the only buddy name; per-child custom names
   no longer override it, and child screens do not edit buddy names. `profiles.character_name` no
-  longer drives buddy display (feature 76 adds the separate user nickname).
+  longer drives buddy display; feature 76 stores the child's own editable name separately in
+  `profiles.nickname` and leaves buddy data unchanged.
 
 **Collection and selection (feature 57):**
 

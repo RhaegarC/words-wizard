@@ -292,6 +292,8 @@ describe("client → Worker → D1", () => {
 function emptyProfile() {
   return {
     name: "Seam",
+
+    nickname: "Seam",
     currentTopicId: null,
     xp: 0,
     coins: 0,

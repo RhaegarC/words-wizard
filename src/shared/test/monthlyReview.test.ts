@@ -21,6 +21,8 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
   return {
     id: "profile-1",
     name: "Mia",
+
+    nickname: "Mia",
     characterName: "Luma",
     avatar: "luma",
     currentTopicId: "craft-and-build",
