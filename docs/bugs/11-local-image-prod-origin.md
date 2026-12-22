@@ -1,6 +1,6 @@
 # Bug 11 — Locally uploaded images are stored with the production API origin
 
-> Severity: Normal · Status: In review
+> Severity: Normal · Status: In review — [PR #221](https://github.com/RhaegarC/words-wizard/pull/221)
 > Reported: 2026-12-22 · Feature: 31 (word images), 72 (shop card images), 73 (buddy stage images)
 
 ## Summary
