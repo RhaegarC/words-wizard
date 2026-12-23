@@ -11,6 +11,7 @@ describe("shell chrome", () => {
       "home",
       "session-hub",
       "words",
+      "shop",
       "character",
       "settings",
       "dictation-detail",

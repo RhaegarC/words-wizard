@@ -16,10 +16,13 @@ function profile(overrides: Partial<Profile> = {}): Profile {
   return {
     id: "oid-1",
     name: "Mia",
+
+    nickname: "Mia",
     characterName: "Mia",
     avatar: "alex",
     currentTopicId: null,
     xp: 0,
+    coins: 0,
     createdAt: NOW,
     lastPracticeAt: NOW,
     lastWakeAt: null,

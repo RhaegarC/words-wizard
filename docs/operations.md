@@ -36,6 +36,9 @@ are configured by the operator and were not run from the repository.
 | Test D1 | `words-wizard-test`, used only by the gated remote tier |
 | Avatars | Cloudflare R2 `words-wizard-avatars`, binding `AVATARS`, public read at `https://avatars.nioh.uk` |
 | Word images | Cloudflare R2 `words-wizard-images`, binding `WORD_IMAGES`, read through `<api>/v1/images/...` |
+| Shop images | Cloudflare R2 `words-wizard-shop-images`, binding `SHOP_IMAGES`, read through `<api>/v1/shop-images/...` |
+| Buddy images | Cloudflare R2 `words-wizard-buddy-images`, binding `BUDDY_IMAGES`, read through `<api>/v1/buddy-images/...` |
+| Badge images | Cloudflare R2 `words-wizard-badge-images`, binding `BADGE_IMAGES`, read through `<api>/v1/badge-images/...` |
 | Auth | Microsoft Entra ID, SPA redirect + PKCE, no client secret |
 | Deploy | Cloudflare Git integration for both Pages and Workers Builds |
 | CI | GitHub Actions: checks on PRs, gated remote D1 run, no deploy |
@@ -198,6 +201,9 @@ not a secret):
 "r2_buckets": [
   { "binding": "AVATARS", "bucket_name": "words-wizard-avatars" },
   { "binding": "WORD_IMAGES", "bucket_name": "words-wizard-images" },
+  { "binding": "SHOP_IMAGES", "bucket_name": "words-wizard-shop-images" },
+  { "binding": "BUDDY_IMAGES", "bucket_name": "words-wizard-buddy-images" },
+  { "binding": "BADGE_IMAGES", "bucket_name": "words-wizard-badge-images" },
   { "binding": "DICTATION_PHOTOS", "bucket_name": "words-wizard-dictation-photos" }
 ]
 ```
@@ -240,9 +246,77 @@ new key, so a stale cache never serves the old picture. A missing binding
 fails the route with `config_missing` naming `WORD_IMAGES`.
 
 When running `wrangler dev` locally, pass `--infer-origin-from-routes false`
-if you upload images. Otherwise wrangler rewrites the request origin to the
-configured production route, and the stored URL points at the live host
-instead of the local server.
+if you upload images (`pnpm worker:dev` already includes it). Otherwise
+wrangler rewrites the request origin to the configured production route, and
+the stored URL points at the live host instead of the local server; locally
+stored images from before this flag was added need re-uploading or resetting
+the local persistence directory.
+
+### Shop card images
+
+Shop reward cards use a **third** bucket so their uploads and deletions never
+touch avatars or word pictures. Create it and confirm the `SHOP_IMAGES` binding
+in `src/worker/wrangler.jsonc`:
+
+```bash
+cd src
+pnpm exec wrangler r2 bucket create words-wizard-shop-images
+```
+
+No custom domain is needed: the Worker serves the bucket at
+`GET /v1/shop-images/*`. Objects are written under
+`shop-images/<itemId>/<uuid>.<png|jpg|webp>` by the two staff routes and capped
+at 2 MiB with magic-byte type detection; public responses carry
+`Cache-Control: public, max-age=31536000, immutable`. The public route
+validates the key shape before reading R2 and answers `404` for anything the
+upload route could not have written. An item cannot be activated without an
+image, and its image cannot be removed while active. A missing binding fails
+with `config_missing` naming `SHOP_IMAGES`; upload from local `wrangler dev`
+with `--infer-origin-from-routes false` for the same reason as word images.
+
+### Badge images
+
+Badge artwork uses a **fifth** bucket so badge uploads/deletions never touch
+the other image buckets. Create it and confirm the `BADGE_IMAGES` binding in
+`src/worker/wrangler.jsonc`:
+
+```bash
+cd src
+pnpm exec wrangler r2 bucket create words-wizard-badge-images
+```
+
+No custom domain is needed: the Worker serves the bucket at
+`GET /v1/badge-images/*`. Objects are written under
+`badge-images/<badgeId>/<uuid>.<png|jpg|webp>` (badge ids include dots such as
+`collection.bronze` and `topic.forest`), capped at 2 MiB with magic-byte type
+detection; public responses carry
+`Cache-Control: public, max-age=31536000, immutable`. The public route validates
+the key shape before reading R2 and answers `404` for anything the upload route
+could not have written. Removing an image restores the built-in emoji mark. A
+missing binding fails with `config_missing` naming `BADGE_IMAGES`; upload from
+local `wrangler dev` with `--infer-origin-from-routes false` for the same reason
+as word images.
+
+Buddy artwork uses a **fourth** bucket so stage uploads/deletions never touch
+the other image buckets. Create it and confirm the `BUDDY_IMAGES` binding in
+`src/worker/wrangler.jsonc`:
+
+```bash
+cd src
+pnpm exec wrangler r2 bucket create words-wizard-buddy-images
+```
+
+No custom domain is needed: the Worker serves the bucket at
+`GET /v1/buddy-images/*`. Objects are written under
+`buddy-images/<avatarId>/<stage>/<uuid>.<png|jpg|webp>` with the stages `egg`,
+`hatchling`, `juvenile`, `adult` and `legendary`, capped at 2 MiB with magic-byte
+type detection; public responses carry
+`Cache-Control: public, max-age=31536000, immutable`. The public route validates
+the key shape before reading R2 and answers `404` for anything the upload route
+could not have written. Active buddies require all five stage images and cannot
+have a stage removed until archived. A missing binding fails with
+`config_missing` naming `BUDDY_IMAGES`; upload from local `wrangler dev` with
+`--infer-origin-from-routes false` for the same reason as word images.
 
 Deleting a word's image through the portal removes both the row value and the
 object. Deleting rows by hand does **not**: R2 has no foreign key to D1, so

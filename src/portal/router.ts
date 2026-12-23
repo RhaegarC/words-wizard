@@ -12,6 +12,9 @@ export const PORTAL_SECTIONS = [
   "words",
   "archived",
   "dictations",
+  "buddies",
+  "badges",
+  "shop",
 ] as const
 
 export type PortalSection = typeof PORTAL_SECTIONS[number]
@@ -29,6 +32,14 @@ export type PortalRoute =
   | { readonly screen: "word"; readonly wordId: string }
   | { readonly screen: "archived"; readonly tab: "topics" | "packs" }
   | { readonly screen: "dictations" }
+  | { readonly screen: "buddies" }
+  | { readonly screen: "buddyNew" }
+  | { readonly screen: "buddy"; readonly buddyId: string }
+  | { readonly screen: "badges" }
+  | { readonly screen: "badge"; readonly badgeId: string }
+  | { readonly screen: "shop" }
+  | { readonly screen: "shopNew" }
+  | { readonly screen: "shopItem"; readonly itemId: string }
   | { readonly screen: "dictationChild"; readonly oid: string }
   | {
       readonly screen: "dictationRecord"
@@ -104,6 +115,29 @@ export function parsePortalHash(hash: string): PortalRoute {
     return { screen: "archived", tab: first === "packs" ? "packs" : "topics" }
   }
 
+  if (section === "buddies") {
+    if (first === undefined || first === "") return { screen: "buddies" }
+    if (parts.length !== 2) return DEFAULT_ROUTE
+    if (first === "new") return { screen: "buddyNew" }
+
+    return { screen: "buddy", buddyId: first }
+  }
+
+  if (section === "badges") {
+    if (first === undefined || first === "") return { screen: "badges" }
+    if (parts.length !== 2) return DEFAULT_ROUTE
+
+    return { screen: "badge", badgeId: first }
+  }
+
+  if (section === "shop") {
+    if (first === undefined || first === "") return { screen: "shop" }
+    if (parts.length !== 2) return DEFAULT_ROUTE
+    if (first === "new") return { screen: "shopNew" }
+
+    return { screen: "shopItem", itemId: first }
+  }
+
   if (section === "dictations") {
     if (first === undefined || first === "") return { screen: "dictations" }
     if (second === undefined) {
@@ -147,6 +181,22 @@ export function routeHref(route: PortalRoute): string {
       return `#/archived/${route.tab}`
     case "dictations":
       return "#/dictations"
+    case "buddies":
+      return "#/buddies"
+    case "buddyNew":
+      return "#/buddies/new"
+    case "buddy":
+      return `#/buddies/${encodeURIComponent(route.buddyId)}`
+    case "badges":
+      return "#/badges"
+    case "badge":
+      return `#/badges/${encodeURIComponent(route.badgeId)}`
+    case "shop":
+      return "#/shop"
+    case "shopNew":
+      return "#/shop/new"
+    case "shopItem":
+      return `#/shop/${encodeURIComponent(route.itemId)}`
     case "dictationChild":
       return `#/dictations/${encodeURIComponent(route.oid)}`
     case "dictationRecord":
@@ -174,5 +224,16 @@ export function sectionOf(route: PortalRoute): PortalSection {
     case "dictationChild":
     case "dictationRecord":
       return "dictations"
+    case "buddies":
+    case "buddyNew":
+    case "buddy":
+      return "buddies"
+    case "badges":
+    case "badge":
+      return "badges"
+    case "shop":
+    case "shopNew":
+    case "shopItem":
+      return "shop"
   }
 }

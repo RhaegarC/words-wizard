@@ -39,6 +39,7 @@ function avatars(): ContentBundle["avatars"] {
     nameZh: `伙伴 ${index}`,
     color: "#7059dc",
     pale: "#eeeafd",
+    archivedAt: null,
     stages: Object.fromEntries(
       STAGE_IDS.map((stage) => [stage, `${index}-${stage}.png`]),
     ) as ContentBundle["avatars"][number]["stages"],

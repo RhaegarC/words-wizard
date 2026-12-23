@@ -7,7 +7,7 @@ import { spendOnFreeze, spendOnQuickWake } from "../../shared/character"
 import { effectiveDailyStreak } from "../../shared/dailyStreak"
 import { utc8DayKey } from "../../shared/dailyTasks"
 import { deriveStage } from "../../shared/progression"
-import { streakUpdateForActivity, streakUpdateStatement } from "./dailyStreak"
+import { dailyCompletionForActivity, dailyUpdateStatements } from "./dailyStreak"
 import type {
   CareAction,
   MeResponse,
@@ -76,9 +76,11 @@ export interface Identity {
 export interface ProfileRow {
   user_id: string
   character_name: string
+  nickname: string
   avatar: string
   current_topic_id: string | null
   xp: number
+  coins: number
   created_at: number
   last_practice_at: number
   last_wake_at: number | null
@@ -141,13 +143,15 @@ function toBuddyRecord(row: BuddyRow): BuddyRecord {
   }
 }
 
-/** `name` mirrors `characterName`; the server has no separate display name. */
+/** Feature 76: `name` mirrors the user-owned `nickname`. */
 export function toServerProfile(
   row: ProfileRow,
   buddies: readonly BuddyRow[] = [],
   now = Date.now(),
 ): ServerProfile {
   const current = buddies.find((buddy) => buddy.avatar_id === row.avatar)
+  const nickname =
+    row.nickname.trim() === "" ? row.character_name : row.nickname
   const streak = effectiveDailyStreak(
     {
       count: row.daily_streak_count,
@@ -158,11 +162,13 @@ export function toServerProfile(
   )
 
   return {
-    name: row.character_name,
+    name: nickname,
+    nickname,
     characterName: row.character_name,
     avatar: row.avatar,
     currentTopicId: row.current_topic_id,
     xp: row.xp,
+    coins: row.coins,
     createdAt: row.created_at,
     lastPracticeAt: row.last_practice_at,
     lastWakeAt: row.last_wake_at,
@@ -231,16 +237,16 @@ const SYNC_ROLE = `UPDATE profiles SET role = ?
 WHERE user_id = ? AND role <> ?`
 
 const INSERT_PROFILE = `INSERT OR IGNORE INTO profiles (
-  user_id, character_name, avatar, current_topic_id, xp, created_at,
+  user_id, character_name, nickname, avatar, current_topic_id, xp, created_at,
   last_practice_at, last_wake_at, frozen_days, care_tokens,
   sessions_since_last_token, completed_sessions, daily_streak_count,
   daily_best_streak, daily_last_complete_date, last_monthly_review_at,
   locale, role
-) VALUES (?, ?, ?, ?, 0, ?, ?, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, ?, ?)`
+) VALUES (?, ?, ?, ?, ?, 0, ?, ?, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, ?, ?)`
 
 const INSERT_FIRST_BUDDY = `INSERT OR IGNORE INTO buddies (
   user_id, avatar_id, name, fed_xp, created_at, legendary_at
-) VALUES (?, ?, ?, 0, ?, NULL)`
+) VALUES (?, ?, NULL, 0, ?, NULL)`
 
 const SET_AVATAR_KEY = `UPDATE profiles SET user_avatar_key = ? WHERE user_id = ?`
 
@@ -312,8 +318,8 @@ export async function readProfile(
 ): Promise<ProfileRow | null> {
   return db
     .prepare(
-      `SELECT user_id, character_name, avatar, current_topic_id, xp, created_at,
-              last_practice_at, last_wake_at, frozen_days, care_tokens,
+      `SELECT user_id, character_name, nickname, avatar, current_topic_id, xp, coins,
+              created_at, last_practice_at, last_wake_at, frozen_days, care_tokens,
               sessions_since_last_token, completed_sessions, daily_streak_count,
               daily_best_streak, daily_last_complete_date, last_monthly_review_at,
               locale, role, user_avatar_key
@@ -344,7 +350,9 @@ async function readAvatarRow(
   avatarId: string,
 ): Promise<{ id: string; name: string; nameZh: string } | null> {
   return db
-    .prepare("SELECT id, name, name_zh FROM avatars WHERE id = ?")
+    .prepare(
+      "SELECT id, name, name_zh FROM avatars WHERE id = ? AND archived_at IS NULL",
+    )
     .bind(avatarId)
     .first<{ id: string; name: string; nameZh: string }>()
 }
@@ -414,7 +422,7 @@ export async function avatarExists(
   avatarId: string,
 ): Promise<boolean> {
   const row = await db
-    .prepare("SELECT 1 AS present FROM avatars WHERE id = ?")
+    .prepare("SELECT 1 AS present FROM avatars WHERE id = ? AND archived_at IS NULL")
     .bind(avatarId)
     .first<{ present: number }>()
 
@@ -448,6 +456,7 @@ export async function createProfile(
   oid: string,
   input: {
     characterName: string
+    nickname: string
     avatar: string
     currentTopicId: string | null
     locale: string
@@ -460,6 +469,7 @@ export async function createProfile(
     .bind(
       oid,
       input.characterName,
+      input.nickname,
       input.avatar,
       input.currentTopicId,
       now,
@@ -475,7 +485,7 @@ export async function createProfile(
     await db.batch([
       db
         .prepare(INSERT_FIRST_BUDDY)
-        .bind(oid, input.avatar, input.characterName, now),
+        .bind(oid, input.avatar, now),
       ...METRIC_NAME_VALUES.map((name) =>
         db.prepare(ENSURE_METRIC).bind(oid, name, now),
       ),
@@ -496,6 +506,7 @@ export async function patchProfile(
   patch: {
     currentTopicId?: string | null
     locale?: string
+    nickname?: string
   },
 ): Promise<ServerProfile | null> {
   const assignments: string[] = []
@@ -508,6 +519,10 @@ export async function patchProfile(
   if (patch.locale !== undefined) {
     assignments.push("locale = ?")
     values.push(patch.locale)
+  }
+  if (patch.nickname !== undefined) {
+    assignments.push("nickname = ?")
+    values.push(patch.nickname)
   }
 
   if (assignments.length === 0) {
@@ -733,9 +748,9 @@ export async function commitSession(
     throw new UnknownPackWordError()
   }
 
-  const streakNext =
+  const dailyCompletion =
     payload.session.kind === "daily" || payload.session.kind === "free"
-      ? await streakUpdateForActivity(
+      ? await dailyCompletionForActivity(
           db,
           oid,
           profile.current_topic_id,
@@ -772,8 +787,10 @@ export async function commitSession(
     profileCommitStatement(db, oid, payload.profile),
   ]
 
-  if (streakNext !== null) {
-    statements.push(streakUpdateStatement(db, oid, streakNext))
+  if (dailyCompletion !== null) {
+    statements.push(
+      ...dailyUpdateStatements(db, oid, dailyCompletion, now),
+    )
   }
 
   statements.push(...progressStatements(db, oid, payload.progress))
@@ -878,8 +895,8 @@ export async function commitChallenge(
   }
 
   const sessionXp = hasAnswers ? payload.session.xpEarned : 0
-  const streakNext = hasAnswers
-    ? await streakUpdateForActivity(
+  const dailyCompletion = hasAnswers
+    ? await dailyCompletionForActivity(
         db,
         oid,
         profile.current_topic_id,
@@ -929,8 +946,10 @@ export async function commitChallenge(
 
   if (hasAnswers) {
     statements.push(profileCommitStatement(db, oid, payload.profile))
-    if (streakNext !== null) {
-      statements.push(streakUpdateStatement(db, oid, streakNext))
+    if (dailyCompletion !== null) {
+      statements.push(
+        ...dailyUpdateStatements(db, oid, dailyCompletion, now),
+      )
     }
 
     statements.push(...progressStatements(db, oid, payload.progress))
@@ -1229,7 +1248,7 @@ const INSERT_BUDDY = `INSERT OR IGNORE INTO buddies
 VALUES (?, ?, NULL, 0, ?, NULL)`
 
 const SWITCH_BUDDY_PROFILE = `UPDATE profiles
-SET avatar = ?, character_name = ?, last_wake_at = ?, frozen_days = 0
+SET avatar = ?, last_wake_at = ?, frozen_days = 0
 WHERE user_id = ? AND avatar = ? AND changes() = 1`
 
 /**
@@ -1265,7 +1284,7 @@ export async function selectBuddy(
     db.prepare(INSERT_BUDDY).bind(oid, avatarId, now),
     db
       .prepare(SWITCH_BUDDY_PROFILE)
-      .bind(avatarId, avatar.name, now, oid, profile.avatar),
+      .bind(avatarId, now, oid, profile.avatar),
   ])
 
   return readMe(db, oid)

@@ -8,12 +8,15 @@ import { describe, expect, it } from "vitest"
 import {
   avatarStages,
   avatars,
+  badgeContent,
   buddies,
   challengeSessions,
+  coinAwards,
   contentMeta,
   examAttempts,
   metricEvents,
   metrics,
+  ownedCards,
   packIntroductions,
   packWords,
   packs,
@@ -21,6 +24,7 @@ import {
   progress,
   sessionMetrics,
   sessions,
+  shopItems,
   topicExamProgress,
   topics,
   users,
@@ -141,6 +145,35 @@ describe("content model", () => {
         .checks.map((check) => check.name)
         .sort(),
     ).toEqual(["content_meta_dataset", "content_meta_id"])
+  })
+
+  it("adds the nullable archive flag to the buddy catalogue", () => {
+    expect(columnNames(avatars)).toEqual([
+      "id",
+      "name",
+      "name_zh",
+      "color",
+      "pale",
+      "sort_order",
+      "archived_at",
+    ])
+    expect(avatars.archivedAt.notNull).toBe(false)
+  })
+
+  it("adds the badge content override table with complete bilingual copy", () => {
+    expect(columnNames(badgeContent)).toEqual([
+      "badge_id",
+      "name_en",
+      "name_zh",
+      "description_en",
+      "description_zh",
+      "image_url",
+      "updated_at",
+    ])
+    expect(badgeContent.badgeId.primary).toBe(true)
+    expect(
+      getTableConfig(badgeContent).checks.map((check) => check.name),
+    ).toEqual(["badge_content_copy_complete"])
   })
 
   it("constrains a word's level and its JSON columns", () => {
@@ -287,6 +320,7 @@ describe("user model", () => {
     expect(columnNames(profiles)).toEqual([
       "user_id",
       "character_name",
+      "nickname",
       "avatar",
       "current_topic_id",
       "xp",
@@ -304,7 +338,12 @@ describe("user model", () => {
       "locale",
       "role",
       "user_avatar_key",
+      "coins",
     ])
+    expect(profiles.nickname.notNull).toBe(true)
+    expect(profiles.nickname.default).toBe("Friend")
+    expect(profiles.coins.notNull).toBe(true)
+    expect(profiles.coins.default).toBe(0)
     expect(profiles.dailyStreakCount.notNull).toBe(true)
     expect(profiles.dailyStreakCount.default).toBe(0)
     expect(profiles.dailyBestStreak.notNull).toBe(true)
@@ -317,7 +356,12 @@ describe("user model", () => {
       getTableConfig(profiles)
         .checks.map((check) => check.name)
         .sort(),
-    ).toEqual(["profiles_locale", "profiles_role"])
+    ).toEqual([
+      "profiles_coins",
+      "profiles_locale",
+      "profiles_nickname",
+      "profiles_role",
+    ])
 
     expect(
       getTableConfig(progress)
@@ -610,6 +654,141 @@ describe("committed migrations", () => {
     expect(migration).toMatch(/CREATE TABLE `progress`/)
     expect(migration).toMatch(/CREATE TABLE `pack_introductions`/)
     expect(migration).toMatch(/CREATE TABLE `exam_attempts`/)
+  })
+
+  it("declares the shop coin, item and owned-card tables with their constraints", () => {
+    expect(
+      [coinAwards, shopItems, ownedCards].map(
+        (table) => getTableConfig(table).name,
+      ),
+    ).toEqual(["coin_awards", "shop_items", "owned_cards"])
+
+    expect(columnNames(coinAwards)).toEqual([
+      "user_id",
+      "day",
+      "amount",
+      "awarded_at",
+    ])
+    expect(columnNames(shopItems)).toEqual([
+      "id",
+      "title_en",
+      "title_zh",
+      "description_en",
+      "description_zh",
+      "image_url",
+      "price_coins",
+      "stock",
+      "active",
+      "created_at",
+      "updated_at",
+    ])
+    expect(columnNames(ownedCards)).toEqual([
+      "id",
+      "user_id",
+      "item_id",
+      "title_en",
+      "title_zh",
+      "description_en",
+      "description_zh",
+      "image_url",
+      "price_coins",
+      "purchased_at",
+      "used_at",
+    ])
+    const pkOf = (table: Parameters<typeof getTableConfig>[0]) => {
+      const config = getTableConfig(table)
+      return (
+        config.primaryKeys[0]?.columns.map((column) => column.name) ??
+        config.columns
+          .filter((column) => column.primary)
+          .map((column) => column.name)
+      )
+    }
+    const fksOf = (table: Parameters<typeof getTableConfig>[0]) =>
+      getTableConfig(table).foreignKeys.map((key) => ({
+        target: getTableConfig(key.reference().foreignTable).name,
+        onDelete: key.onDelete,
+      }))
+
+    expect(pkOf(coinAwards)).toEqual(["user_id", "day"])
+    expect(pkOf(shopItems)).toEqual(["id"])
+    expect(pkOf(ownedCards)).toEqual(["id"])
+    expect(
+      getTableConfig(shopItems)
+        .checks.map((check) => check.name)
+        .sort(),
+    ).toEqual(["shop_items_active", "shop_items_price", "shop_items_stock"])
+    expect(
+      getTableConfig(coinAwards).checks.map((check) => check.name),
+    ).toEqual(["coin_award_amount"])
+    expect(
+      getTableConfig(ownedCards).checks.map((check) => check.name),
+    ).toEqual(["owned_cards_price"])
+    expect(fksOf(coinAwards)).toEqual([
+      { target: "users", onDelete: "cascade" },
+    ])
+    expect(fksOf(ownedCards)).toEqual([
+      { target: "users", onDelete: "cascade" },
+      { target: "shop_items", onDelete: undefined },
+    ])
+  })
+
+  it("writes the shop migration with the coin balance, award ledger and shop tables", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0010_shop_coins.sql"),
+      "utf8",
+    )
+
+    expect(migration).toContain(
+      "ALTER TABLE `profiles` ADD COLUMN `coins` integer DEFAULT 0 NOT NULL CHECK (`coins` >= 0)",
+    )
+    expect(migration).toMatch(/CREATE TABLE `coin_awards`/)
+    expect(migration).toContain("PRIMARY KEY(`user_id`, `day`)")
+    expect(migration).toMatch(/CREATE TABLE `shop_items`/)
+    expect(migration).toMatch(/CREATE TABLE `owned_cards`/)
+    expect(migration).toContain('CONSTRAINT "shop_items_price"')
+    expect(migration).toContain('CONSTRAINT "shop_items_stock"')
+    expect(migration).toContain('CONSTRAINT "shop_items_active"')
+    expect(migration).toContain('CONSTRAINT "owned_cards_price"')
+    expect(migration).toMatch(/ON DELETE cascade/i)
+  })
+
+  it("writes the buddy catalogue migration without destructive avatar rewrites", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0011_buddy_catalogue.sql"),
+      "utf8",
+    )
+
+    expect(migration).toContain(
+      "ALTER TABLE `avatars` ADD COLUMN `archived_at` integer",
+    )
+    expect(migration).toContain("UPDATE `buddies` SET `name` = NULL")
+    expect(migration).not.toMatch(/DROP TABLE|DELETE FROM/i)
+  })
+
+  it("writes the badge content migration with the complete-copy check", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0012_badge_content.sql"),
+      "utf8",
+    )
+    expect(migration).toMatch(/CREATE TABLE `badge_content`/)
+    expect(migration).toContain("PRIMARY KEY NOT NULL")
+    expect(migration).toContain("badge_content_copy_complete")
+    expect(migration).toContain("image_url")
+  })
+
+  it("writes the nickname migration with a non-empty check and backfill", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0013_profile_nickname.sql"),
+      "utf8",
+    )
+
+    expect(migration).toContain(
+      "ALTER TABLE `profiles` ADD COLUMN `nickname` text DEFAULT 'Friend' NOT NULL CHECK (length(trim(`nickname`)) > 0)",
+    )
+    expect(migration).toMatch(/UPDATE `profiles` SET `nickname`/)
+    expect(migration).toContain("character_name")
+    expect(migration).not.toMatch(/UPDATE `buddies`|DROP TABLE|DELETE FROM/i)
   })
 
   it("has a migration file for every journal entry", () => {

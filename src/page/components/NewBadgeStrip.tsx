@@ -1,6 +1,8 @@
+import { useState } from "react"
+
 import { topicIdFromTrophy } from "@shared/badges"
 
-import { badgeCopyForId } from "../domain/badgeView"
+import { badgeCopyForId, badgeImageUrlForId } from "../domain/badgeView"
 import { useLocale } from "../i18n/LocaleProvider"
 
 /**
@@ -9,7 +11,7 @@ import { useLocale } from "../i18n/LocaleProvider"
  * it disappears on reload because badges keep no seen state.
  */
 export function NewBadgeStrip({ ids }: { ids: readonly string[] }) {
-  const { locale, t } = useLocale()
+  const { t } = useLocale()
 
   if (ids.length === 0) {
     return null
@@ -22,14 +24,33 @@ export function NewBadgeStrip({ ids }: { ids: readonly string[] }) {
       </span>
       <ul>
         {ids.map((id) => (
-          <li key={id}>
-            <span aria-hidden="true">
-              {topicIdFromTrophy(id) === null ? "🏅" : "🏆"}
-            </span>
-            {badgeCopyForId(id, locale, t).name}
-          </li>
+          <NewBadgeItem key={id} id={id} />
         ))}
       </ul>
     </section>
+  )
+}
+
+function NewBadgeItem({ id }: { id: string }) {
+  const { locale, t } = useLocale()
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const imageSrc = badgeImageUrlForId(id)
+  const trophy = topicIdFromTrophy(id) !== null
+
+  return (
+    <li>
+      {imageSrc !== null && failedSrc !== imageSrc ? (
+        <img
+          className="new-badge-mark"
+          src={imageSrc}
+          alt=""
+          aria-hidden="true"
+          onError={() => setFailedSrc(imageSrc)}
+        />
+      ) : (
+        <span aria-hidden="true">{trophy ? "🏆" : "🏅"}</span>
+      )}
+      {badgeCopyForId(id, locale, t).name}
+    </li>
   )
 }

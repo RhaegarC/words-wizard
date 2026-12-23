@@ -88,7 +88,8 @@ request and are never writable from a request body:
 Profile {
   userId: string                // users.oid
   name: string
-  characterName: string
+  nickname: string              // user-editable display name (feature 76); name mirrors it
+  characterName: string         // compatibility field holding the first buddy's catalogue name
   avatar: string
   currentTopicId: string | null // null until the topic picker completes
   xp: number
@@ -139,7 +140,7 @@ never additive:
 - **Profile counters** — `xp`, session and streak counters, care tokens, and frozen days
   take the larger value; `lastPracticeAt`, `lastWakeAt`, and `lastMonthlyReviewAt` take
   the later timestamp; `lastStreakDate` takes the lexicographically later date. Identity
-  fields (`name`, `characterName`, `avatar`, `currentTopicId`, `locale`, `createdAt`,
+  fields (`name`, `nickname`, `characterName`, `avatar`, `currentTopicId`, `locale`, `createdAt`,
   `role`, `userAvatarKey`) are never imported.
 - **Metrics** — `value` takes the larger of the two.
 
@@ -196,8 +197,13 @@ After sign-in, the app calls `GET /v1/me`.
 - Precache the app shell only: built JS/CSS/HTML, locales, manifest, and icons. Content
   comes from `/v1/content` and is never precached.
 - Avatar art is cache-first at runtime; word images are cache-first with a bounded cache,
-  whether served from `/v1/images/` or an older R2 URL. API responses are never cached by the
-  service worker.
+  whether served from `/v1/images/` or an older R2 URL. Admin-uploaded buddy stage images
+  (feature 73) are served immutably from the separate `BUDDY_IMAGES` bucket through
+  `/v1/buddy-images/*`; bundled relative stage paths remain valid. Shop card images use the
+  separate `SHOP_IMAGES` bucket. Admin-uploaded badge images (feature 74) use the separate
+  `BADGE_IMAGES` bucket and `/v1/badge-images/*`, with badge copy/image overrides stored in
+  `badge_content` (migration `0012_badge_content`) and served in `/v1/content`. API responses
+  are never cached by the service worker.
 - A new service worker **does not** silently `skipWaiting`; the app shows "A new pack is
   ready!" and refreshes on confirmation.
 - Content updates are server-side: a new `contentVersion` and `ETag` make a stale cache

@@ -19,6 +19,7 @@ import type {
 } from "@shared/dictation"
 import type { ChallengePage } from "@shared/challenge"
 import type { DailyTasks } from "@shared/dailyTasks"
+import type { ShopState } from "@shared/shop"
 import type {
   ChallengeCommitPayload,
   ChallengeCommitResult,
@@ -106,6 +107,7 @@ export class ApiProgressProvider implements ProgressProvider {
       method: "POST",
       body: {
         characterName: profile.characterName,
+        nickname: profile.nickname,
         avatar: profile.avatar,
         currentTopicId: profile.currentTopicId,
         locale: profile.locale,
@@ -202,6 +204,43 @@ export class ApiProgressProvider implements ProgressProvider {
     this.requireIdentity()
 
     return this.client.request<DailyTasks>("/v1/me/daily-tasks")
+  }
+
+  async getShop(): Promise<ShopState> {
+    this.requireIdentity()
+
+    return this.client.request<ShopState>("/v1/me/shop")
+  }
+
+  async purchaseShopItem(itemId: string): Promise<ShopState> {
+    this.requireIdentity()
+
+    const state = await this.client.request<ShopState>(
+      "/v1/me/shop/purchase",
+      { method: "POST", body: { itemId } },
+    )
+    this.applyCoins(state.coins)
+    return state
+  }
+
+  async useOwnedCard(cardId: string): Promise<ShopState> {
+    this.requireIdentity()
+
+    const state = await this.client.request<ShopState>(
+      `/v1/me/shop/cards/${encodeURIComponent(cardId)}/use`,
+      { method: "POST" },
+    )
+    this.applyCoins(state.coins)
+    return state
+  }
+
+  private applyCoins(coins: number): void {
+    if (this.snapshot?.profile) {
+      this.snapshot = {
+        ...this.snapshot,
+        profile: { ...this.snapshot.profile, coins },
+      }
+    }
   }
 
   async getMetrics(profileId: string): Promise<Metric[]> {
@@ -553,6 +592,7 @@ function toProfilePatch(patch: ProfilePatch): Record<string, unknown> {
 
   if (patch.currentTopicId !== undefined) body.currentTopicId = patch.currentTopicId
   if (patch.locale !== undefined) body.locale = patch.locale
+  if (patch.nickname !== undefined) body.nickname = patch.nickname
 
   return body
 }

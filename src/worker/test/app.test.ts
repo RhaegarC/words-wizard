@@ -46,6 +46,54 @@ describe("database-backed routes", () => {
     })
   })
 
+  it("fails a public shop image with config_missing naming SHOP_IMAGES when its bucket is absent", async () => {
+    const response = await app().request(
+      "/v1/shop-images/card-gift/0c9f.png",
+      {},
+      TEST_ENV,
+    )
+
+    expect(response.status).toBe(500)
+    expect(await json(response)).toMatchObject({
+      error: {
+        code: "config_missing",
+        message: expect.stringContaining("SHOP_IMAGES"),
+      },
+    })
+  })
+
+  it("fails a public buddy image with config_missing naming BUDDY_IMAGES when its bucket is absent", async () => {
+    const response = await app().request(
+      "/v1/buddy-images/nova/egg/0c9f.png",
+      {},
+      TEST_ENV,
+    )
+
+    expect(response.status).toBe(500)
+    expect(await json(response)).toMatchObject({
+      error: {
+        code: "config_missing",
+        message: expect.stringContaining("BUDDY_IMAGES"),
+      },
+    })
+  })
+
+  it("fails a public badge image with config_missing naming BADGE_IMAGES when its bucket is absent", async () => {
+    const response = await app().request(
+      "/v1/badge-images/collection.bronze/0c9f.png",
+      {},
+      TEST_ENV,
+    )
+
+    expect(response.status).toBe(500)
+    expect(await json(response)).toMatchObject({
+      error: {
+        code: "config_missing",
+        message: expect.stringContaining("BADGE_IMAGES"),
+      },
+    })
+  })
+
   it("returns JSON", async () => {
     const response = await app().request("/health", {}, TEST_ENV)
 
@@ -65,6 +113,9 @@ describe("user routes", () => {
     ["POST", "/v1/me/import"],
     ["POST", "/v1/me/avatar"],
     ["DELETE", "/v1/me/avatar"],
+    ["GET", "/v1/me/shop"],
+    ["POST", "/v1/me/shop/purchase"],
+    ["POST", "/v1/me/shop/cards/owned-1/use"],
   ]
 
   it("answers 401 before touching the database when no token is sent", async () => {

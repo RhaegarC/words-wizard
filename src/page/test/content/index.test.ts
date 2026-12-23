@@ -7,7 +7,10 @@ import {
   clearContent,
   getAllPacks,
   getAllWords,
+  getActiveAvatars,
   getAvatarSet,
+  getBadgeOverride,
+  getBadgeOverrides,
   getContentMeta,
   getHomeContent,
   getPack,
@@ -59,13 +62,14 @@ function makeWord(id: string, topicIds: string[]): Word {
   }
 }
 
-function makeAvatar(id: string): Avatar {
+function makeAvatar(id: string, archivedAt: number | null = null): Avatar {
   return {
     id,
     name: id,
     nameZh: id,
     color: "#000000",
     pale: "#ffffff",
+    archivedAt,
     stages: {
       egg: `${id}-egg.webp`,
       hatchling: `${id}-hatchling.webp`,
@@ -90,7 +94,18 @@ const BUNDLE: ContentBundle = {
     makeWord("w-b", ["t1"]),
     makeWord("w-c", ["t1", "t2"]),
   ],
-  avatars: [makeAvatar("luma")],
+  avatars: [makeAvatar("luma"), makeAvatar("retired", 10)],
+  badgeOverrides: [
+    {
+      badgeId: "collection.bronze",
+      nameEn: "Star Reader",
+      nameZh: "阅读之星",
+      descriptionEn: "Read 10 words.",
+      descriptionZh: "读 10 个单词。",
+      imageUrl: null,
+      updatedAt: 1,
+    },
+  ],
 }
 
 beforeEach(() => {
@@ -109,6 +124,9 @@ describe("content before boot", () => {
     expect(getAllWords()).toEqual([])
     expect(getAllPacks()).toEqual([])
     expect(getAvatarSet()).toEqual([])
+    expect(getActiveAvatars()).toEqual([])
+    expect(getBadgeOverrides()).toEqual([])
+    expect(getBadgeOverride("collection.bronze")).toBeUndefined()
   })
 
   it("reports an empty content version, not a missing bundle", () => {
@@ -171,7 +189,16 @@ describe("loadContent", () => {
 
     expect(getAllWords().map((word) => word.id)).toEqual(["w-a", "w-b", "w-c"])
     expect(getAllPacks().map((pack) => pack.id)).toEqual(["t1-b", "t1-a", "t2-a"])
-    expect(getAvatarSet().map((avatar) => avatar.id)).toEqual(["luma"])
+    expect(getAvatarSet().map((avatar) => avatar.id)).toEqual([
+      "luma",
+      "retired",
+    ])
+    expect(getActiveAvatars().map((avatar) => avatar.id)).toEqual(["luma"])
+    expect(getBadgeOverrides().map((override) => override.badgeId)).toEqual([
+      "collection.bronze",
+    ])
+    expect(getBadgeOverride("collection.bronze")?.nameEn).toBe("Star Reader")
+    expect(getBadgeOverride("topic.forest")).toBeUndefined()
   })
 
   it("freezes the bundle and every collection it derives", () => {

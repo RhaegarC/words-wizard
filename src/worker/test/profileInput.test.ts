@@ -62,17 +62,46 @@ describe("parseJsonBody", () => {
 })
 
 describe("parseCreateProfile", () => {
-  it("accepts the documented body", () => {
+  it("accepts the documented body and fills the fallback nickname", () => {
     expect(parseCreateProfile(create(), NOW)).toEqual({
       ok: true,
       value: {
         characterName: "Mila",
+        nickname: "Friend",
         avatar: "alex",
         currentTopicId: null,
         locale: "en",
         now: NOW,
       },
     })
+  })
+
+  it("captures a valid initial nickname and floors blanks to the locale fallback", () => {
+    expect(
+      parseCreateProfile(create({ nickname: "  Mia  " }), NOW),
+    ).toMatchObject({ ok: true, value: { nickname: "Mia" } })
+    expect(
+      parseCreateProfile(create({ nickname: "😀".repeat(16) }), NOW),
+    ).toMatchObject({ ok: true, value: { nickname: "😀".repeat(16) } })
+    expect(
+      parseCreateProfile(create({ locale: "zh", nickname: "  " }), NOW),
+    ).toMatchObject({ ok: true, value: { nickname: "朋友" } })
+    expect(
+      parseCreateProfile(create({ locale: "zh", nickname: null }), NOW),
+    ).toMatchObject({ ok: true, value: { nickname: "朋友" } })
+  })
+
+  it("refuses an invalid initial nickname", () => {
+    for (const nickname of [
+      "😀".repeat(17),
+      "Mi\nla",
+      "Mi\u0001la",
+      42,
+    ]) {
+      expect(
+        parseCreateProfile(create({ nickname }), NOW),
+      ).toMatchObject({ ok: false, issues: ["nickname-invalid"] })
+    }
   })
 
   it("trims the name and counts code points", () => {
@@ -161,6 +190,34 @@ describe("parseProfilePatch", () => {
       ok: true,
       value: { locale: "zh" },
     })
+    expect(parseProfilePatch({ nickname: "  Mia  " })).toEqual({
+      ok: true,
+      value: { nickname: "Mia" },
+    })
+  })
+
+  it("accepts a 16 code-point nickname and rejects invalid ones", () => {
+    const sixteen = "🦄".repeat(16)
+    expect(parseProfilePatch({ nickname: sixteen })).toEqual({
+      ok: true,
+      value: { nickname: sixteen },
+    })
+
+    for (const nickname of [
+      "",
+      "   ",
+      `${sixteen}A`,
+      "Mi\nla",
+      "Mi\u0001la",
+      "Mi\u2028la",
+      null,
+      42,
+    ]) {
+      expect(parseProfilePatch({ nickname })).toMatchObject({
+        ok: false,
+        issues: ["nickname-invalid"],
+      })
+    }
   })
 
   it("rejects buddy identity changes now that the collection is protected", () => {

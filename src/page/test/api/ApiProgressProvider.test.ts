@@ -10,6 +10,7 @@ import type {
 import type { MeResponse, ServerProfile } from "@shared/me"
 import { METRIC_NAMES } from "@shared/metrics"
 import type { SessionCommitPayload } from "@shared/provider"
+import type { ShopState } from "@shared/shop"
 
 import {
   ApiProgressProvider,
@@ -48,10 +49,13 @@ function memoryStorage(): StorageLike {
 function serverProfile(overrides: Partial<ServerProfile> = {}): ServerProfile {
   return {
     name: "Mia",
+
+    nickname: "Mia",
     characterName: "Mia",
     avatar: "alex",
     currentTopicId: null,
     xp: 100,
+    coins: 0,
     createdAt: NOW,
     lastPracticeAt: NOW,
     lastWakeAt: null,
@@ -285,6 +289,64 @@ describe("ApiProgressProvider", () => {
     expect(client.request).toHaveBeenCalledWith("/v1/me/daily-tasks")
   })
 
+  it("reads the shop, buys a card and marks an owned card used", async () => {
+    const item = {
+      id: "card-gift",
+      titleEn: "Gift",
+      titleZh: "礼物",
+      descriptionEn: "A gift.",
+      descriptionZh: "一份礼物。",
+      imageUrl: null,
+      priceCoins: 2,
+      stock: 1,
+      active: true,
+      createdAt: NOW,
+      updatedAt: NOW,
+    }
+    const card = {
+      id: "owned-1",
+      itemId: "card-gift",
+      titleEn: "Gift",
+      titleZh: "礼物",
+      descriptionEn: "A gift.",
+      descriptionZh: "一份礼物。",
+      imageUrl: null,
+      priceCoins: 2,
+      purchasedAt: NOW,
+      usedAt: null,
+    }
+    const before: ShopState = { coins: 10, items: [item], cards: [] }
+    const bought: ShopState = { coins: 8, items: [{ ...item, stock: 0 }], cards: [card] }
+    const used: ShopState = {
+      coins: 8,
+      items: [{ ...item, stock: 0 }],
+      cards: [{ ...card, usedAt: NOW }],
+    }
+    const { client, provider } = makeProvider({
+      "GET /v1/me": () => me({ profile: serverProfile({ coins: 10 }) }),
+      "GET /v1/me/shop": () => before,
+      "POST /v1/me/shop/purchase": () => bought,
+      "POST /v1/me/shop/cards/owned-1/use": () => used,
+    })
+
+    await provider.getProfile()
+    await expect(provider.getShop()).resolves.toEqual(before)
+    expect(client.request).toHaveBeenCalledWith("/v1/me/shop")
+
+    await expect(provider.purchaseShopItem("card-gift")).resolves.toEqual(bought)
+    expect(client.request).toHaveBeenCalledWith("/v1/me/shop/purchase", {
+      method: "POST",
+      body: { itemId: "card-gift" },
+    })
+    await expect(provider.getProfile()).resolves.toMatchObject({ coins: 8 })
+
+    await expect(provider.useOwnedCard("owned-1")).resolves.toEqual(used)
+    expect(client.request).toHaveBeenCalledWith("/v1/me/shop/cards/owned-1/use", {
+      method: "POST",
+    })
+    await expect(provider.getShop()).resolves.toEqual(before)
+  })
+
   it("returns null before a profile exists", async () => {
     const { provider } = makeProvider({
       "GET /v1/me": () => me({ profile: null }),
@@ -310,10 +372,13 @@ describe("ApiProgressProvider", () => {
 
     const profile = await provider.createProfile({
       name: "Leo",
+
+      nickname: "Leo",
       characterName: "Leo",
       avatar: "cody",
       currentTopicId: null,
       xp: 0,
+      coins: 0,
       createdAt: NOW,
       lastPracticeAt: NOW,
       lastWakeAt: null,
@@ -334,6 +399,7 @@ describe("ApiProgressProvider", () => {
       method: "POST",
       body: {
         characterName: "Leo",
+        nickname: "Leo",
         avatar: "cody",
         currentTopicId: null,
         locale: "en",
@@ -362,6 +428,26 @@ describe("ApiProgressProvider", () => {
       body: { locale: "zh" },
     })
     await expect(provider.getProfile()).resolves.toMatchObject({ locale: "zh" })
+  })
+
+  it("sends a nickname patch and keeps the refreshed snapshot", async () => {
+    const { client, provider } = makeProvider({
+      "GET /v1/me": () => me(),
+      "PATCH /v1/me/profile": () =>
+        serverProfile({ name: "Mia", nickname: "Mia" }),
+    })
+
+    await provider.getProfile()
+    await provider.updateProfile("oid-1", { nickname: "Mia" })
+
+    expect(client.request).toHaveBeenCalledWith("/v1/me/profile", {
+      method: "PATCH",
+      body: { nickname: "Mia" },
+    })
+    await expect(provider.getProfile()).resolves.toMatchObject({
+      name: "Mia",
+      nickname: "Mia",
+    })
   })
 
   it("maps a client commit onto the server payload and returns saved", async () => {

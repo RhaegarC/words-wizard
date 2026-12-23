@@ -383,6 +383,231 @@ describe("dictation review", () => {
   })
 })
 
+describe("shop catalogue", () => {
+  const ITEM = {
+    id: "card-gift",
+    titleEn: "Gift",
+    titleZh: "礼物",
+    descriptionEn: "A gift.",
+    descriptionZh: "一份礼物。",
+    imageUrl: null,
+    priceCoins: 2,
+    stock: 3,
+    active: false,
+    createdAt: 0,
+    updatedAt: 0,
+  }
+
+  it("lists and reads shop items at encoded paths", async () => {
+    const { api, calls } = apiWith((url) =>
+      url.endsWith("/v1/admin/shop/items")
+        ? jsonResponse({ items: [ITEM] })
+        : jsonResponse({ item: ITEM }),
+    )
+
+    await expect(api.listShopItems()).resolves.toEqual({ items: [ITEM] })
+    await expect(api.getShopItem("card gift")).resolves.toEqual({ item: ITEM })
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://api.test/v1/admin/shop/items",
+      "https://api.test/v1/admin/shop/items/card%20gift",
+    ])
+  })
+
+  it("creates and patches without a content version and removes images with DELETE", async () => {
+    const { api, calls } = apiWith(() => jsonResponse({ item: ITEM }))
+    const input = {
+      titleEn: "Gift",
+      titleZh: "礼物",
+      descriptionEn: "A gift.",
+      descriptionZh: "一份礼物。",
+      priceCoins: 2,
+      stock: 3,
+      active: false,
+    }
+
+    await api.createShopItem(input)
+    await api.updateShopItem("card/gift", { stock: 0 })
+    await api.removeShopItemImage("card/gift")
+
+    expect(calls.map((call) => `${call.init.method} ${call.url}`)).toEqual([
+      "POST https://api.test/v1/admin/shop/items",
+      "PATCH https://api.test/v1/admin/shop/items/card%2Fgift",
+      "DELETE https://api.test/v1/admin/shop/items/card%2Fgift/image",
+    ])
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual(input)
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ stock: 0 })
+    expect(headersOf(calls[0]!.init)).toMatchObject({
+      Authorization: "Bearer token-abc",
+      "Content-Type": "application/json",
+    })
+    expect(headersOf(calls[0]!.init)["If-Match"]).toBeUndefined()
+    expect(headersOf(calls[2]!.init)).toEqual({
+      Authorization: "Bearer token-abc",
+    })
+  })
+
+  it("uploads a shop image as multipart form data", async () => {
+    const { api, calls } = apiWith(() => jsonResponse({ item: ITEM }))
+    const file = new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })
+
+    await expect(api.uploadShopItemImage("card-gift", file)).resolves.toEqual({
+      item: ITEM,
+    })
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/shop/items/card-gift/image",
+    )
+    expect(calls[0]?.init.method).toBe("POST")
+    expect(headersOf(calls[0]!.init)).toEqual({
+      Authorization: "Bearer token-abc",
+    })
+    const form = calls[0]?.init.body
+    expect(form).toBeInstanceOf(FormData)
+    expect((form as FormData).get("file")).toBeInstanceOf(Blob)
+  })
+})
+
+describe("buddy catalogue", () => {
+  const BUDDY = {
+    id: "nova",
+    name: "Nova",
+    nameZh: "诺娃",
+    color: "#7059dc",
+    pale: "#eeeafd",
+    sortOrder: 1,
+    archivedAt: 10,
+    stages: {},
+  }
+
+  it("reads, creates, patches, orders, archives and restores buddies with version headers", async () => {
+    const { api, calls } = apiWith((url) =>
+      url.endsWith("/v1/admin/buddies") || url.endsWith("/order")
+        ? jsonResponse({ contentVersion: "0.3.1", warnings: [], buddies: [BUDDY] })
+        : jsonResponse({ contentVersion: "0.3.1", warnings: [], buddy: BUDDY }),
+    )
+    const input = { name: "Nova", nameZh: "诺娃", color: "#7059dc", pale: "#eeeafd" }
+
+    await expect(api.listBuddies()).resolves.toMatchObject({ buddies: [BUDDY] })
+    await expect(api.getBuddy("nova")).resolves.toMatchObject({ buddy: BUDDY })
+    await api.createBuddy(input, "0.3.0")
+    await api.updateBuddy("nova", { nameZh: "新星" }, "0.3.1")
+    await api.orderBuddies(["nova", "alex"], "0.3.1")
+    await api.setBuddyArchived("nova", true, "0.3.1")
+    await api.setBuddyArchived("nova", false, "0.3.1")
+
+    expect(calls.map((call) => `${call.init.method ?? "GET"} ${call.url}`)).toEqual([
+      "GET https://api.test/v1/admin/buddies",
+      "GET https://api.test/v1/admin/buddies/nova",
+      "POST https://api.test/v1/admin/buddies",
+      "PATCH https://api.test/v1/admin/buddies/nova",
+      "PUT https://api.test/v1/admin/buddies/order",
+      "POST https://api.test/v1/admin/buddies/nova/archive",
+      "POST https://api.test/v1/admin/buddies/nova/restore",
+    ])
+    expect(headersOf(calls[2]!.init)["If-Match"]).toBe('"0.3.0"')
+    expect(JSON.parse(String(calls[2]?.init.body))).toEqual(input)
+    expect(headersOf(calls[4]!.init)["If-Match"]).toBe('"0.3.1"')
+    expect(JSON.parse(String(calls[4]?.init.body))).toEqual({ ids: ["nova", "alex"] })
+  })
+
+  it("uploads and removes stage images with multipart and If-Match", async () => {
+    const { api, calls } = apiWith(() =>
+      jsonResponse({ contentVersion: "0.3.1", warnings: [], buddy: BUDDY }),
+    )
+    const file = new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })
+
+    await api.uploadBuddyStageImage("nova", "egg", file, "0.3.0")
+    await api.removeBuddyStageImage("nova", "egg", "0.3.1")
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/buddies/nova/stages/egg/image",
+    )
+    expect(calls[0]?.init.method).toBe("POST")
+    expect(headersOf(calls[0]!.init)).toMatchObject({
+      Authorization: "Bearer token-abc",
+      "If-Match": '"0.3.0"',
+    })
+    expect(calls[0]?.init.body).toBeInstanceOf(FormData)
+    expect(calls[1]?.url).toBe(
+      "https://api.test/v1/admin/buddies/nova/stages/egg/image",
+    )
+    expect(calls[1]?.init.method).toBe("DELETE")
+    expect(headersOf(calls[1]!.init)["If-Match"]).toBe('"0.3.1"')
+  })
+})
+
+describe("badge content overrides", () => {
+  const BADGE = {
+    id: "collection.bronze",
+    category: "collection",
+    tier: "bronze",
+    threshold: 10,
+    fact: "wordsLearned",
+    archivedTopic: false,
+    nameEn: "Word Collector",
+    nameZh: "单词收藏家",
+    descriptionEn: "Learn 10 words.",
+    descriptionZh: "学会 10 个单词。",
+    imageUrl: null,
+    override: null,
+  }
+
+  it("lists, reads, patches and clears badge copy with version headers", async () => {
+    const { api, calls } = apiWith((url) =>
+      url.endsWith("/v1/admin/badges")
+        ? jsonResponse({ contentVersion: "0.3.0", badges: [BADGE] })
+        : jsonResponse({ contentVersion: "0.3.1", warnings: [], badge: BADGE }),
+    )
+    const copy = {
+      nameEn: "Star Reader",
+      nameZh: "阅读之星",
+      descriptionEn: "Read 10 words.",
+      descriptionZh: "读 10 个单词。",
+    }
+
+    await expect(api.listBadges()).resolves.toMatchObject({ badges: [BADGE] })
+    await expect(api.getBadge("collection.bronze")).resolves.toMatchObject({
+      badge: BADGE,
+    })
+    await api.updateBadgeCopy("collection.bronze", copy, "0.3.0")
+    await api.updateBadgeCopy("collection.bronze", null, "0.3.1")
+
+    expect(calls.map((call) => `${call.init.method ?? "GET"} ${call.url}`)).toEqual([
+      "GET https://api.test/v1/admin/badges",
+      "GET https://api.test/v1/admin/badges/collection.bronze",
+      "PATCH https://api.test/v1/admin/badges/collection.bronze",
+      "PATCH https://api.test/v1/admin/badges/collection.bronze",
+    ])
+    expect(headersOf(calls[2]!.init)["If-Match"]).toBe('"0.3.0"')
+    expect(JSON.parse(String(calls[2]?.init.body))).toEqual(copy)
+    expect(JSON.parse(String(calls[3]?.init.body))).toEqual({
+      nameEn: "",
+      nameZh: "",
+      descriptionEn: "",
+      descriptionZh: "",
+    })
+  })
+
+  it("uploads and removes badge images with multipart and If-Match", async () => {
+    const { api, calls } = apiWith(() =>
+      jsonResponse({ contentVersion: "0.3.1", warnings: [], badge: BADGE }),
+    )
+    const file = new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })
+
+    await api.uploadBadgeImage("topic.forest", file, "0.3.0")
+    await api.removeBadgeImage("topic.forest", "0.3.1")
+
+    expect(calls[0]?.url).toBe(
+      "https://api.test/v1/admin/badges/topic.forest/image",
+    )
+    expect(calls[0]?.init.method).toBe("POST")
+    expect(headersOf(calls[0]!.init)["If-Match"]).toBe('"0.3.0"')
+    expect(calls[0]?.init.body).toBeInstanceOf(FormData)
+    expect(calls[1]?.init.method).toBe("DELETE")
+    expect(headersOf(calls[1]!.init)["If-Match"]).toBe('"0.3.1"')
+  })
+})
+
 describe("errors the screen acts on", () => {
   it("carries the conflict code from a stale version", async () => {
     const { api } = apiWith(() =>

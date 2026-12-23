@@ -15,13 +15,14 @@ const NOW = 1_760_000_000_000
 
 const AVATAR_IDS = ["alex", "cody", "creeper", "malenia", "may", "steve"]
 
-function makeAvatar(id: string): Avatar {
+function makeAvatar(id: string, archivedAt: number | null = null): Avatar {
   return {
     id,
     name: id,
     nameZh: id,
     color: "#000000",
     pale: "#ffffff",
+    archivedAt,
     stages: Object.fromEntries(
       STAGE_IDS.map((stage) => [stage, `${id}-${stage}.webp`]),
     ) as Avatar["stages"],
@@ -43,7 +44,10 @@ const BUNDLE: ContentBundle = {
   topics: [TOPIC],
   packs: [],
   words: [],
-  avatars: AVATAR_IDS.map(makeAvatar),
+  avatars: [
+    ...AVATAR_IDS.map((id) => makeAvatar(id)),
+    makeAvatar("retired", 10),
+  ],
 }
 
 beforeAll(() => {
@@ -136,9 +140,12 @@ describe("validateAvatarId", () => {
     },
   )
 
-  it.each(["../../evil", "", "Luma", "dragon"])("rejects %j", (id) => {
-    expect(validateAvatarId(id)).toEqual({ ok: false })
-  })
+  it.each(["../../evil", "", "Luma", "dragon", "retired"])(
+    "rejects %j",
+    (id) => {
+      expect(validateAvatarId(id)).toEqual({ ok: false })
+    },
+  )
 })
 
 describe("buildNewProfile", () => {
@@ -150,11 +157,13 @@ describe("buildNewProfile", () => {
         "zh",
       ),
     ).toEqual({
-      name: "Mia",
+      name: "朋友",
+      nickname: "朋友",
       characterName: "Mia",
       avatar: "luma",
       currentTopicId: null,
       xp: 0,
+      coins: 0,
       createdAt: NOW,
       lastPracticeAt: NOW,
       lastWakeAt: null,
@@ -169,6 +178,37 @@ describe("buildNewProfile", () => {
       buddyFedXp: 0,
       buddies: [],
     })
+  })
+
+  it("uses the Microsoft account display name as the initial nickname", () => {
+    const profile = buildNewProfile(
+      { nickname: "  Mia  ", characterName: "Luma", avatar: "luma" },
+      NOW,
+      "en",
+    )
+
+    expect(profile.nickname).toBe("Mia")
+    expect(profile.name).toBe("Mia")
+    expect(profile.characterName).toBe("Luma")
+  })
+
+  it("falls back by locale when the account display name is unusable", () => {
+    for (const nickname of [undefined, "", "   ", "Mi\nla", "😀".repeat(17)]) {
+      expect(
+        buildNewProfile(
+          { nickname, characterName: "Mia", avatar: "luma" },
+          NOW,
+          "en",
+        ).nickname,
+      ).toBe("Friend")
+      expect(
+        buildNewProfile(
+          { nickname, characterName: "Mia", avatar: "luma" },
+          NOW,
+          "zh",
+        ).nickname,
+      ).toBe("朋友")
+    }
   })
 
   it("starts the dormancy clock at creation", () => {

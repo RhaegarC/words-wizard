@@ -146,7 +146,7 @@ heading titles are kept so existing references still resolve.
 | [26 Monthly Review](26-PRD-MonthlyReview.md) | Monthly Review and its builder | §7.4, §9 |
 | [30 My Words](30-PRD-MyWords.md) | Collection, Word Book and Word Detail | §7.3 |
 | [40 My Buddy](40-PRD-MyBuddy.md) | Character, XP and stages, dormancy, Care Tokens, streaks, customization | §7.1, §7.2, §7.5 |
-| [50 Profile](50-PRD-Profile.md) | Profile screen, avatar, locale, badges | §7.9, §8.3 |
+| [50 Profile](50-PRD-Profile.md) | Profile screen, avatar, locale, badges, coins and shop | §7.9, §8.3 |
 | [60 Content](60-PRD-Content.md) | Vocabulary, themes, word/topic/pack model, authoring | §6 |
 | [70 Platform](70-PRD-Platform.md) | Architecture, storage, data model, persistence, PWA, i18n, hosting, accessibility | §8, §10 |
 | [80 Appendix](80-PRD-Appendix.md) | Facilitator, config, phases, decision log, metrics, screen inventory and navigation | §11–§15, Appendix A |

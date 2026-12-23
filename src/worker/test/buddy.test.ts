@@ -155,7 +155,7 @@ describe("buddy creation and reading", () => {
     expect(me.profile?.buddies).toEqual([
       {
         avatarId: "alex",
-        name: "Hero",
+        name: null,
         fedXp: 0,
         createdAt: expect.any(Number),
         legendaryAt: null,
@@ -291,7 +291,7 @@ describe("collection and selection", () => {
 
     expect(me.profile).toMatchObject({
       avatar: "cody",
-      characterName: "Cody",
+      characterName: "Hero",
       xp: 0,
       buddyFedXp: 0,
       frozenDays: 0,

@@ -57,6 +57,38 @@ describe("parsePortalHash", () => {
     })
   })
 
+  it("reads the buddy list, create and edit routes", () => {
+    expect(parsePortalHash("#/buddies")).toEqual({ screen: "buddies" })
+    expect(parsePortalHash("#/buddies/new")).toEqual({ screen: "buddyNew" })
+    expect(parsePortalHash("#/buddies/nova")).toEqual({
+      screen: "buddy",
+      buddyId: "nova",
+    })
+    expect(parsePortalHash("#/buddies/new/extra")).toEqual({ screen: "topics" })
+  })
+
+  it("reads the badge list and edit routes", () => {
+    expect(parsePortalHash("#/badges")).toEqual({ screen: "badges" })
+    expect(parsePortalHash("#/badges/collection.bronze")).toEqual({
+      screen: "badge",
+      badgeId: "collection.bronze",
+    })
+    expect(parsePortalHash("#/badges/topic.forest")).toEqual({
+      screen: "badge",
+      badgeId: "topic.forest",
+    })
+  })
+
+  it("reads the shop list, create and item routes", () => {
+    expect(parsePortalHash("#/shop")).toEqual({ screen: "shop" })
+    expect(parsePortalHash("#/shop/new")).toEqual({ screen: "shopNew" })
+    expect(parsePortalHash("#/shop/card-gift")).toEqual({
+      screen: "shopItem",
+      itemId: "card-gift",
+    })
+    expect(parsePortalHash("#/shop/new/extra")).toEqual({ screen: "topics" })
+  })
+
   it("reads the dictation review routes", () => {
     expect(parsePortalHash("#/dictations")).toEqual({ screen: "dictations" })
     expect(parsePortalHash("#/dictations/oid-1")).toEqual({
@@ -130,6 +162,12 @@ describe("routeHref", () => {
       { screen: "dictations" },
       { screen: "dictationChild", oid: "oid-1" },
       { screen: "dictationRecord", oid: "oid-1", id: "d-1" },
+      { screen: "buddies" },
+      { screen: "buddyNew" },
+      { screen: "buddy", buddyId: "nova" },
+      { screen: "shop" },
+      { screen: "shopNew" },
+      { screen: "shopItem", itemId: "card-gift" },
     ] as const
 
     for (const route of routes) {
@@ -187,6 +225,25 @@ describe("sectionOf", () => {
     expect(
       sectionOf({ screen: "dictationRecord", oid: "oid-1", id: "d-1" }),
     ).toBe("dictations")
+  })
+
+  it("keeps every buddy route under Buddies", () => {
+    expect(sectionOf({ screen: "buddies" })).toBe("buddies")
+    expect(sectionOf({ screen: "buddyNew" })).toBe("buddies")
+    expect(sectionOf({ screen: "buddy", buddyId: "nova" })).toBe("buddies")
+  })
+
+  it("keeps badge routes under Badges", () => {
+    expect(sectionOf({ screen: "badges" })).toBe("badges")
+    expect(sectionOf({ screen: "badge", badgeId: "collection.bronze" })).toBe(
+      "badges",
+    )
+  })
+
+  it("keeps every shop route under Shop", () => {
+    expect(sectionOf({ screen: "shop" })).toBe("shop")
+    expect(sectionOf({ screen: "shopNew" })).toBe("shop")
+    expect(sectionOf({ screen: "shopItem", itemId: "card-gift" })).toBe("shop")
   })
 
   it("keeps word routes under Words but pack contents under Topics", () => {

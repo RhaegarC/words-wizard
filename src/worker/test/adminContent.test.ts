@@ -106,6 +106,7 @@ const ROWS: ContentRows = {
   ],
   avatars: [],
   avatarStages: [],
+  badgeOverrides: [],
 }
 
 describe("toAdminSnapshot", () => {

@@ -1,6 +1,7 @@
 import type { ContentBundle, ContentMeta } from "../shared/content/types"
 import { STAGE_IDS } from "../shared/types"
 import type { Avatar } from "../shared/content/types"
+import type { BadgeContentOverride } from "../shared/badgeContent"
 import type { Pack, Topic, Word, WordExample } from "../shared/types"
 
 import type { D1Database } from "./db/d1"
@@ -78,12 +79,23 @@ export interface AvatarRow {
   color: string
   pale: string
   sort_order: number
+  archived_at: number | null
 }
 
 export interface AvatarStageRow {
   avatar_id: string
   stage: string
   file: string
+}
+
+export interface BadgeOverrideRow {
+  badge_id: string
+  name_en: string | null
+  name_zh: string | null
+  description_en: string | null
+  description_zh: string | null
+  image_url: string | null
+  updated_at: number
 }
 
 export interface ContentRows {
@@ -94,6 +106,7 @@ export interface ContentRows {
   packWords: readonly PackWordRow[]
   avatars: readonly AvatarRow[]
   avatarStages: readonly AvatarStageRow[]
+  badgeOverrides: readonly BadgeOverrideRow[]
 }
 
 /** D1 has no row for "not migrated yet"; a missing meta row is a failure. */
@@ -217,7 +230,24 @@ export function toContentBundle(rows: ContentRows): ContentBundle {
     packs,
     words,
     avatars: toAvatars(rows.avatars, rows.avatarStages),
+    badgeOverrides: toBadgeOverrides(rows.badgeOverrides),
   }
+}
+
+function toBadgeOverrides(
+  rows: readonly BadgeOverrideRow[],
+): BadgeContentOverride[] {
+  return [...rows]
+    .sort((left, right) => left.badge_id.localeCompare(right.badge_id))
+    .map((row) => ({
+      badgeId: row.badge_id,
+      nameEn: row.name_en,
+      nameZh: row.name_zh,
+      descriptionEn: row.description_en,
+      descriptionZh: row.description_zh,
+      imageUrl: row.image_url,
+      updatedAt: row.updated_at,
+    }))
 }
 
 /** Exported so the admin read model maps a row to the same shape. */
@@ -305,6 +335,7 @@ function toAvatars(
         nameZh: row.name_zh,
         color: row.color,
         pale: row.pale,
+        archivedAt: row.archived_at ?? null,
         stages: mapped as Avatar["stages"],
       }
     })
@@ -340,13 +371,16 @@ const SELECT = {
   words:
     "SELECT id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, image, emoji, level, tags, archived_at FROM words",
   packWords: "SELECT pack_id, word_id, position FROM pack_words",
-  avatars: "SELECT id, name, name_zh, color, pale, sort_order FROM avatars",
+  avatars:
+    "SELECT id, name, name_zh, color, pale, sort_order, archived_at FROM avatars",
   avatarStages: "SELECT avatar_id, stage, file FROM avatar_stages",
+  badgeOverrides:
+    "SELECT badge_id, name_en, name_zh, description_en, description_zh, image_url, updated_at FROM badge_content",
 } as const
 
 /** Read every row the bundle needs. Archive filtering happens in the mapper. */
 export async function readContentRows(db: D1Database): Promise<ContentRows> {
-  const [meta, topics, packs, words, packWords, avatars, avatarStages] =
+  const [meta, topics, packs, words, packWords, avatars, avatarStages, badgeOverrides] =
     await Promise.all([
       db.prepare(SELECT.meta).first<MetaRow>(),
       db.prepare(SELECT.topics).all<TopicRow>(),
@@ -355,6 +389,7 @@ export async function readContentRows(db: D1Database): Promise<ContentRows> {
       db.prepare(SELECT.packWords).all<PackWordRow>(),
       db.prepare(SELECT.avatars).all<AvatarRow>(),
       db.prepare(SELECT.avatarStages).all<AvatarStageRow>(),
+      db.prepare(SELECT.badgeOverrides).all<BadgeOverrideRow>(),
     ])
 
   return {
@@ -365,6 +400,7 @@ export async function readContentRows(db: D1Database): Promise<ContentRows> {
     packWords: packWords.results,
     avatars: avatars.results,
     avatarStages: avatarStages.results,
+    badgeOverrides: badgeOverrides.results,
   }
 }
 

@@ -67,7 +67,7 @@ pnpm install
 | `VITE_ENTRA_TENANT_ID` | `common`, or one tenant id to restrict sign-in |
 | `VITE_ENTRA_SCOPE` | `api://<client-id>/access_as_user` |
 | `VITE_API_BASE_URL` | `http://localhost:8787` |
-| `VITE_AVATAR_BASE_URL` | optional; unset means `http://localhost:8787/v1/avatars` |
+| `VITE_AVATAR_BASE_URL` | optional; ignored on localhost/loopback, which always use `<VITE_API_BASE_URL>/v1/avatars` (`http://localhost:8787/v1/avatars`) |
 
 `VITE_API_BASE_URL` points at the local Worker, never at production. With the registration set to
 **Accounts in any organizational directory and personal Microsoft accounts**, keep
@@ -118,14 +118,59 @@ including how to re-apply migrations and reset the local database, is in
 - `pnpm typecheck` covers the page, test, and worker projects; `pnpm test` runs the whole suite.
   Neither starts either dev server.
 
+## Shop and Prop Warehouse (feature 72)
+
+The child sidebar/mobile navigation includes **Shop** (`#/shop?tab=shop`, default). The screen has
+a pinned title/coin-balance header and tab strip (like Profile, so the tab position does not jump
+when switching or scrolling) above two URL-synced tabs: **Shop** lists active reward cards with
+image, localized title/description, coin price and stock state; **Prop Warehouse**
+(`#/shop?tab=warehouse`) lists one entry per owned purchase with image, localized text,
+Available/Used state and **Use** for available cards. The coin balance is shown in both tab
+headers. Buying and using both confirm first, show busy/error/notice states, and replace the screen
+state from the returned `ShopState` (`coins`, `items`, `cards`); the provider also updates the
+cached profile's `coins`. Empty states are “No rewards in the shop yet.” and “Your Prop Warehouse
+is empty.”; all copy exists in both locales. Owned cards render their stored snapshot, never the
+live item.
+
+## Buddy catalogue (feature 73)
+
+Buddy names and artwork are admin-managed catalogue data, not child input. Character Creation
+(`#/create`) no longer shows a name field: it lists only **active** avatars from `getActiveAvatars()`
+(in configured order), previews the selected catalogue art, and posts that avatar's English
+catalogue name in the compatibility `characterName` field. The worker still stores that field on
+the profile for backward compatibility, but buddy display names are resolved everywhere from the
+catalogue with `buddyDisplayName(avatar, locale)` (localized name, other-language fallback, then id).
+
+- `getAvatarSet()` returns every catalogue entry including archived buddies so an existing owner's
+  current/collected buddy still resolves its name and art; `getActiveAvatars()` filters
+  `archivedAt === null` for Creation and the Legendary picker.
+- Home, My Buddy and the collection ignore legacy `buddies.name` and `profile.characterName` for
+  buddy labels; `AvatarPortrait` / `AvatarStage` use `assetSrc`, which passes absolute
+  `http(s)` stage URLs through and resolves bundled relative paths with `./`, falling back to a
+  localized initial tile when a stage is missing or fails to load.
+- No child screen edits a buddy name. The separate user nickname is feature 76: `profiles.nickname`
+  is edited only in Profile → User Info and is never written to buddy rows or catalogue names.
+
 ## Profile, avatar, and role
 
-`GET /v1/me` carries `email`, `profile.role`, and `profile.userAvatarKey`. The page shows the
-name and photo; role and email are server-owned and are never rendered.
+`GET /v1/me` carries `email`, `profile.role`, `profile.userAvatarKey`, and the user's
+`profile.nickname` (mirrored by `profile.name`). The page shows the nickname and photo; role and
+email are server-owned and are never rendered.
+
+**Nickname (feature 76).** `Profile.nickname` (falling back to `Profile.name`) is the child's own
+display name and is used everywhere the child app shows the current user: Home's
+`home.welcomeBack` greeting, the sidebar mini-profile name, the `ProfileLink` chip, and every
+`avatarInitials(profile.name)` fallback. The Account row continues to show
+`auth.signedInAs` with `auth.displayName` (the Microsoft sign-in name). On Character Creation the
+screen validates `auth.displayName` with `validateCharacterName` and passes it as
+`buildNewProfile({ nickname })`; the pure builder trims/validates it and falls back to
+`defaultNickname(locale)` (`Friend` / `朋友`) when absent or invalid. `ApiProgressProvider`
+includes `nickname` in the create payload and `toProfilePatch` forwards `nickname` to
+`PATCH /v1/me/profile`.
 
 **Profile link.** `AppShell` renders the top-right identity chip as a link to the Profile page
-(`#/settings`) on every route except Home and the four main pages — Practice hub (`session-hub`),
-My Words (`words`), My Buddy (`character`) and Profile (`settings`) — plus dictation detail
+(`#/settings`) on every route except Home and the five main pages — Practice hub (`session-hub`),
+My Words (`words`), Shop (`shop`), My Buddy (`character`) and Profile (`settings`) — plus dictation detail
 (feature 71), where `hidesProfileChip` in `src/page/shell/chrome.ts` omits the shell chip. On
 desktop the empty `.shell-topbar-quiet` bar collapses so those pages show no blank row; the brand
 row remains on compact widths. Every other route (session family, word detail, etc.) keeps the
@@ -153,21 +198,35 @@ replaces them with the canonical Profile hash; `#/dictations/:id` stays a detail
 for `dictation-detail`; the detail page adds a top-left back button to
 `#/settings?tab=dictations` separate from its Delete action.
 
-The Profile title block, `UpdateStatusSlot` and the tab strip are wrapped in `.settings-sticky`
+`UpdateStatusSlot` and the tab strip are wrapped in `.settings-sticky`
 (`position: sticky; top: 0` with an opaque background and `z-index: 15`), so they stay visible
 while the active tab panel scrolls on desktop and phone; the slot renders nothing when empty.
-`AppShell` marks the settings route with `content-settings`, which removes the content slot's
-vertical auto margin and top padding, hides the mobile brand row, and disables the screen-in
-animation there, so the sticky block stays at the same top position across tab switches and
-short/long tabs.
+Feature 76 removes the visible `.settings-head` eyebrow/title block (and the
+`settings.eyebrow`/`settings.heading` locale keys); the shell's sr-only `h1` still uses
+`common.screen.settings`. `AppShell` marks the settings route with `content-settings`, which
+removes the content slot's vertical auto margin and top padding, hides the mobile brand row, and
+disables the screen-in animation there, so the sticky block stays at the same top position across
+tab switches and short/long tabs.
 
 - **User Info:** one labelled two-column grid (`.settings-table` with `role="table"/"row"/
-  "rowheader"/"cell"`) replaces the old cards. Rows are Profile photo, Language, Topic and
-  Account, with preview/Choose/Change/Remove auto-saved photo controls, language toggle, the
-  current topic line with its inline **Change** button on the same line (the picker returns to
-  `#/settings?tab=user`), signed-in name, privacy link and sign-out modal. Helper hints are small
-  text in each row value; rows stack on narrow screens. Left-column row labels are 18px and
-  vertically centred with the row value.
+  "rowheader"/"cell"`) replaces the old cards. Rows are **Nickname**, Profile photo, Language,
+  Topic and Account, with preview/Choose/Change/Remove auto-saved photo controls, language
+  toggle, the current topic line with its inline **Change** button on the same line (the picker
+  returns to `#/settings?tab=user`), signed-in name, privacy link and sign-out modal. Helper
+  hints are small text in each row value; rows stack on narrow screens. Left-column row labels
+  are 18px, vertically centred with the row value and right-aligned in the two-column layout
+  (`justify-content: flex-end; text-align: right`), reverting to left alignment in the stacked
+  `@media (max-width: 650px)` layout.
+- **Nickname row (feature 76):** first row above Profile photo, labelled with
+  `settings.nickname` and an inline `.settings-nickname-input` plus Save button. The screen
+  keeps local `nickname` state initialised from `profile.nickname ?? profile.name` and reset on
+  `profile.id` change. `validateCharacterName` drives inline `settings.nicknameError`; Save is
+  disabled while unchanged, saving or invalid. A successful submit calls
+  `progressProvider.updateProfile(profile.id, { nickname })`, then
+  `onProfileUpdated({ ...profile, name: value, nickname: value })` so all current-user
+  surfaces update immediately, and shows `settings.nicknameSaved` status for 3 seconds. Server
+  failures keep the typed value and show `settings.nicknameSaveError` inline. The Account row
+  still shows `auth.displayName`.
 - **Dictations / Challenges:** `DictationHistory` and `ChallengeHistory`
   (`src/page/components/`) embed the owner histories with no visible three-line header; the
   standalone list screens are removed. `ApiProgressProvider.listDictations`/`listChallenges` send
@@ -184,23 +243,31 @@ short/long tabs.
 - **Badges:** `BadgeShelf` renders only earned badges via `earnedBadgeGroups` (feature 71): medal
   categories with at least one earned medal and trophies for completed topics only, with no
   header; zero earned badges shows `badges.empty`. The old Badges title link and `BadgesScreen`
-  are removed.
+  are removed. Feature 74 layers admin overrides from `getBadgeOverrides()` over the defaults:
+  `badgeCopy` / `badgeCopyForId` prefer complete bilingual override copy (including archived
+  trophies), otherwise keep the existing i18n/template copy; `badgeImageUrlForId` renders an
+  uploaded image with `object-fit: contain` in `BadgeShelf` tiles and `NewBadgeStrip`, falling
+  back to the existing 🏅/🏆 mark when absent or on image error. Earned-only filtering, category
+  order and badge order are unchanged.
 - **About:** About card/versions/licence plus `LegacyImportCard`. `UpdateStatusSlot` stays above
   the tabs inside the sticky region.
 
 Feature 57 removed the buddy name and avatar controls from Profile: the buddy can only change
 through reaching Legendary and selecting an uncollected avatar on My Buddy. `PATCH /v1/me/profile`
-accepts only `currentTopicId` and `locale`; `characterName` and `avatar` are unknown fields.
+accepts only `currentTopicId`, `locale` and (feature 76) `nickname`; `characterName` and `avatar`
+are unknown fields.
 
 Multipart requests deliberately omit `Content-Type`: the browser sets the boundary. The API
 client's one `401` refresh-retry applies to them like any other request.
 
 ## My Buddy: feeding and collection (feature 57)
 
-`GET /v1/me` carries `profile.buddyFedXp` and `profile.buddies` (`avatarId`, optional custom
-`name`, `fedXp`, `createdAt`, `legendaryAt`); `profile.xp` is the unspent wallet and `avatar` is
-the current buddy. Stage and progress on Home/My Buddy derive from the current buddy's fed XP
-with the existing `config.stages` thresholds (`buddyGrowth` in `src/shared/buddy.ts`).
+`GET /v1/me` carries `profile.buddyFedXp` and `profile.buddies` (`avatarId`, legacy `name` now
+always null, `fedXp`, `createdAt`, `legendaryAt`); `profile.xp` is the unspent wallet and `avatar`
+is the current buddy. Stage and progress on Home/My Buddy derive from the current buddy's fed XP
+with the existing `config.stages` thresholds (`buddyGrowth` in `src/shared/buddy.ts`). Buddy
+display names are the catalogue's localized names (feature 73); legacy per-child custom names are
+cleared/ignored.
 
 - **Feeding:** My Buddy shows `feedXp / target` (Egg x/50, Hatchling x/300, Juvenile x/900, Adult
   x/2000, Legendary 2000/2000), the wallet and a **Feed** button. One click calls
@@ -208,11 +275,12 @@ with the existing `config.stages` thresholds (`buddyGrowth` in `src/shared/buddy
   `min(target − fedXp, wallet)`; the button is disabled when the wallet is empty or Legendary.
   The server sets `legendary_at` at 2,000 and records `stage.up`.
 - **Collection:** `collectionBuddies(profile.buddies)` lists Legendary buddies view-only with
-  their names (custom name or built-in avatar name) out of 8.
+  their catalogue names; an owned archived buddy keeps rendering from the full catalogue.
 - **Select new buddy:** when the current buddy is Legendary and `uncollectedAvatarIds(...)` is
-  non-empty, the picker offers only avatars with no buddy row. Choosing one calls
-  `progressProvider.selectBuddy(avatarId)` → `POST /v1/me/buddy/select`; the new buddy starts at
-  Egg with `name: null` (built-in name), fresh dormancy clock and becomes current.
+  non-empty, the picker offers only **active** avatars with no buddy row (archived buddies are
+  never newly selectable). Choosing one calls `progressProvider.selectBuddy(avatarId)` →
+  `POST /v1/me/buddy/select`; the new buddy starts at Egg with `name: null` (catalogue name),
+  fresh dormancy clock and becomes current without changing `profile.characterName`.
 
 ## Paper dictation
 
@@ -277,21 +345,22 @@ Feature 53 adds the timed spelling game beside dictation:
 
 | Hash | Screen |
 |---|---|
-| `#/session/challenge` | Rules (60s, +5/-3, 100-base score, read once) and Start |
-| `#/session/challenge/run` | Clock, live score, picture/meaning clue, in-app keyboard and feedback |
-| `#/session/challenge/summary` | Score, correct/incorrect, time played, XP, badges, save state and Done |
+| `#/session/challenge` | Rules (60s, +5/-3, 100-base score, 1000 early finish + time bonus, read once) and Start |
+| `#/session/challenge/run` | Clock, live score + 1000 goal hint, picture/meaning clue, in-app keyboard and feedback |
+| `#/session/challenge/summary` | Final score (including time bonus), correct/incorrect, time played, XP, badges, save state and Done |
 | `#/settings?tab=challenges` | The owner's history embedded in Profile, 5 per page with lazy Load more |
 
 `ChallengeProvider` (`src/page/challenge/`) wraps the three session routes, keyed by
 `profile.id`. It loads `getAllProgress` and `getAllWords`, builds the pool across every topic
 (`challengePool`) and creates the shuffled cycle queue (`createChallengeQueue`). The pure rules live
 in `src/shared/challenge.ts`: the clock deltas (`CHALLENGE_START_SECONDS`,
-`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), the feature 66 score
+`challengeDeltaSeconds`, `challengeRemainingSeconds`, `challengeEnded`), the feature 66/75 score
 constants/helpers (`CHALLENGE_SCORE_BASE = 100`, `CHALLENGE_SCORE_CORRECT = 10`,
-`CHALLENGE_SCORE_INCORRECT = 5`, `challengeScore`, `challengeResultScore`),
-`formatChallengeClock`, `gradeChallengeAnswer`, `buildChallengeResult`,
-`challengeDurationSeconds`, and the keyset cursor. The shared spelling-input helpers live in
-`src/shared/spellingInput.ts` (`appendSpellingLetter`, `removeSpellingLetter`,
+`CHALLENGE_SCORE_INCORRECT = 5`, `CHALLENGE_SCORE_LIMIT = 1000`, `challengeScore`,
+`challengeScoreLimitReached`, `challengeTotalClockSeconds`, `challengeTimeBonus`,
+`challengeResultScore`), `formatChallengeClock`, `gradeChallengeAnswer`,
+`buildChallengeResult`, `challengeDurationSeconds`, and the keyset cursor. The shared spelling-input
+helpers live in `src/shared/spellingInput.ts` (`appendSpellingLetter`, `removeSpellingLetter`,
 `spellingTypedLetter`); `challenge.ts` re-exports them under its feature 54 names.
 
 The landing wraps Start challenge and Back to practice in one no-wrap `.challenge-actions` row.
@@ -303,10 +372,14 @@ Pointer presses on the keys keep focus on the field; `useSpellingKeys`
 (Ctrl/Meta/Alt are ignored). The keyboard labels are `common.keyboardLabel` and
 `common.backspace`; the confirm key's label comes from the screen. The run HUD shows the live
 `challengeScore(correctCount, incorrectCount)` (starting at 100, +10 correct, −5 incorrect, floor
-0) beside the clock; `ChallengeSummaryScreen` and each `ChallengeHistory` row use
-`challengeResultScore` so a zero-answer timeout shows 0 while the live HUD still starts at 100.
-The score is computed from counts only — no API/schema/commit field or persisted column — so old
-history rows also show their calculated score.
+0) with the 1000 goal hint beside the clock. `ChallengeSummaryScreen` and each `ChallengeHistory`
+row pass stored duration to `challengeResultScore` so a zero-answer timeout shows 0, a below-limit
+run keeps its live score, and a run that reached or crossed 1000 adds the leftover whole-second
+time bonus (1:1, possibly above 1000). In `ChallengeProvider.submit`, after an accepted answer
+updates the counts and deadline, `challengeScoreLimitReached(...)` finishes the run immediately
+before another word is loaded; the existing phase/deadline guards prevent double finish. The
+score is computed from counts plus duration only — no API/schema/commit field or persisted column
+— so old history rows also show their calculated score.
 
 ## Topic Exam part keyboard
 
@@ -360,13 +433,13 @@ by +5s or -3s, the counts and feedback line update, and the next word loads imme
 feedback shows the outcome and the correct spelling for 1.5s. Feedback shows the **previous** word's
 spelling, never the current word's.
 
-At the deadline the provider builds a normal `SessionResult` with `kind: "challenge"` through
-`buildChallengeResult`, turns it into the standard payload with `buildSessionCommit`, adds the
-`challenge` block, and saves once through `ProgressProvider.saveChallenge`. A run with zero
-submitted answers sends a history-only payload with the profile values unchanged, so the Worker
-stores only the session and history rows. The summary auto-saves, retries with the same id, shows
-`NewBadgeStrip`, and enables Done only after the save succeeds. The leave guard and `beforeunload`
-prompt cover the run and an unsaved summary.
+At the deadline **or** when the score limit is reached, the provider builds a normal `SessionResult`
+with `kind: "challenge"` through `buildChallengeResult`, turns it into the standard payload with
+`buildSessionCommit`, adds the `challenge` block, and saves once through
+`ProgressProvider.saveChallenge`. A run with zero submitted answers sends a history-only payload
+with the profile values unchanged, so the Worker stores only the session and history rows. The
+summary auto-saves, retries with the same id, shows `NewBadgeStrip`, and enables Done only after
+the save succeeds. The leave guard and `beforeunload` prompt cover the run and an unsaved summary.
 
 ## Daily sessions (feature 67)
 

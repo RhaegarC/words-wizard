@@ -1,4 +1,7 @@
-import { validateCharacterName } from "../shared/characterName"
+import {
+  defaultNickname,
+  validateCharacterName,
+} from "../shared/characterName"
 import type { CareAction, CreateProfileInput, ProfilePatchInput } from "../shared/me"
 import { CARE_ACTIONS } from "../shared/me"
 import { METRIC_NAME_VALUES } from "../shared/metrics"
@@ -60,6 +63,7 @@ export type ProfileInputIssue =
   | "unknown-field"
   | "empty-patch"
   | "name-invalid"
+  | "nickname-invalid"
   | "avatar-invalid"
   | "topic-invalid"
   | "locale-invalid"
@@ -69,19 +73,21 @@ export type Parsed<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly issues: readonly ProfileInputIssue[] }
 
-export interface CreateProfileValue extends CreateProfileInput {
+export type CreateProfileValue = Omit<CreateProfileInput, "nickname"> & {
+  readonly nickname: string
   readonly now: number
 }
 
 const CREATE_FIELDS = new Set([
   "characterName",
+  "nickname",
   "avatar",
   "currentTopicId",
   "locale",
   "now",
 ])
 
-const PATCH_FIELDS = new Set(["currentTopicId", "locale"])
+const PATCH_FIELDS = new Set(["currentTopicId", "locale", "nickname"])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -146,6 +152,18 @@ export function parseCreateProfile(
   add(topicIssue(body))
   add(localeIssue(body))
 
+  let nickname = defaultNickname(body.locale === "zh" ? "zh" : "en")
+  const rawNickname = body.nickname
+  if (rawNickname !== undefined && rawNickname !== null) {
+    if (typeof rawNickname !== "string") {
+      add("nickname-invalid")
+    } else if (rawNickname.trim() !== "") {
+      const checked = validateCharacterName(rawNickname)
+      if (checked.ok) nickname = checked.value
+      else add("nickname-invalid")
+    }
+  }
+
   // The client's clock is trusted only inside a day of the server's.
   const now = body.now
   if (
@@ -162,6 +180,7 @@ export function parseCreateProfile(
     ok: true,
     value: {
       characterName: (body.characterName as string).trim(),
+      nickname,
       avatar: (body.avatar as string).trim(),
       currentTopicId:
         body.currentTopicId === null || body.currentTopicId === undefined
@@ -190,6 +209,17 @@ export function parseProfilePatch(body: unknown): Parsed<ProfilePatchInput> {
   // Fixed field order keeps the issue list stable regardless of key order.
   if ("currentTopicId" in body) add(topicIssue(body))
   if ("locale" in body) add(localeIssue(body))
+  let nickname: string | undefined
+  if ("nickname" in body) {
+    const raw = body.nickname
+    if (typeof raw !== "string") {
+      add("nickname-invalid")
+    } else {
+      const checked = validateCharacterName(raw)
+      if (checked.ok) nickname = checked.value
+      else add("nickname-invalid")
+    }
+  }
 
   if (issues.length > 0) return { ok: false, issues }
 
@@ -202,6 +232,7 @@ export function parseProfilePatch(body: unknown): Parsed<ProfilePatchInput> {
   if ("locale" in body) {
     value.locale = body.locale as Locale
   }
+  if (nickname !== undefined) value.nickname = nickname
 
   return { ok: true, value }
 }

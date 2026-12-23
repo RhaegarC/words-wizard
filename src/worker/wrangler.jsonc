@@ -40,6 +40,21 @@
     {
       "binding": "DICTATION_PHOTOS",
       "bucket_name": "words-wizard-dictation-photos"
+    },
+    // Shop card images (feature 72). Public through the Worker's immutable route.
+    {
+      "binding": "SHOP_IMAGES",
+      "bucket_name": "words-wizard-shop-images"
+    },
+    // Buddy stage images (feature 73). Public through the Worker's immutable route.
+    {
+      "binding": "BUDDY_IMAGES",
+      "bucket_name": "words-wizard-buddy-images"
+    },
+    // Badge images (feature 74). Public through the Worker's immutable route.
+    {
+      "binding": "BADGE_IMAGES",
+      "bucket_name": "words-wizard-badge-images"
     }
   ],
   "routes": [{ "pattern": "wordsapi.nioh.uk", "custom_domain": true }]

@@ -53,8 +53,8 @@ locale                   // 'en' | 'zh'
 ```
 
 `buddies` holds one row per buddy the child has started: `(user_id, avatar_id)` key,
-optional custom `name` (null = the avatar's built-in name), `fed_xp`, `created_at` and
-`legendary_at`.
+legacy `name` (always null after feature 73; catalogue names are authoritative), `fed_xp`,
+`created_at` and `legendary_at`.
 
 No stored `characterStage` or `vitality`.
 
@@ -73,20 +73,38 @@ No stored `characterStage` or `vitality`.
 - Reaching 2,000 fed XP marks the buddy **Legendary** and records `legendary_at`.
 - No separate level system. Between stages, the child sees a filling progress bar.
 - The chosen avatar is the character's identity; stage is a growth layer on top of it.
-  Each stage currently shows the same bundled portrait because no stage art exists.
+  Each of the five stages resolves its own admin-managed image (feature 73), falling back to
+  the bundled path or a coloured initial tile when an image is missing or fails.
+
+**Buddy catalogue (feature 73):**
+
+- Teachers/admins own the buddy catalogue in the portal's **Buddies** section: create, edit,
+  reorder and archive/unarchive buddies, with bilingual names, `color`/`pale` presentation
+  colours and five independent stage images (`egg`, `hatchling`, `juvenile`, `adult`,
+  `legendary`) uploaded to the `BUDDY_IMAGES` R2 bucket. Migration `0011_buddy_catalogue` adds
+  `avatars.archived_at` and clears legacy custom buddy names.
+- New buddies start archived/inactive until all five stage images exist; an active buddy
+  requires all five. Archived buddies stay in `/v1/content` so existing owners render their
+  name/art, but Character Creation and Legendary selection offer only active buddies. At least
+  one active buddy is required.
+- The catalogue's localized name (`name`/`nameZh`) is the only buddy name; per-child custom names
+  no longer override it, and child screens do not edit buddy names. `profiles.character_name` no
+  longer drives buddy display; feature 76 stores the child's own editable name separately in
+  `profiles.nickname` and leaves buddy data unchanged.
 
 **Collection and selection (feature 57):**
 
-- Every Legendary buddy joins a view-only **collection** (portrait and name, out of the
-  eight bundled avatars).
-- Once the current buddy is Legendary and an uncollected avatar remains, **Select new
-  buddy** offers only avatars with no buddy row for the child. Choosing one starts a
-  fresh awake Egg buddy (`fed_xp = 0`, a new dormancy clock, the avatar's built-in name)
-  and makes it current; the previous Legendary buddy stays in the collection.
-- Collected avatars cannot be re-selected. When all eight are collected the collection
+- Every Legendary buddy joins a view-only **collection** (portrait and catalogue name; archived
+  buddies already owned stay visible).
+- Once the current buddy is Legendary and an uncollected active avatar remains, **Select new
+  buddy** offers only active avatars with no buddy row for the child; archived buddies are never
+  newly selectable. Choosing one starts a fresh awake Egg buddy (`fed_xp = 0`, a new dormancy
+  clock, the catalogue name) and makes it current without changing the user profile name; the
+  previous Legendary buddy stays in the collection.
+- Collected avatars cannot be re-selected. When every active buddy is collected the collection
   is complete; the last buddy stays current.
-- Initial Character Creation still chooses an avatar and gives the first buddy a name;
-  Profile no longer edits the buddy avatar or name.
+- Character Creation chooses an active avatar only and asks for no buddy name; Profile no
+  longer edits the buddy avatar or name.
 
 **XP sources (quality over frequency):**
 

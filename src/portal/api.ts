@@ -20,6 +20,25 @@ import type {
   DictationPage,
   DictationProfile,
 } from "../shared/dictation"
+import type {
+  BuddyCreateInput,
+  BuddyListResponse,
+  BuddyPatchInput,
+  BuddyReadResponse,
+  BuddyWriteResponse,
+} from "../shared/buddies"
+import type {
+  BadgeCopyInput,
+  BadgeListResponse,
+  BadgeReadResponse,
+  BadgeWriteResponse,
+} from "../shared/badgeContent"
+import type { StageId } from "../shared/types"
+import type {
+  ShopItem,
+  ShopItemInput,
+  ShopItemPatch,
+} from "../shared/shop"
 
 /**
  * The admin API client. A non-2xx response is an error the screen acts on:
@@ -152,6 +171,68 @@ export interface AdminApi {
   ): Promise<DictationPage>
   getChildDictation(oid: string, id: string): Promise<DictationDetail>
   getChildDictationPhoto(oid: string, id: string): Promise<Blob>
+
+  /** Feature 72: admin shop item catalogue and images. */
+  listShopItems(): Promise<{ items: ShopItem[] }>
+  getShopItem(itemId: string): Promise<{ item: ShopItem }>
+  createShopItem(input: ShopItemInput): Promise<{ item: ShopItem }>
+  updateShopItem(
+    itemId: string,
+    patch: ShopItemPatch,
+  ): Promise<{ item: ShopItem }>
+  uploadShopItemImage(itemId: string, file: Blob): Promise<{ item: ShopItem }>
+  removeShopItemImage(itemId: string): Promise<{ item: ShopItem }>
+
+  /** Feature 73: admin buddy catalogue and stage images. */
+  listBuddies(): Promise<BuddyListResponse>
+  getBuddy(buddyId: string): Promise<BuddyReadResponse>
+  createBuddy(
+    input: BuddyCreateInput,
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+  updateBuddy(
+    buddyId: string,
+    input: BuddyPatchInput,
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+  orderBuddies(
+    ids: readonly string[],
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+  setBuddyArchived(
+    buddyId: string,
+    archived: boolean,
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+  uploadBuddyStageImage(
+    buddyId: string,
+    stage: StageId,
+    file: Blob,
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+  removeBuddyStageImage(
+    buddyId: string,
+    stage: StageId,
+    contentVersion: string,
+  ): Promise<BuddyWriteResponse>
+
+  /** Feature 74: admin badge content/image overrides. */
+  listBadges(): Promise<BadgeListResponse>
+  getBadge(badgeId: string): Promise<BadgeReadResponse>
+  updateBadgeCopy(
+    badgeId: string,
+    copy: BadgeCopyInput | null,
+    contentVersion: string,
+  ): Promise<BadgeWriteResponse>
+  uploadBadgeImage(
+    badgeId: string,
+    file: Blob,
+    contentVersion: string,
+  ): Promise<BadgeWriteResponse>
+  removeBadgeImage(
+    badgeId: string,
+    contentVersion: string,
+  ): Promise<BadgeWriteResponse>
 }
 
 interface ErrorPayload {
@@ -244,6 +325,21 @@ export function createAdminApi(
       path,
       jsonInit(method, body, contentVersion),
     )
+
+  const shopWrite = <T>(
+    path: string,
+    method: string,
+    body?: unknown,
+  ): Promise<T> =>
+    send<T>(request, apiBaseUrl, token, path, {
+      method,
+      ...(body === undefined
+        ? {}
+        : {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+    })
 
   const blob = async (path: string, fallback: string): Promise<Blob> => {
     let response: Response
@@ -404,6 +500,137 @@ export function createAdminApi(
     getChildDictationPhoto: (oid, id) =>
       photo(
         `/v1/admin/profiles/${encodeURIComponent(oid)}/dictations/${encodeURIComponent(id)}/photo`,
+      ),
+
+    listShopItems: () => get<{ items: ShopItem[] }>("/v1/admin/shop/items"),
+    getShopItem: (itemId) =>
+      get<{ item: ShopItem }>(
+        `/v1/admin/shop/items/${encodeURIComponent(itemId)}`,
+      ),
+    createShopItem: (input) =>
+      shopWrite<{ item: ShopItem }>("/v1/admin/shop/items", "POST", input),
+    updateShopItem: (itemId, patch) =>
+      shopWrite<{ item: ShopItem }>(
+        `/v1/admin/shop/items/${encodeURIComponent(itemId)}`,
+        "PATCH",
+        patch,
+      ),
+    uploadShopItemImage: (itemId, file) => {
+      const body = new FormData()
+      body.append("file", file)
+      return send<{ item: ShopItem }>(
+        request,
+        apiBaseUrl,
+        token,
+        `/v1/admin/shop/items/${encodeURIComponent(itemId)}/image`,
+        { method: "POST", body },
+      )
+    },
+    removeShopItemImage: (itemId) =>
+      shopWrite<{ item: ShopItem }>(
+        `/v1/admin/shop/items/${encodeURIComponent(itemId)}/image`,
+        "DELETE",
+      ),
+
+    listBuddies: () => get<BuddyListResponse>("/v1/admin/buddies"),
+    getBuddy: (buddyId) =>
+      get<BuddyReadResponse>(
+        `/v1/admin/buddies/${encodeURIComponent(buddyId)}`,
+      ),
+    createBuddy: (input, contentVersion) =>
+      write<BuddyWriteResponse>("/v1/admin/buddies", "POST", input, contentVersion),
+    updateBuddy: (buddyId, input, contentVersion) =>
+      write<BuddyWriteResponse>(
+        `/v1/admin/buddies/${encodeURIComponent(buddyId)}`,
+        "PATCH",
+        input,
+        contentVersion,
+      ),
+    orderBuddies: (ids, contentVersion) =>
+      write<BuddyWriteResponse>(
+        "/v1/admin/buddies/order",
+        "PUT",
+        { ids: [...ids] },
+        contentVersion,
+      ),
+    setBuddyArchived: (buddyId, archived, contentVersion) =>
+      write<BuddyWriteResponse>(
+        `/v1/admin/buddies/${encodeURIComponent(buddyId)}/${archived ? "archive" : "restore"}`,
+        "POST",
+        {},
+        contentVersion,
+      ),
+    uploadBuddyStageImage: (buddyId, stage, file, contentVersion) => {
+      const body = new FormData()
+      body.append("file", file)
+
+      return send<BuddyWriteResponse>(
+        request,
+        apiBaseUrl,
+        token,
+        `/v1/admin/buddies/${encodeURIComponent(buddyId)}/stages/${encodeURIComponent(stage)}/image`,
+        {
+          method: "POST",
+          headers: { "If-Match": `"${contentVersion}"` },
+          body,
+        },
+      )
+    },
+    removeBuddyStageImage: (buddyId, stage, contentVersion) =>
+      send<BuddyWriteResponse>(
+        request,
+        apiBaseUrl,
+        token,
+        `/v1/admin/buddies/${encodeURIComponent(buddyId)}/stages/${encodeURIComponent(stage)}/image`,
+        {
+          method: "DELETE",
+          headers: { "If-Match": `"${contentVersion}"` },
+        },
+      ),
+
+    listBadges: () => get<BadgeListResponse>("/v1/admin/badges"),
+    getBadge: (badgeId) =>
+      get<BadgeReadResponse>(
+        `/v1/admin/badges/${encodeURIComponent(badgeId)}`,
+      ),
+    updateBadgeCopy: (badgeId, copy, contentVersion) =>
+      write<BadgeWriteResponse>(
+        `/v1/admin/badges/${encodeURIComponent(badgeId)}`,
+        "PATCH",
+        copy ?? {
+          nameEn: "",
+          nameZh: "",
+          descriptionEn: "",
+          descriptionZh: "",
+        },
+        contentVersion,
+      ),
+    uploadBadgeImage: (badgeId, file, contentVersion) => {
+      const body = new FormData()
+      body.append("file", file)
+
+      return send<BadgeWriteResponse>(
+        request,
+        apiBaseUrl,
+        token,
+        `/v1/admin/badges/${encodeURIComponent(badgeId)}/image`,
+        {
+          method: "POST",
+          headers: { "If-Match": `"${contentVersion}"` },
+          body,
+        },
+      )
+    },
+    removeBadgeImage: (badgeId, contentVersion) =>
+      send<BadgeWriteResponse>(
+        request,
+        apiBaseUrl,
+        token,
+        `/v1/admin/badges/${encodeURIComponent(badgeId)}/image`,
+        {
+          method: "DELETE",
+          headers: { "If-Match": `"${contentVersion}"` },
+        },
       ),
   }
 }

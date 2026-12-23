@@ -130,6 +130,8 @@ export const avatars = sqliteTable("avatars", {
   color: text("color").notNull(),
   pale: text("pale").notNull(),
   sortOrder: integer("sort_order").notNull(),
+  /** Feature 73: null is active/selectable; a timestamp is inactive/archived. */
+  archivedAt: integer("archived_at"),
 })
 
 export const avatarStages = sqliteTable(
@@ -142,6 +144,26 @@ export const avatarStages = sqliteTable(
     file: text("file").notNull(),
   },
   (table) => [primaryKey({ columns: [table.avatarId, table.stage] })],
+)
+
+/** Feature 74: optional admin-managed copy/image overrides for fixed badges. */
+export const badgeContent = sqliteTable(
+  "badge_content",
+  {
+    badgeId: text("badge_id").primaryKey(),
+    nameEn: text("name_en"),
+    nameZh: text("name_zh"),
+    descriptionEn: text("description_en"),
+    descriptionZh: text("description_zh"),
+    imageUrl: text("image_url"),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    check(
+      "badge_content_copy_complete",
+      sql`(${table.nameEn} IS NULL AND ${table.nameZh} IS NULL AND ${table.descriptionEn} IS NULL AND ${table.descriptionZh} IS NULL) OR (${table.nameEn} IS NOT NULL AND ${table.nameZh} IS NOT NULL AND ${table.descriptionEn} IS NOT NULL AND ${table.descriptionZh} IS NOT NULL AND length(trim(${table.nameEn})) > 0 AND length(trim(${table.nameZh})) > 0 AND length(trim(${table.descriptionEn})) > 0 AND length(trim(${table.descriptionZh})) > 0)`,
+    ),
+  ],
 )
 
 /* ------------------------------------------------------------------------- *
@@ -167,6 +189,8 @@ export const profiles = sqliteTable(
       .primaryKey()
       .references(() => users.oid, { onDelete: "cascade" }),
     characterName: text("character_name").notNull(),
+    /** Feature 76: user-owned nickname; character_name stays compatibility-only. */
+    nickname: text("nickname").notNull().default("Friend"),
     avatar: text("avatar").notNull(),
     currentTopicId: text("current_topic_id").references(() => topics.id),
     xp: integer("xp").notNull(),
@@ -189,10 +213,14 @@ export const profiles = sqliteTable(
       .default("user"),
     /** R2 key of the uploaded photo; null until one exists. */
     userAvatarKey: text("user_avatar_key"),
+    /** Feature 72: separate classroom-reward coins, never the XP wallet. */
+    coins: integer("coins").notNull().default(0),
   },
   (table) => [
     check("profiles_locale", sql`${table.locale} IN ('en', 'zh')`),
     check("profiles_role", sql`${table.role} IN ('user', 'teacher', 'admin')`),
+    check("profiles_coins", sql`${table.coins} >= 0`),
+    check("profiles_nickname", sql`length(trim(${table.nickname})) > 0`),
   ],
 )
 
@@ -452,5 +480,74 @@ export const challengeSessions = sqliteTable(
     check("challenge_correct", sql`${table.correctCount} >= 0`),
     check("challenge_incorrect", sql`${table.incorrectCount} >= 0`),
     check("challenge_duration", sql`${table.durationSeconds} >= 0`),
+  ],
+)
+
+/* ------------------------------------------------------------------------- *
+ * Shop and coins (feature 72)
+ * ------------------------------------------------------------------------- */
+
+/** One coin is awarded once per fully completed UTC+8 daily-task day. */
+export const coinAwards = sqliteTable(
+  "coin_awards",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.oid, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    amount: integer("amount").notNull().default(1),
+    awardedAt: integer("awarded_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.day] }),
+    check("coin_award_amount", sql`${table.amount} = 1`),
+  ],
+)
+
+export const shopItems = sqliteTable(
+  "shop_items",
+  {
+    id: text("id").primaryKey(),
+    titleEn: text("title_en").notNull(),
+    titleZh: text("title_zh").notNull(),
+    descriptionEn: text("description_en").notNull(),
+    descriptionZh: text("description_zh").notNull(),
+    imageUrl: text("image_url"),
+    priceCoins: integer("price_coins").notNull(),
+    stock: integer("stock").notNull(),
+    active: integer("active").notNull().default(1),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    check("shop_items_price", sql`${table.priceCoins} >= 0`),
+    check("shop_items_stock", sql`${table.stock} >= 0`),
+    check("shop_items_active", sql`${table.active} IN (0, 1)`),
+  ],
+)
+
+/** One row per purchase with a snapshot of the purchased item's fields. */
+export const ownedCards = sqliteTable(
+  "owned_cards",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.oid, { onDelete: "cascade" }),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => shopItems.id),
+    titleEn: text("title_en").notNull(),
+    titleZh: text("title_zh").notNull(),
+    descriptionEn: text("description_en").notNull(),
+    descriptionZh: text("description_zh").notNull(),
+    imageUrl: text("image_url"),
+    priceCoins: integer("price_coins").notNull(),
+    purchasedAt: integer("purchased_at").notNull(),
+    usedAt: integer("used_at"),
+  },
+  (table) => [
+    check("owned_cards_price", sql`${table.priceCoins} >= 0`),
+    index("owned_cards_user").on(table.userId, table.purchasedAt),
   ],
 )

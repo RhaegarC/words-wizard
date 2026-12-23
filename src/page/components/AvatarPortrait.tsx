@@ -1,26 +1,29 @@
 import { useState } from "react"
 
 import { assetSrc } from "@shared/content/artwork"
+import { buddyDisplayName } from "@shared/buddies"
 import type { Avatar } from "@shared/content/types"
+import { useLocale } from "../i18n/LocaleProvider"
 
 /**
- * The single portrait a buddy is identified by. The bundled set has one image
- * per character rather than separate stage art, so every stage resolves to the
- * same file. A missing file falls back to the initial on the avatar's pale
- * colour, matching `AvatarStage`.
+ * The single portrait a buddy is identified by. Feature 73 uses the adult
+ * stage when present; a missing file falls back to the localized initial on
+ * the avatar's pale colour, matching `AvatarStage`.
  */
 export function AvatarPortrait({ avatar }: { avatar: Avatar }) {
-  const [failed, setFailed] = useState(false)
+  const { locale } = useLocale()
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const src = assetSrc(avatar.stages.adult)
+  const name = buddyDisplayName(avatar, locale)
 
-  if (failed) {
+  if (src === null || failedSrc === src) {
     return (
       <span
         className="avatar-tile"
         style={{ background: avatar.pale, color: avatar.color }}
         aria-hidden="true"
       >
-        {avatar.name.charAt(0)}
+        {name.charAt(0)}
       </span>
     )
   }
@@ -32,7 +35,7 @@ export function AvatarPortrait({ avatar }: { avatar: Avatar }) {
       alt=""
       aria-hidden="true"
       style={{ background: avatar.pale }}
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
     />
   )
 }

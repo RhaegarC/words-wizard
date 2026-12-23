@@ -1,4 +1,7 @@
 import type { Pack, StageId, Topic, Word } from "../types"
+import type { BadgeContentOverride } from "../badgeContent"
+
+export type { BadgeContentOverride } from "../badgeContent"
 
 export type DatasetKind = "dev" | "final"
 
@@ -16,7 +19,10 @@ export interface Avatar {
   nameZh: string
   color: string
   pale: string
-  stages: Record<StageId, string>
+  /** Feature 73: archived/inactive avatars stay in content for existing owners. */
+  archivedAt: number | null
+  /** Active avatars have all five stages; an inactive draft may be incomplete. */
+  stages: Partial<Record<StageId, string>>
 }
 
 /** Everything `GET /v1/content` serves, in the shape the validator checks. */
@@ -26,6 +32,8 @@ export interface ContentBundle {
   packs: Pack[]
   words: Word[]
   avatars: Avatar[]
+  /** Feature 74: overrides for fixed medals and topic trophies; absent on older caches. */
+  badgeOverrides?: BadgeContentOverride[]
 }
 
 export type ContentIssueCode =
@@ -48,7 +56,13 @@ export type ContentIssueCode =
   | "word-invalid-tags"
   | "image-url"
   | "avatar-count"
+  | "avatar-name"
+  | "avatar-color"
   | "avatar-stage-missing"
+  | "avatar-stage-invalid"
+  | "badge-override-id"
+  | "badge-override-copy"
+  | "badge-override-image"
   | "example-missing-word"
   | "forbidden-term"
   | "abstract-word-missing"

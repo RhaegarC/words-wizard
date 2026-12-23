@@ -20,10 +20,13 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
   return {
     id: "profile-1",
     name: "Mia",
+
+    nickname: "Mia",
     characterName: "Luma",
     avatar: "luma",
     currentTopicId: TOPIC,
     xp: 45,
+    coins: 0,
     createdAt: NOW - 120 * DAY,
     lastPracticeAt: NOW - DAY,
     lastWakeAt: null,
@@ -78,6 +81,7 @@ const AVATAR: Avatar = {
   nameZh: "露玛",
   color: "#7059dc",
   pale: "#eeeafd",
+  archivedAt: null,
   stages: {
     egg: "luma-egg",
     hatchling: "luma-hatchling",

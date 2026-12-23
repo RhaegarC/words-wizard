@@ -94,13 +94,19 @@ export interface BuddyRecord {
 /** PRD §8.3, Mission 2: the id is the Entra `oid`. */
 export interface Profile {
   id: string
+  /** Feature 76: display name shown for the current user (mirrors nickname). */
   name: string
+  /** Feature 76: editable user-owned nickname, separate from buddy names. */
+  nickname: string
+  /** Compatibility field; buddy display names come from the catalogue (feature 73). */
   characterName: string
   avatar: string
   /** Null until the topic picker completes (feature 06). */
   currentTopicId: string | null
   /** Feature 57: the child's unspent XP wallet. */
   xp: number
+  /** Feature 72: separate classroom-reward coin balance. */
+  coins: number
   createdAt: number
   lastPracticeAt: number
   lastWakeAt: number | null

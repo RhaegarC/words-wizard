@@ -124,6 +124,7 @@ function makeAvatars(): Avatar[] {
     nameZh: id,
     color: "#7562df",
     pale: "#ded9ff",
+    archivedAt: null,
     stages: Object.fromEntries(
       STAGE_IDS.map((stage) => [stage, `art/avatars/${id}-${stage}.webp`]),
     ) as Record<StageId, string>,
@@ -436,20 +437,112 @@ describe("validateContent", () => {
     expect(final.every((issue) => issue.severity === "error")).toBe(true)
   })
 
-  it("requires eight avatars", () => {
+  it("accepts a variable avatar count when at least one is active", () => {
     const bundle = makeBundle()
-    bundle.avatars.pop()
+    bundle.avatars = [bundle.avatars[0]]
+
+    expect(codes(bundle)).toEqual([])
+  })
+
+  it("requires at least one active avatar", () => {
+    const bundle = makeBundle()
+    bundle.avatars = bundle.avatars.map((avatar) => ({
+      ...avatar,
+      archivedAt: 1,
+    }))
 
     expect(codes(bundle)).toEqual(["avatar-count"])
   })
 
-  it("requires every avatar stage", () => {
+  it("requires every active avatar stage but allows an incomplete inactive draft", () => {
     const bundle = makeBundle()
-    const stages = bundle.avatars[0].stages as Partial<
-      Record<StageId, string>
-    >
+    const active = bundle.avatars[0]
+    const stages = active.stages as Partial<Record<StageId, string>>
     delete stages.egg
 
     expect(codes(bundle)).toEqual(["avatar-stage-missing"])
+
+    const draft = makeBundle()
+    draft.avatars.push({
+      ...draft.avatars[0],
+      id: "draft",
+      archivedAt: 10,
+      stages: {},
+    })
+    expect(codes(draft)).toEqual([])
+  })
+
+  it("validates avatar names, colours, stage paths and unique ids", () => {
+    const bundle = makeBundle()
+    bundle.avatars[0] = {
+      ...bundle.avatars[0],
+      name: " ",
+      color: "purple",
+      stages: { ...bundle.avatars[0].stages, egg: "javascript:alert(1)" },
+    }
+    expect(codes(bundle)).toEqual([
+      "avatar-name",
+      "avatar-color",
+      "avatar-stage-invalid",
+    ])
+
+    const duplicate = makeBundle()
+    duplicate.avatars.push({ ...duplicate.avatars[0] })
+    expect(codes(duplicate)).toEqual(["duplicate-id"])
+  })
+})
+
+describe("badge content overrides", () => {
+  const override = {
+    badgeId: "collection.bronze",
+    nameEn: "Star Reader",
+    nameZh: "阅读之星",
+    descriptionEn: "Read 10 words.",
+    descriptionZh: "读 10 个单词。",
+    imageUrl: "https://api.test/v1/badge-images/collection.bronze/a.png",
+    updatedAt: 1,
+  }
+
+  it("accepts complete overrides for medals and topic trophies", () => {
+    const bundle = makeBundle()
+    bundle.badgeOverrides = [
+      override,
+      {
+        ...override,
+        badgeId: "topic.topic-a",
+        nameEn: "Forest Champion",
+        nameZh: "森林冠军",
+      },
+      {
+        ...override,
+        badgeId: "topic.gone",
+        nameEn: null,
+        nameZh: null,
+        descriptionEn: null,
+        descriptionZh: null,
+        imageUrl: null,
+      },
+    ]
+
+    expect(codes(bundle)).toEqual([])
+  })
+
+  it("rejects unknown ids, duplicates, incomplete copy and invalid image URLs", () => {
+    const bundle = makeBundle()
+    bundle.badgeOverrides = [
+      { ...override, badgeId: "collection.platinum" },
+      { ...override, nameZh: null },
+      { ...override, badgeId: "topic.topic-a", imageUrl: "ftp://bad/badge.png" },
+    ]
+
+    expect(codes(bundle)).toEqual([
+      "badge-override-id",
+      "badge-override-copy",
+      "badge-override-image",
+    ])
+
+    const duplicate = makeBundle()
+    duplicate.badgeOverrides = [override, { ...override }]
+    expect(codes(duplicate)).toEqual(["duplicate-id"])
   })
 })

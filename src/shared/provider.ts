@@ -20,6 +20,7 @@ import type {
   DictationSaveInput,
 } from "./dictation"
 import type { DailyTasks } from "./dailyTasks"
+import type { ShopState } from "./shop"
 
 /** A profile as created by feature 06; the API fixes the id from the token. */
 export type NewProfile = Omit<Profile, "id">
@@ -29,7 +30,7 @@ export type NewProfile = Omit<Profile, "id">
  * fixed, and the daily-task streak is server-owned (feature 60).
  */
 export type ProfilePatch = Partial<
-  Omit<Profile, "id" | "createdAt" | "streakCount" | "bestStreak">
+  Omit<Profile, "id" | "createdAt" | "streakCount" | "bestStreak" | "coins">
 >
 
 /** One word introduced in one pack, as the commit writes it. */
@@ -111,6 +112,12 @@ export interface ProgressProvider {
   listChallenges(before?: string | null): Promise<ChallengePage>
   /** Feature 59: today's derived daily tasks on the Worker's UTC+8 day. */
   getDailyTasks(): Promise<DailyTasks>
+  /** Feature 72: active shop items, coin balance and owned cards. */
+  getShop(): Promise<ShopState>
+  /** Feature 72: buy one card instance atomically; returns the updated state. */
+  purchaseShopItem(itemId: string): Promise<ShopState>
+  /** Feature 72: mark one owned card Used; returns the updated state. */
+  useOwnedCard(cardId: string): Promise<ShopState>
   /** Best-effort counter write; a failure is not surfaced to the child. */
   incrementMetric(
     profileId: string,

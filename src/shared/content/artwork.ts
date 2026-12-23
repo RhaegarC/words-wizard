@@ -21,7 +21,17 @@ export function resolveArtwork(word: Word): ResolvedArtwork {
   }
 }
 
-/** Bundled avatar art stays relative so the build also works from a sub-path. */
-export function assetSrc(file: string): string {
-  return file.startsWith("./") || file.startsWith("/") ? file : `./${file}`
+/**
+ * Bundled avatar art stays relative so the build also works from a sub-path.
+ * Feature 73 adds admin-uploaded absolute http(s) URLs, which pass through
+ * unchanged; a missing stage resolves to null so the caller shows a placeholder.
+ */
+export function assetSrc(file: string | null | undefined): string | null {
+  if (file === null || file === undefined) return null
+
+  const trimmed = file.trim()
+  if (trimmed === "") return null
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  if (trimmed.startsWith("./") || trimmed.startsWith("/")) return trimmed
+  return `./${trimmed}`
 }

@@ -1,5 +1,12 @@
 import { STAGE_IDS, type Word } from "../types"
 import {
+  BADGE_DESCRIPTION_MAX,
+  BADGE_NAME_MAX,
+  hasBadgeCopyOverride,
+  isValidBadgeIdShape,
+  isValidBadgeImageUrl,
+} from "../badgeContent"
+import {
   headwordKey,
   isPhraseHeadword,
   isValidHeadword,
@@ -20,8 +27,6 @@ export interface ValidateOptions {
   allowlist?: readonly string[]
 }
 
-const REQUIRED_AVATARS = 8
-
 const WORD_TEXT_FIELDS = [
   "text",
   "phonetic",
@@ -34,6 +39,13 @@ const WORD_TEXT_FIELDS = [
 
 /** `http(s)://…` with a host and no whitespace. */
 const ABSOLUTE_URL = /^https?:\/\/[^\s/]+(\/\S*)?$/i
+const BUDDY_COLOR = /^#[0-9a-fA-F]{6}$/
+const STAGE_FILE = /^(?:https?:\/\/[^\s/]+(?:\/\S*)?|[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*)$/i
+
+function isValidStageFile(file: string): boolean {
+  if (!STAGE_FILE.test(file)) return false
+  return !file.split(/[/?#]/).some((part) => part === "." || part === "..")
+}
 
 /**
  * Check a bundle against the content contract (features 04, 17, and 22).
@@ -89,6 +101,7 @@ export function validateContent(
     ["topics", bundle.topics],
     ["packs", bundle.packs],
     ["words", bundle.words],
+    ["avatars", bundle.avatars],
   ] as const) {
     for (const id of findDuplicates(items)) {
       error("duplicate-id", file, id, `Duplicate id "${id}" in ${file}.`)
@@ -391,26 +404,122 @@ export function validateContent(
     }
   }
 
-  // Avatar shape: one identity per buddy, every stage present.
-  if (bundle.avatars.length !== REQUIRED_AVATARS) {
+  // Avatar catalogue: variable size, but at least one active buddy; every
+  // active buddy needs all five stage images. Inactive draft buddies may be
+  // incomplete until an admin uploads their stages.
+  if (!bundle.avatars.some((avatar) => avatar.archivedAt === null)) {
     error(
       "avatar-count",
       "avatars",
       "",
-      `Expected ${REQUIRED_AVATARS} avatars, found ${bundle.avatars.length}.`,
+      "At least one active avatar is required.",
     )
   }
 
   for (const avatar of bundle.avatars) {
+    if (avatar.name.trim() === "" || avatar.nameZh.trim() === "") {
+      error(
+        "avatar-name",
+        "avatars",
+        avatar.id,
+        `Avatar "${avatar.id}" needs both English and Chinese names.`,
+      )
+    }
+
+    if (!BUDDY_COLOR.test(avatar.color) || !BUDDY_COLOR.test(avatar.pale)) {
+      error(
+        "avatar-color",
+        "avatars",
+        avatar.id,
+        `Avatar "${avatar.id}" needs valid hex colours.`,
+      )
+    }
+
     for (const stage of STAGE_IDS) {
-      if (!avatar.stages[stage]) {
+      const file = avatar.stages[stage]
+      if (file === undefined || file.trim() === "") {
+        if (avatar.archivedAt === null) {
+          error(
+            "avatar-stage-missing",
+            "avatars",
+            avatar.id,
+            `Avatar "${avatar.id}" is missing stage "${stage}".`,
+          )
+        }
+        continue
+      }
+
+      if (!isValidStageFile(file.trim())) {
         error(
-          "avatar-stage-missing",
+          "avatar-stage-invalid",
           "avatars",
           avatar.id,
-          `Avatar "${avatar.id}" is missing stage "${stage}".`,
+          `Avatar "${avatar.id}" stage "${stage}" is not a bundled path or http(s) URL.`,
         )
       }
+    }
+  }
+
+  // Feature 74: badge copy/image overrides are complete bilingual packages
+  // keyed by a fixed medal id or a topic trophy id.
+  const badgeOverrides = bundle.badgeOverrides ?? []
+  const seenBadgeOverrides = new Set<string>()
+
+  for (const override of badgeOverrides) {
+    if (seenBadgeOverrides.has(override.badgeId)) {
+      error(
+        "duplicate-id",
+        "badges",
+        override.badgeId,
+        `Duplicate badge override "${override.badgeId}".`,
+      )
+    }
+    seenBadgeOverrides.add(override.badgeId)
+
+    if (!isValidBadgeIdShape(override.badgeId)) {
+      error(
+        "badge-override-id",
+        "badges",
+        override.badgeId,
+        `Badge override "${override.badgeId}" does not name a fixed medal or topic trophy.`,
+      )
+    }
+
+    const copyValues = [
+      override.nameEn,
+      override.nameZh,
+      override.descriptionEn,
+      override.descriptionZh,
+    ]
+    const anyCopy = copyValues.some(
+      (value) => value !== null && value.trim() !== "",
+    )
+    if (anyCopy) {
+      const tooLong =
+        (override.nameEn?.trim() ?? "").length > BADGE_NAME_MAX ||
+        (override.nameZh?.trim() ?? "").length > BADGE_NAME_MAX ||
+        (override.descriptionEn?.trim() ?? "").length > BADGE_DESCRIPTION_MAX ||
+        (override.descriptionZh?.trim() ?? "").length > BADGE_DESCRIPTION_MAX
+      if (!hasBadgeCopyOverride(override) || tooLong) {
+        error(
+          "badge-override-copy",
+          "badges",
+          override.badgeId,
+          `Badge override "${override.badgeId}" needs complete bilingual names and descriptions.`,
+        )
+      }
+    }
+
+    if (
+      override.imageUrl !== null &&
+      !isValidBadgeImageUrl(override.imageUrl)
+    ) {
+      error(
+        "badge-override-image",
+        "badges",
+        override.badgeId,
+        `Badge override "${override.badgeId}" has an invalid image URL.`,
+      )
     }
   }
 

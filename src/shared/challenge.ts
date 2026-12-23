@@ -23,6 +23,8 @@ export const CHALLENGE_WRONG_PENALTY_SECONDS = 3
 export const CHALLENGE_SCORE_BASE = 100
 export const CHALLENGE_SCORE_CORRECT = 10
 export const CHALLENGE_SCORE_INCORRECT = 5
+/** Feature 75: reaching the limit ends the run and converts leftover time. */
+export const CHALLENGE_SCORE_LIMIT = 1000
 export const CHALLENGE_FEEDBACK_MS = 1_500
 export const CHALLENGE_PAGE_LIMIT = 20
 
@@ -116,16 +118,70 @@ export function challengeScore(
 }
 
 /**
- * Feature 66: score shown for a completed run. A zero-answer timeout saves a
- * history row but shows 0 rather than the live base score.
+ * Feature 75: after an accepted answer, a score at or above the limit ends
+ * the run immediately; a wrong answer always lowers the score.
+ */
+export function challengeScoreLimitReached(
+  correctCount: number,
+  incorrectCount: number,
+): boolean {
+  return challengeScore(correctCount, incorrectCount) >= CHALLENGE_SCORE_LIMIT
+}
+
+/** Total clock after the +5s/-3s adjustments for the submitted answers. */
+export function challengeTotalClockSeconds(
+  correctCount: number,
+  incorrectCount: number,
+): number {
+  return (
+    CHALLENGE_START_SECONDS +
+    CHALLENGE_CORRECT_BONUS_SECONDS * correctCount -
+    CHALLENGE_WRONG_PENALTY_SECONDS * incorrectCount
+  )
+}
+
+/**
+ * Feature 75: whole seconds left on the adjusted clock become bonus points at
+ * 1 point per second. A normal timeout leaves no bonus; the floor is zero.
+ */
+export function challengeTimeBonus(
+  correctCount: number,
+  incorrectCount: number,
+  durationSeconds: number,
+): number {
+  return Math.max(
+    0,
+    challengeTotalClockSeconds(correctCount, incorrectCount) -
+      Math.max(0, durationSeconds),
+  )
+}
+
+/**
+ * Feature 66/75: score shown for a completed run. A zero-answer timeout saves
+ * a history row but shows 0. An answered run below the limit keeps the live
+ * score; a run that reached the limit adds the remaining-seconds bonus, so the
+ * final score may exceed 1000. Without a duration no bonus is applied.
  */
 export function challengeResultScore(
   correctCount: number,
   incorrectCount: number,
+  durationSeconds?: number,
 ): number {
-  return correctCount + incorrectCount === 0
-    ? 0
-    : challengeScore(correctCount, incorrectCount)
+  if (correctCount + incorrectCount === 0) return 0
+
+  const score = challengeScore(correctCount, incorrectCount)
+
+  if (
+    score < CHALLENGE_SCORE_LIMIT ||
+    durationSeconds === undefined
+  ) {
+    return score
+  }
+
+  return (
+    score +
+    challengeTimeBonus(correctCount, incorrectCount, durationSeconds)
+  )
 }
 
 export function challengeDurationSeconds(

@@ -27,6 +27,10 @@ Mission 11 is **complete** — features 67–71 (one-pack daily sessions, phrase
 one-screen layout, the Home daily-tasks card and the Profile UI enhancement) are done and archived,
 in
 [docs/features/archive/mission-11/00-mission-11-sprint.md](docs/features/archive/mission-11/00-mission-11-sprint.md).
+Mission 12 is **complete** — features 72–76 (Shop and Prop Warehouse, Buddy Management, Badge
+Management, the timed-challenge score limit and the Profile UI enhancement) are done and archived,
+in
+[docs/features/archive/mission-12/00-mission-12-sprint.md](docs/features/archive/mission-12/00-mission-12-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
 export in [figma/](figma/) is a **read-only visual reference** — it is never edited, never imported,
@@ -61,7 +65,7 @@ and its toolchain is independent of the production app.
 | Path | Purpose |
 |---|---|
 | [docs/prd/](docs/prd/00-PRD.md) | v0.3 product requirements — split by module; start at [00-PRD.md](docs/prd/00-PRD.md) |
-| [docs/features/](docs/features/) | Mission 1–11 sprint indexes (Missions 1–11 under `archive/`), the backlog, and completed features |
+| [docs/features/](docs/features/) | Mission 1–12 sprint indexes (Missions 1–12 under `archive/`), the backlog, and completed features |
 | [docs/sample_data/](docs/sample_data/) | Inputs kept for reference, not the v1 content set: `Init/` (historical discovery notes, superseded by the PRD), the Cambridge 2025 word-list PDF, the early 36-word `words.json`, and `content/` (scaffold topics, packs, and words) |
 | [src/](src/) | **Everything both apps need**: the package, `pnpm-lock.yaml`, TypeScript/Vite configs, `src/page/` (child React SPA and assets), `src/portal/` (admin portal SPA), `src/shared/` (pure domain), `src/worker/` (API, added in feature 21), and the generated `src/dist/` and `src/dist-portal/` builds |
 | Repository root | Only `README.md`, `LICENSE`, `.gitignore`, `docs/`, and `figma/` |

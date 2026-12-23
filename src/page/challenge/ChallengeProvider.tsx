@@ -18,6 +18,7 @@ import {
   challengeDeltaSeconds,
   challengeDurationSeconds,
   challengePool,
+  challengeScoreLimitReached,
   createChallengeQueue,
   gradeChallengeAnswer,
   type ChallengeAnswer,
@@ -405,6 +406,12 @@ export function ChallengeProvider({
     deadlineRef.current += challengeDeltaSeconds(correct) * 1000
     setInput("")
     setFeedback({ correct, spelling: current.text })
+
+    // Feature 75: crossing the limit ends the run before another word loads.
+    if (challengeScoreLimitReached(correctRef.current, incorrectRef.current)) {
+      finish()
+      return
+    }
 
     clearFeedbackTimer()
     feedbackTimerRef.current = window.setTimeout(() => {

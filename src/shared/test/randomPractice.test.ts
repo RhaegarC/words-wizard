@@ -147,10 +147,13 @@ function makeProfile(
   return {
     id: "oid-1",
     name: "Mia",
+
+    nickname: "Mia",
     characterName: "Luma",
     avatar: "luma",
     currentTopicId: "t1",
     xp: 45,
+    coins: 0,
     createdAt: NOW - 60 * DAY,
     lastPracticeAt: NOW - DAY,
     lastWakeAt: null,

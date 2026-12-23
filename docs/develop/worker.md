@@ -28,8 +28,8 @@ template with that `tid` in place of `common`. Roles are honoured only when `tid
 sign-in to one tenant, name that tenant in `TOKEN_ISSUER` and `JWKS_URL` as well.
 
 The `d1_databases[0].database_id` placeholder does not matter locally: `--local` never contacts a
-remote database, and the id is only used before a deploy. The `r2_buckets` bindings `AVATARS` and
-`WORD_IMAGES` are emulated the same way: uploads land in the local persistence directory and need
+remote database, and the id is only used before a deploy. The `r2_buckets` bindings `AVATARS`,
+`WORD_IMAGES`, `SHOP_IMAGES`, `BUDDY_IMAGES`, `BADGE_IMAGES` and `DICTATION_PHOTOS` are emulated the same way: uploads land in the local persistence directory and need
 no credentials. There is no local secret, so no
 `.dev.vars` file is needed. To try an override without editing the file, pass it on the command
 line:
@@ -65,6 +65,16 @@ about after a restart.
 ```bash
 cd src
 pnpm worker:dev    # http://localhost:8787
+```
+
+`pnpm worker:dev` passes `--infer-origin-from-routes false`, so the Worker sees the real local
+request origin (`http://localhost:8787`) instead of the configured production route. Every
+uploaded image URL derives from that origin, so without the flag local uploads would be stored
+with `http://wordsapi.nioh.uk/...` and fail to load on localhost. If you invoke `wrangler dev`
+directly, pass the same flag:
+
+```bash
+pnpm exec wrangler dev --config worker/wrangler.jsonc --infer-origin-from-routes false
 ```
 
 `pnpm worker:deploy` targets production — do not run it to test a local change.
@@ -116,13 +126,85 @@ upload writes nothing and leaves the version alone.
 The stored URL is derived from the **request origin**: `<origin>/v1/images/<key>`. In production
 that is the public API host; locally it is the dev server's origin. `wrangler dev` rewrites the
 origin to the first configured custom-domain route unless it is started with
-`--infer-origin-from-routes false`, which is what the host-tier harness does — without it a stored
-image URL points at production and cannot be fetched on a developer machine.
+`--infer-origin-from-routes false`; `pnpm worker:dev` and the host-tier harness both pass it.
+Without it a stored image URL points at production and cannot be fetched on a developer machine.
 
 The object is written before the row update and deleted again if the batch fails; the previous
 object is deleted best-effort only after the row update succeeds, so a failed delete leaves no row
 pointing at a missing object. `requireWordImages(env)` throws `ConfigError("WORD_IMAGES")` when the
 binding is absent.
+
+### Shop card images
+
+Shop card pictures use a **third** bucket, `words-wizard-shop-images`, bound as `SHOP_IMAGES`.
+The public URL is `<origin>/v1/shop-images/<itemId>/<uuid>.<ext>`; the R2 key keeps the bucket
+prefix (`shop-images/<itemId>/<uuid>.<ext>`), which the public route adds before key validation.
+
+| Route | Behaviour |
+|---|---|
+| `POST /v1/admin/shop/items/:id/image` | multipart `file`, ≤2 MiB, JPEG/PNG/WebP by magic bytes; stores `shop-images/<itemId>/<uuid>.<ext>`, sets `shop_items.image_url`, deletes the previous object; no content-version bump |
+| `DELETE /v1/admin/shop/items/:id/image` | refuses `409` while the item is active; clears `image_url` and deletes the object; removing an absent image is a no-op |
+| `GET /v1/shop-images/*` | public, no auth; validates the key shape before R2, serves the stored type with `Cache-Control: public, max-age=31536000, immutable` |
+
+`src/worker/shopImage.ts` owns the key shape, URL derivation and cap; `detectImageType` still
+comes from `avatar.ts`. The object is written before the row update and deleted if the update
+fails; the previous object is deleted best-effort only after success. A missing binding fails
+with `config_missing` naming `SHOP_IMAGES`.
+
+### Buddy stage images
+
+Buddy stage pictures use a **fourth** bucket, `words-wizard-buddy-images`, bound as
+`BUDDY_IMAGES`. The R2 key is `buddy-images/<avatarId>/<stage>/<uuid>.<ext>` and the public URL is
+`<origin>/v1/buddy-images/<avatarId>/<stage>/<uuid>.<ext>`; the route adds the `buddy-images/`
+prefix before key validation.
+
+| Route | Behaviour |
+|---|---|
+| `POST /v1/admin/buddies/:id/stages/:stage/image` | multipart `file`, ≤2 MiB, JPEG/PNG/WebP by magic bytes; stores the stage under a fresh key, upserts `avatar_stages.file` with the absolute URL, bumps the content version and deletes the previous uploaded object best-effort |
+| `DELETE /v1/admin/buddies/:id/stages/:stage/image` | refuses `409` while the buddy is active; deletes the stage row and the uploaded object (if any), bumps the content version; removing an absent stage is a no-op |
+| `GET /v1/buddy-images/*` | public, no auth; validates the key shape before R2, serves the stored type with `Cache-Control: public, max-age=31536000, immutable` |
+
+`src/worker/buddyImage.ts` owns the key shape, URL derivation and cap; `detectImageType` still
+comes from `avatar.ts`. A failed row write deletes the new object, and a missing binding fails
+with `config_missing` naming `BUDDY_IMAGES`.
+
+### Badge images
+
+Badge pictures use a **fifth** bucket, `words-wizard-badge-images`, bound as `BADGE_IMAGES`.
+The R2 key is `badge-images/<badgeId>/<uuid>.<ext>` and the public URL is
+`<origin>/v1/badge-images/<badgeId>/<uuid>.<ext>`; the route prepends the `badge-images/` prefix
+before key validation (badge ids include dots such as `collection.bronze` and `topic.forest`).
+
+| Route | Behaviour |
+|---|---|
+| `POST /v1/admin/badges/:id/image` | multipart `file`, ≤2 MiB, JPEG/PNG/WebP by magic bytes; writes the image URL into `badge_content`, bumps the content version and deletes the previous uploaded object best-effort |
+| `DELETE /v1/admin/badges/:id/image` | clears the image URL, deletes the object, deletes an image-only row or keeps the copy override, bumps the content version; absent image is a no-op |
+| `GET /v1/badge-images/*` | public, no auth; validates the key shape before R2, serves the stored type with `Cache-Control: public, max-age=31536000, immutable` |
+
+`src/worker/badgeImage.ts` owns key/URL/cap rules. A failed row write deletes the new object; a
+missing binding fails with `config_missing` naming `BADGE_IMAGES`.
+
+### Badge content overrides (feature 74)
+
+- **Schema — migration `0012_badge_content`:** creates `badge_content` keyed by `badge_id` with
+  nullable bilingual name/description overrides, nullable `image_url` and `updated_at`. A CHECK
+  requires all four copy fields to be present/non-empty together or all null; image-only rows are
+  valid.
+- **Overrides:** rows are created lazily and replace both localized names and descriptions as one
+  complete package, or default copy applies; `image_url` overrides the emoji mark independently.
+  Fixed medal ids and topic-trophy ids (`topic.<topicId>`) are validated against
+  `MEDAL_DEFINITIONS` or existing `topics` rows (archived topics keep editable overrides);
+  thresholds, facts, categories, derivation and earned state are untouched.
+- **Admin routes (staff gate, no-store, `If-Match`, content-version bump):**
+  `GET /v1/admin/badges` returns the 18 medals + live-topic trophies + archived topics with stored
+  overrides, with effective copy/image and raw override fields; `GET /v1/admin/badges/:id` returns
+  one entry; `PATCH /v1/admin/badges/:id` saves or clears bilingual copy (all four non-empty
+  strings, or all blank to clear); image routes are described above. Unknown ids are `404`,
+  partial/overlong copy is `422`.
+- **Content delivery:** `/v1/content` includes `badgeOverrides` (all stored rows, sorted by
+  badge id) alongside the existing bundle; `validateContent` rejects malformed ids, duplicates,
+  incomplete copy and non-http(s) image URLs. Cached bundles without `badgeOverrides` remain valid
+  and fall back to defaults.
 
 ### Legacy import
 
@@ -180,9 +262,31 @@ input to stage/progress) and `buddies` (all rows); `profiles.avatar` is the curr
   `profiles.avatar` and `character_name` to the built-in avatar name, clears `frozen_days` and sets
   `last_wake_at = now` so the new buddy starts awake with a fresh dormancy clock, and returns the
   updated `/v1/me` shape.
-- `PATCH /v1/me/profile` accepts only `currentTopicId` and `locale`; `characterName`/`avatar` are
-  unknown fields. Initial profile creation still sets the first buddy and also inserts its
-  `buddies` row; deleting the user cascades the buddy rows.
+- `PATCH /v1/me/profile` accepts only `currentTopicId`, `locale` and (feature 76) `nickname`;
+  `characterName`/`avatar` are unknown fields. Initial profile creation still sets the first buddy
+  and also inserts its `buddies` row; deleting the user cascades the buddy rows.
+
+### Profile nickname (feature 76)
+
+- **Schema — migration `0013_profile_nickname`:** adds `profiles.nickname TEXT NOT NULL DEFAULT
+  'Friend'` with `CHECK (length(trim(nickname)) > 0)` and backfills every existing profile from
+  `character_name` (falling back to `'Friend'` only if the legacy value is blank). Buddy rows and
+  other profile columns are untouched.
+- **Read shape:** every profile read (including `GET /v1/me`) returns `nickname` and mirrors it in
+  `name`; `characterName` remains the compatibility field holding the first buddy's catalogue
+  name and never drives the user display name.
+- **Create (`POST /v1/me/profile`):** accepts optional `nickname`. A valid value is trimmed and
+  stored; missing/null/blank falls back to `Friend` for `en` and `朋友` for `zh`. Wrong type,
+  over 16 Unicode code points, or control/line-break characters is `422` with
+  `nickname-invalid` in the validation issue list. Nickname is not unique.
+- **Patch (`PATCH /v1/me/profile`):** accepts `nickname` alongside `currentTopicId` and `locale`;
+  the value must be a valid trimmed non-empty 1–16 code-point string without controls/line breaks
+  (`validateCharacterName`, otherwise `422`). It is written only for the token's own `user_id`,
+  never changes buddy rows or `character_name`, and `oid`/user id fields remain unknown fields.
+- **Shared rule:** `src/shared/characterName.ts` owns `validateCharacterName` and
+  `defaultNickname`/`DEFAULT_NICKNAMES`; `worker/profileInput.ts` applies it before any database
+  call. `GET /v1/me` returns `nickname` alongside the existing profile fields; invalid or missing
+  initial names are never stored blank.
 
 ### Dictation
 
@@ -310,7 +414,8 @@ day.
   completion rule (`readDayFacts`/`buildDailyTasks`), and appends a streak `UPDATE profiles` to the
   same `db.batch` as the activity write. A failed batch advances nothing. Only the activity's own
   day is checked, so pre-release history is never scanned. The dictation insert guards its streak
-  update with `changes() = 1` so a concurrent duplicate insert cannot advance it.
+  update with `changes() = 1` so a concurrent duplicate insert cannot advance it. Feature 72 adds
+  the guarded coin-award statements to this same completion path (see *Shop and coins* below).
 - **Read:** `GET /v1/me` keeps returning `streakCount` (effective current) and `bestStreak`; the
   old `lastStreakDate` field is gone. `readDailyTasks` and `/v1/me/daily-tasks` are unchanged in
   shape.
@@ -323,6 +428,67 @@ day.
 - **Badges:** `MEDAL_DEFINITIONS` has 18 medals; the streak category uses six ordered tiers
   (`week1`/`week2`/`month1`/`month3`/`month6`/`year1`) at 7/14/30/90/180/365 best-streak days, and
   the old three streak medals/copy are removed.
+
+### Shop and coins (feature 72)
+
+- **Schema — migration `0010_shop_coins`:**
+  - `profiles.coins INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0)`; existing profiles start at 0
+    with no backfill.
+  - `coin_awards(user_id, day)` primary key with `amount = 1` check and cascade to `users`; the
+    unique `(user_id, day)` row is the idempotency guard.
+  - `shop_items` with bilingual title/description, nullable `image_url`, `price_coins >= 0`,
+    `stock >= 0`, `active IN (0, 1)` (default 1 at the table level; API creates inactive),
+    timestamps.
+  - `owned_cards` one row per purchase with a snapshot of title/description/image/price, item
+    reference (no delete), user cascade, `purchased_at` and nullable `used_at`.
+- **Coin award:** the same daily-task completion check as the streak runs on a daily/Random
+  Practice session commit, a dictation save, and a challenge commit with answers. When the day is
+  complete, `INSERT OR IGNORE INTO coin_awards` and a guarded `coins = coins + 1` update are
+  appended to the same `db.batch` as the activity write; `changes() = 1` gates both the increment
+  and the dictation/duplicate-insert cases. Re-saving or deleting an activity never awards a
+  second coin or claws one back. `GET /v1/me` exposes `profile.coins`; clients cannot set it.
+- **Child routes (owner-scoped, no-store):**
+  - `GET /v1/me/shop` → `{ coins, items, cards }`; only active items are listed and cards are the
+    caller's own snapshots.
+  - `POST /v1/me/shop/purchase` body `{ itemId }` → updated `ShopState`. Pre-checks active, stock
+    > 0 and sufficient coins, then one D1 batch deducts coins conditionally, decrements stock
+    guarded by `changes() = 1`, and inserts the owned-card snapshot from the item row. Lost races
+    return `409` with nothing written; repeated purchases create distinct cards.
+  - `POST /v1/me/shop/cards/:id/use` → updated `ShopState`; marks only the caller's available card
+    `used_at` once (`409` if already used, `404` for another owner's card).
+- **Admin routes (staff gate, no-store):** `GET/POST /v1/admin/shop/items`,
+  `GET/PATCH /v1/admin/shop/items/:id`, `POST/DELETE /v1/admin/shop/items/:id/image`. Create
+  defaults inactive and rejects `active: true` before an image exists; PATCH validates the merged
+  active state against the stored image; no delete route. Shop writes do not bump the content
+  version.
+
+### Buddy catalogue (feature 73)
+
+- **Schema — migration `0011_buddy_catalogue`:** adds nullable `avatars.archived_at` (null = active
+  and selectable, timestamp = archived/inactive) and clears legacy per-child custom names with
+  `UPDATE buddies SET name = NULL`. Existing eight buddies, their stage rows and child buddy
+  assignments are preserved.
+- **Content rules:** variable avatar count with **at least one active** buddy; unique ids; both
+  bilingual names non-empty; valid `#rrggbb` colours; every active buddy requires all five stage
+  files (bundled relative path or absolute http(s) URL). Archived/inactive buddies stay in
+  `/v1/content` (so existing owners render them) and may have incomplete stage sets while drafts.
+- **Admin routes (staff gate, no-store, `If-Match` version handling, content-version bump):**
+  - `GET /v1/admin/buddies`, `GET /v1/admin/buddies/:id` → `{ contentVersion, buddies|buddy }`
+    including archived entries and stage maps.
+  - `POST /v1/admin/buddies` creates an **inactive** buddy with a generated slug id and appended
+    `sort_order`; `PATCH /v1/admin/buddies/:id` edits bilingual names and colours;
+    `PUT /v1/admin/buddies/order` reorders every buddy; `POST /v1/admin/buddies/:id/archive`
+    keeps at least one active buddy; `POST .../restore` requires all five stage images.
+  - Stage image routes are described under *Buddy stage images* above.
+- **Child/owner behaviour:** `POST /v1/me/profile` and `POST /v1/me/buddy/select` accept only
+  active (`archived_at IS NULL`) avatars; selecting a new buddy no longer rewrites
+  `profiles.character_name` (which feature 76 keeps only as compatibility data alongside the
+  separate `profiles.nickname`). New buddy rows store `name = NULL`; buddy display names are resolved
+  in the child app from the admin catalogue (`name`/`nameZh` by locale), ignoring legacy
+  `buddies.name`. Existing archived buddies remain renderable from `/v1/content`.
+- **Content validation callers:** admin topic/word writes continue to validate the full bundle;
+  the relaxed avatar rules make an incomplete inactive draft buddy valid until its images are
+  uploaded and it is activated.
 
 ### Whole-pack daily session commits (feature 67)
 

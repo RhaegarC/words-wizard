@@ -1563,3 +1563,815 @@ INSERT INTO words (id, text, created_at, updated_at) VALUES ('dr-draft-word', 'd
     240_000,
   )
 })
+
+describe("shop and coins, as executed", () => {
+  it(
+    "defaults profile coins to zero and refuses a negative balance",
+    () => {
+      execute(userInsert("db-shop-coins"))
+      execute(profileInsert("db-shop-coins"))
+
+      expect(
+        query<{ coins: number }>(
+          "SELECT coins FROM profiles WHERE user_id = 'db-shop-coins'",
+        ),
+      ).toEqual([{ coins: 0 }])
+
+      execute("UPDATE profiles SET coins = 5 WHERE user_id = 'db-shop-coins'")
+      expectRefused(
+        "UPDATE profiles SET coins = -1 WHERE user_id = 'db-shop-coins';",
+        "SELECT COUNT(*) AS present FROM profiles WHERE user_id = 'db-shop-coins' AND coins < 0",
+      )
+      expect(
+        query<{ coins: number }>(
+          "SELECT coins FROM profiles WHERE user_id = 'db-shop-coins'",
+        ),
+      ).toEqual([{ coins: 5 }])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "keeps one coin award per user and day with amount one",
+    () => {
+      execute(userInsert("db-shop-award"))
+      execute(profileInsert("db-shop-award"))
+
+      execute(
+        "INSERT INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-award', '2026-12-21', 1, 10);",
+      )
+      const ignored = execute(
+        "INSERT OR IGNORE INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-award', '2026-12-21', 1, 20);",
+      )
+      expect(ignored.status).toBe(0)
+      expect(
+        query<{ day: string; amount: number; awarded_at: number }>(
+          "SELECT day, amount, awarded_at FROM coin_awards WHERE user_id = 'db-shop-award'",
+        ),
+      ).toEqual([{ day: "2026-12-21", amount: 1, awarded_at: 10 }])
+
+      expectRefused(
+        "INSERT INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-award', '2026-12-21', 1, 30);",
+        "SELECT COUNT(*) AS present FROM coin_awards WHERE user_id = 'db-shop-award' AND awarded_at = 30",
+      )
+      expectRefused(
+        "INSERT INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-award', '2026-12-22', 2, 30);",
+        "SELECT COUNT(*) AS present FROM coin_awards WHERE user_id = 'db-shop-award' AND day = '2026-12-22'",
+      )
+
+      execute(
+        "INSERT INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-award', '2026-12-22', 1, 30);",
+      )
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM coin_awards WHERE user_id = 'db-shop-award'",
+        ),
+      ).toEqual([{ count: 2 }])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "constrains shop item price, stock and active values and defaults active on",
+    () => {
+      execute(
+        `INSERT INTO shop_items (id, title_en, title_zh, description_en, description_zh, price_coins, stock, created_at, updated_at)
+VALUES ('db-item-ok', 'Card', '卡片', 'd', 'd', 0, 0, 0, 0);`,
+      )
+      expect(
+        query<{ active: number; image_url: string | null }>(
+          "SELECT active, image_url FROM shop_items WHERE id = 'db-item-ok'",
+        ),
+      ).toEqual([{ active: 1, image_url: null }])
+
+      for (const [id, price, stock, active] of [
+        ["db-item-price", -1, 0, 1],
+        ["db-item-stock", 0, -1, 1],
+        ["db-item-active", 0, 0, 2],
+      ] as const) {
+        expectRefused(
+          `INSERT INTO shop_items (id, title_en, title_zh, description_en, description_zh, price_coins, stock, active, created_at, updated_at)
+VALUES ('${id}', 'Card', '卡片', 'd', 'd', ${price}, ${stock}, ${active}, 0, 0);`,
+          `SELECT COUNT(*) AS present FROM shop_items WHERE id = '${id}'`,
+        )
+      }
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "round-trips owned-card snapshots and used_at and protects item history",
+    () => {
+      execute(userInsert("db-shop-owned"))
+      execute(profileInsert("db-shop-owned"))
+      execute(
+        `INSERT INTO shop_items (id, title_en, title_zh, description_en, description_zh, image_url, price_coins, stock, active, created_at, updated_at)
+VALUES ('db-owned-item', 'Gift', '礼物', 'A gift', '一份礼物', 'https://example.test/a.png', 3, 1, 1, 0, 0);`,
+      )
+      execute(
+        `INSERT INTO owned_cards (id, user_id, item_id, title_en, title_zh, description_en, description_zh, image_url, price_coins, purchased_at)
+VALUES ('db-owned-card', 'db-shop-owned', 'db-owned-item', 'Gift', '礼物', 'A gift', '一份礼物', 'https://example.test/a.png', 3, 100);`,
+      )
+
+      expect(
+        query<{
+          title_en: string
+          image_url: string | null
+          price_coins: number
+          used_at: number | null
+        }>(
+          "SELECT title_en, image_url, price_coins, used_at FROM owned_cards WHERE id = 'db-owned-card'",
+        ),
+      ).toEqual([
+        {
+          title_en: "Gift",
+          image_url: "https://example.test/a.png",
+          price_coins: 3,
+          used_at: null,
+        },
+      ])
+
+      execute("UPDATE owned_cards SET used_at = 200 WHERE id = 'db-owned-card'")
+      expect(
+        query<{ used_at: number | null }>(
+          "SELECT used_at FROM owned_cards WHERE id = 'db-owned-card'",
+        ),
+      ).toEqual([{ used_at: 200 }])
+
+      expectRefused(
+        "UPDATE owned_cards SET price_coins = -1 WHERE id = 'db-owned-card';",
+        "SELECT COUNT(*) AS present FROM owned_cards WHERE id = 'db-owned-card' AND price_coins < 0",
+      )
+
+      const deleted = execute("DELETE FROM shop_items WHERE id = 'db-owned-item';")
+      expect(output(deleted)).toMatch(/constraint failed/i)
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM shop_items WHERE id = 'db-owned-item'",
+        ),
+      ).toEqual([{ count: 1 }])
+
+      execute(
+        "INSERT INTO owned_cards (id, user_id, item_id, title_en, title_zh, description_en, description_zh, price_coins, purchased_at) VALUES ('db-owned-orphan', 'db-shop-missing', 'db-owned-item', 'Gift', '礼物', 'd', 'd', 3, 0);",
+      )
+      // The insert above must have been refused by the user foreign key; the
+      // previous command returns non-zero, so assert no orphan exists.
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM owned_cards WHERE id = 'db-owned-orphan'",
+        ),
+      ).toEqual([{ count: 0 }])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "cascades coin awards and owned cards when a user is deleted",
+    () => {
+      execute(userInsert("db-shop-cascade"))
+      execute(profileInsert("db-shop-cascade"))
+      execute(
+        "INSERT INTO coin_awards (user_id, day, amount, awarded_at) VALUES ('db-shop-cascade', '2026-12-21', 1, 0);",
+      )
+      execute(
+        `INSERT INTO owned_cards (id, user_id, item_id, title_en, title_zh, description_en, description_zh, price_coins, purchased_at)
+VALUES ('db-cascade-card', 'db-shop-cascade', 'db-owned-item', 'Gift', '礼物', 'd', 'd', 3, 0);`,
+      )
+
+      execute("DELETE FROM users WHERE oid = 'db-shop-cascade'")
+
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM coin_awards WHERE user_id = 'db-shop-cascade'",
+        ),
+      ).toEqual([{ count: 0 }])
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM owned_cards WHERE user_id = 'db-shop-cascade'",
+        ),
+      ).toEqual([{ count: 0 }])
+    },
+    TIMEOUT,
+  )
+})
+
+describe("migration 0010 shop and coins on a fresh scratch database", () => {
+  const BEFORE_0010 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+    "0007_buddy_collection.sql",
+    "0008_daily_task_streak.sql",
+    "0009_topic_drafts.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+    if (result.status !== 0) throw new Error(`scratch query failed\n${output(result)}`)
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "preserves existing profiles with zero coins and creates the shop tables",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-shop-"))
+
+      try {
+        for (const file of BEFORE_0010) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+          if (result.status !== 0) throw new Error(`${file} failed\n${output(result)}`)
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('shop-old', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
+VALUES ('shop-old', 'Lumi', 'cody', NULL, 120, 1000, 2000, NULL, 2, 3, 1, 7, 3, 5, '2026-12-20', NULL, 'zh', 'teacher');`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0010_shop_coins.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        expect(
+          scratchQuery<{
+            character_name: string
+            xp: number
+            coins: number
+            locale: string
+          }>(
+            dir,
+            "SELECT character_name, xp, coins, locale FROM profiles WHERE user_id = 'shop-old'",
+          ),
+        ).toEqual([
+          { character_name: "Lumi", xp: 120, coins: 0, locale: "zh" },
+        ])
+
+        const tables = scratchQuery<{ name: string }>(
+          dir,
+          "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+        ).map((row) => row.name)
+        expect(tables).toEqual(
+          expect.arrayContaining(["coin_awards", "shop_items", "owned_cards"]),
+        )
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM coin_awards",
+          ),
+        ).toEqual([{ count: 0 }])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    240_000,
+  )
+})
+
+describe("buddy catalogue, as executed", () => {
+  it(
+    "defaults avatars active, round-trips archived_at, and keeps one row per stage",
+    () => {
+      execute(
+        `INSERT INTO avatars (id, name, name_zh, color, pale, sort_order)
+VALUES ('db-buddy', 'Buddy', '伙伴', '#7059dc', '#eeeafd', 99);`,
+      )
+      expect(
+        query<{ archived_at: number | null }>(
+          "SELECT archived_at FROM avatars WHERE id = 'db-buddy'",
+        ),
+      ).toEqual([{ archived_at: null }])
+
+      execute("UPDATE avatars SET archived_at = 77 WHERE id = 'db-buddy'")
+      expect(
+        query<{ archived_at: number | null }>(
+          "SELECT archived_at FROM avatars WHERE id = 'db-buddy'",
+        ),
+      ).toEqual([{ archived_at: 77 }])
+
+      execute(
+        "INSERT INTO avatar_stages (avatar_id, stage, file) VALUES ('db-buddy', 'egg', 'https://example.test/egg.png');",
+      )
+      expectRefused(
+        "INSERT INTO avatar_stages (avatar_id, stage, file) VALUES ('db-buddy', 'egg', 'https://example.test/second.png');",
+        "SELECT COUNT(*) AS present FROM avatar_stages WHERE avatar_id = 'db-buddy' AND stage = 'egg' AND file LIKE '%second%'",
+      )
+      expect(
+        query<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM avatar_stages WHERE avatar_id = 'db-buddy' AND stage = 'egg'",
+        ),
+      ).toEqual([{ count: 1 }])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "refuses a stage row for an unknown avatar",
+    () => {
+      expectRefused(
+        "INSERT INTO avatar_stages (avatar_id, stage, file) VALUES ('db-buddy-missing', 'egg', 'x.png');",
+        "SELECT COUNT(*) AS present FROM avatar_stages WHERE avatar_id = 'db-buddy-missing'",
+      )
+    },
+    TIMEOUT,
+  )
+})
+
+describe("migration 0011 buddy catalogue on a fresh scratch database", () => {
+  const BEFORE_0011 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+    "0007_buddy_collection.sql",
+    "0008_daily_task_streak.sql",
+    "0009_topic_drafts.sql",
+    "0010_shop_coins.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+    if (result.status !== 0) throw new Error(`scratch query failed\n${output(result)}`)
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "preserves avatars, stages and buddy assignments while clearing legacy custom names",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-buddies-"))
+
+      try {
+        for (const file of BEFORE_0011) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+          if (result.status !== 0) throw new Error(`${file} failed\n${output(result)}`)
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('buddy-old', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
+VALUES ('buddy-old', 'Lumi', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user');
+INSERT INTO buddies (user_id, avatar_id, name, fed_xp, created_at, legendary_at)
+VALUES ('buddy-old', 'alex', 'My Custom Buddy', 120, 500, NULL);`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0011_buddy_catalogue.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM avatars",
+          ),
+        ).toEqual([{ count: 8 }])
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM avatars WHERE archived_at IS NULL",
+          ),
+        ).toEqual([{ count: 8 }])
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM avatar_stages",
+          ),
+        ).toEqual([{ count: 40 }])
+        expect(
+          scratchQuery<{ name: string | null; avatar_id: string; fed_xp: number }>(
+            dir,
+            "SELECT name, avatar_id, fed_xp FROM buddies WHERE user_id = 'buddy-old'",
+          ),
+        ).toEqual([{ name: null, avatar_id: "alex", fed_xp: 120 }])
+        expect(
+          scratchQuery<{ avatar: string; character_name: string }>(
+            dir,
+            "SELECT avatar, character_name FROM profiles WHERE user_id = 'buddy-old'",
+          ),
+        ).toEqual([{ avatar: "alex", character_name: "Lumi" }])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    240_000,
+  )
+})
+
+describe("migration 0013 profile nickname on a fresh scratch database", () => {
+  const BEFORE_0013 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+    "0007_buddy_collection.sql",
+    "0008_daily_task_streak.sql",
+    "0009_topic_drafts.sql",
+    "0010_shop_coins.sql",
+    "0011_buddy_catalogue.sql",
+    "0012_badge_content.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+    if (result.status !== 0) throw new Error(`scratch query failed\n${output(result)}`)
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "backfills existing profiles, defaults new profiles and rejects a blank nickname",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-nickname-"))
+
+      try {
+        for (const file of BEFORE_0013) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+          if (result.status !== 0) throw new Error(`${file} failed\n${output(result)}`)
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('nick-old', 0, 0), ('nick-old-zh', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
+VALUES ('nick-old', 'Lumi', 'alex', NULL, 42, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user'),
+       ('nick-old-zh', '小明', 'alex', NULL, 7, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'zh', 'user');
+INSERT INTO buddies (user_id, avatar_id, name, fed_xp, created_at, legendary_at)
+VALUES ('nick-old', 'alex', NULL, 120, 500, NULL);`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0013_profile_nickname.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        expect(
+          scratchQuery<{
+            nickname: string
+            character_name: string
+            avatar: string
+            xp: number
+          }>(
+            dir,
+            "SELECT nickname, character_name, avatar, xp FROM profiles ORDER BY user_id",
+          ),
+        ).toEqual([
+          {
+            nickname: "Lumi",
+            character_name: "Lumi",
+            avatar: "alex",
+            xp: 42,
+          },
+          {
+            nickname: "小明",
+            character_name: "小明",
+            avatar: "alex",
+            xp: 7,
+          },
+        ])
+        expect(
+          scratchQuery<{ avatar_id: string; name: string | null; fed_xp: number }>(
+            dir,
+            "SELECT avatar_id, name, fed_xp FROM buddies WHERE user_id = 'nick-old'",
+          ),
+        ).toEqual([{ avatar_id: "alex", name: null, fed_xp: 120 }])
+
+        const insert = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('nick-new', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
+VALUES ('nick-new', 'Hero', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user');`,
+        ])
+        if (insert.status !== 0) throw new Error(output(insert))
+
+        expect(
+          scratchQuery<{ nickname: string }>(
+            dir,
+            "SELECT nickname FROM profiles WHERE user_id = 'nick-new'",
+          ),
+        ).toEqual([{ nickname: "Friend" }])
+
+        const blank = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          "UPDATE profiles SET nickname = '   ' WHERE user_id = 'nick-old'",
+        ])
+        expect(blank.status).not.toBe(0)
+        expect(
+          scratchQuery<{ nickname: string }>(
+            dir,
+            "SELECT nickname FROM profiles WHERE user_id = 'nick-old'",
+          ),
+        ).toEqual([{ nickname: "Lumi" }])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    240_000,
+  )
+})
+
+describe("badge content overrides, as executed", () => {
+  it(
+    "round-trips copy and image overrides and enforces complete bilingual copy",
+    () => {
+      execute(
+        `INSERT INTO badge_content (badge_id, name_en, name_zh, description_en, description_zh, updated_at)
+VALUES ('db.badge.copy', 'Star Reader', '阅读之星', 'Read 10 words.', '读 10 个单词。', 10);`,
+      )
+      execute(
+        "UPDATE badge_content SET name_en = 'Star Reader 2', updated_at = 20 WHERE badge_id = 'db.badge.copy'",
+      )
+      expect(
+        query<{
+          name_en: string
+          name_zh: string
+          description_en: string
+          description_zh: string
+          updated_at: number
+        }>(
+          "SELECT name_en, name_zh, description_en, description_zh, updated_at FROM badge_content WHERE badge_id = 'db.badge.copy'",
+        ),
+      ).toEqual([
+        {
+          name_en: "Star Reader 2",
+          name_zh: "阅读之星",
+          description_en: "Read 10 words.",
+          description_zh: "读 10 个单词。",
+          updated_at: 20,
+        },
+      ])
+
+      execute(
+        "INSERT INTO badge_content (badge_id, image_url, updated_at) VALUES ('db.badge.image', 'https://example.test/a.png', 30);",
+      )
+      expect(
+        query<{ image_url: string; name_en: string | null }>(
+          "SELECT image_url, name_en FROM badge_content WHERE badge_id = 'db.badge.image'",
+        ),
+      ).toEqual([{ image_url: "https://example.test/a.png", name_en: null }])
+
+      expectRefused(
+        "INSERT INTO badge_content (badge_id, name_en, updated_at) VALUES ('db.badge.partial', 'Only English', 1);",
+        "SELECT COUNT(*) AS present FROM badge_content WHERE badge_id = 'db.badge.partial'",
+      )
+      expectRefused(
+        "INSERT INTO badge_content (badge_id, name_en, name_zh, description_en, description_zh, updated_at) VALUES ('db.badge.blank', ' ', '甲', 'd', 'd', 1);",
+        "SELECT COUNT(*) AS present FROM badge_content WHERE badge_id = 'db.badge.blank'",
+      )
+      expectRefused(
+        "INSERT INTO badge_content (badge_id, name_en, updated_at) VALUES ('db.badge.copy', 'Dup', 1);",
+        "SELECT COUNT(*) AS present FROM badge_content WHERE badge_id = 'db.badge.copy' AND name_en = 'Dup'",
+      )
+    },
+    TIMEOUT,
+  )
+})
+
+describe("migration 0012 badge content on a fresh scratch database", () => {
+  const BEFORE_0012 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+    "0007_buddy_collection.sql",
+    "0008_daily_task_streak.sql",
+    "0009_topic_drafts.sql",
+    "0010_shop_coins.sql",
+    "0011_buddy_catalogue.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+    if (result.status !== 0) throw new Error(`scratch query failed\n${output(result)}`)
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "creates badge_content on an existing database without disturbing topics or profiles",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-badges-"))
+
+      try {
+        for (const file of BEFORE_0012) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+          if (result.status !== 0) throw new Error(`${file} failed\n${output(result)}`)
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('badge-old', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
+VALUES ('badge-old', 'Lumi', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user');
+INSERT INTO topics (id, title, title_zh, icon, description, description_zh, sort_order, created_at, updated_at)
+VALUES ('badge-topic', 'Forest', '森林', '🌲', 'd', 'd', 1, 0, 0);`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0012_badge_content.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        expect(
+          scratchQuery<{ count: number }>(
+            dir,
+            "SELECT COUNT(*) AS count FROM badge_content",
+          ),
+        ).toEqual([{ count: 0 }])
+        expect(
+          scratchQuery<{ title: string }>(
+            dir,
+            "SELECT title FROM topics WHERE id = 'badge-topic'",
+          ),
+        ).toEqual([{ title: "Forest" }])
+        expect(
+          scratchQuery<{ character_name: string }>(
+            dir,
+            "SELECT character_name FROM profiles WHERE user_id = 'badge-old'",
+          ),
+        ).toEqual([{ character_name: "Lumi" }])
+
+        const insert = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO badge_content (badge_id, name_en, name_zh, description_en, description_zh, updated_at)
+VALUES ('topic.badge-topic', 'Forest Champion', '森林冠军', 'Complete the forest.', '完成森林。', 1);`,
+        ])
+        if (insert.status !== 0) throw new Error(output(insert))
+        expect(
+          scratchQuery<{ name_en: string }>(
+            dir,
+            "SELECT name_en FROM badge_content WHERE badge_id = 'topic.badge-topic'",
+          ),
+        ).toEqual([{ name_en: "Forest Champion" }])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    240_000,
+  )
+})

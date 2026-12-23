@@ -19,10 +19,13 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
   return {
     id: "profile-1",
     name: "Mia",
+
+    nickname: "Mia",
     characterName: "Luma",
     avatar: "luma",
     currentTopicId: "craft-and-build",
     xp: 45,
+    coins: 0,
     createdAt: NOW - 120 * DAY,
     lastPracticeAt: NOW - 2 * DAY,
     lastWakeAt: null,

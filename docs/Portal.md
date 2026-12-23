@@ -77,6 +77,9 @@ a menu button on narrow screens.
 │  Words        │   content area for the selected screen           │
 │  Archived     │                                                  │
 │  Dictations   │                                                  │
+│  Buddies      │                                                  │
+│  Badges       │                                                  │
+│  Shop         │                                                  │
 │               │                                                  │
 │               │                                                  │
 └───────────────┴──────────────────────────────────────────────────┘
@@ -105,6 +108,14 @@ Archived
 Dictations
   ├── Child history
   └── Record
+Buddies
+  ├── New buddy
+  └── Buddy
+Badges
+  └── Edit badge
+Shop
+  ├── New shop card
+  └── Shop card
 ```
 
 The sidebar highlights the current section. Drilling into a topic or pack keeps **Topics**
@@ -396,6 +407,54 @@ The photo is fetched with the staff bearer token and rendered from an object URL
 ever written into an `<img src>`. Any teacher or admin may read any child's records until classes
 exist; that interim scope and its privacy review are recorded in
 [features/archive/mission-5/43-dictation-review.md](features/archive/mission-5/43-dictation-review.md).
+
+### 5.12 Shop
+
+Sidebar item **Shop** lists the classroom reward cards for teachers and administrators. The list
+shows each card's image (or a gift placeholder), English and Chinese titles, coin price, stock and
+whether it is active; inactive cards remain visible and marked, and **New shop card** opens the
+form.
+
+The create/edit form holds the required English and Chinese titles and short descriptions, coin
+price (non-negative whole number), stock (non-negative whole number), an image upload/replace/remove
+control, and the active checkbox. JPEG, PNG or WebP up to 2 MiB is accepted. A new card is created
+inactive; an active card requires an image, so the form creates the card first, then the image is
+uploaded and the card can be activated. Removing an image is refused while the card is active.
+Saving is immediate and has no content-version check; there is no delete action — deactivate a card
+to hide it from children, while already-owned cards keep their purchased snapshot.
+
+### 5.13 Buddies
+
+Sidebar item **Buddies** lists the whole buddy catalogue in configured order, including archived
+buddies. Each row shows an adult-stage thumbnail or a coloured initial fallback, English and
+Chinese names, the id, how many of the five stage images are present, an Active/Archived badge,
+move up/down order controls, **Edit**, and **Archive**/**Unarchive**. **New buddy** opens the
+create form.
+
+The form edits the required English and Chinese names and the two hex presentation colours
+(`color` and `pale`, with colour pickers). A new buddy is created archived/inactive; its five
+independent stage slots (`egg`, `hatchling`, `juvenile`, `adult`, `legendary`) are shown on the
+edit form for upload, replace or remove. JPEG, PNG or WebP up to 2 MiB is accepted per slot. An
+active buddy requires all five stage images, so image removal is disabled while active and
+unarchive/activation refuses until all five exist. Buddy writes check the content version with
+`If-Match` and bump it on success; the child catalogue refreshes immediately. There is no hard
+delete — archive instead; existing owners keep rendering an archived buddy.
+
+### 5.14 Badges
+
+Sidebar item **Badges** lists every badge that exists in the system, grouped by category
+(Collection, Mastery, Streak, Sessions, Reviews, Topic trophies): the 18 fixed medals and one
+trophy per live topic, plus archived topics that already have a stored override (shown with an
+Archived topic marker). Each row shows the effective English name and description, a custom image
+preview when present or the built-in emoji mark (🏅 medal, 🏆 trophy), whether it uses custom
+overrides or defaults, and an **Edit** action. There is no New, Delete or manual-award action.
+
+The edit form shows the badge id, category/tier, topic and earning rule as read-only context and
+edits the required English/Chinese names and short descriptions plus an optional image
+upload/replace/remove control (JPEG/PNG/WebP, ≤2 MiB). Saving validates both languages as a
+complete package, bumps the content version with `If-Match` checking and refreshes children
+immediately. **Reset copy to defaults** clears the copy override; removing the image restores the
+emoji mark. Thresholds, facts, ids, trophy generation and earned state cannot be edited.
 
 ## 6. Shared behaviours
 

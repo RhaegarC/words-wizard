@@ -1,5 +1,7 @@
 import { useEffect } from "react"
 
+import { CHALLENGE_SCORE_LIMIT } from "@shared/challenge"
+
 import { useChallenge } from "../challenge/ChallengeProvider"
 import { Icon } from "../components/Icon"
 import { useSpeechAvailability } from "../components/useSpeechAvailability"
@@ -91,6 +93,10 @@ export function ChallengeLandingScreen() {
         <li>{t("challenge.ruleCorrect")}</li>
         <li>{t("challenge.ruleWrong")}</li>
         <li>{t("challenge.ruleScore")}</li>
+        <li>
+          {t("challenge.ruleLimit", { limit: CHALLENGE_SCORE_LIMIT })}
+        </li>
+        <li>{t("challenge.ruleBonus")}</li>
         <li>{t("challenge.ruleReadOnce")}</li>
       </ul>
 

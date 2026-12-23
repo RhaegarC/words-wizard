@@ -95,6 +95,7 @@ const AVATARS: AvatarRow[] = [
     color: "#7059dc",
     pale: "#eeeafd",
     sort_order: 2,
+    archived_at: null,
   },
   {
     id: "alex",
@@ -103,6 +104,7 @@ const AVATARS: AvatarRow[] = [
     color: "#000000",
     pale: "#ffffff",
     sort_order: 1,
+    archived_at: null,
   },
 ]
 
@@ -156,6 +158,7 @@ function rows(overrides: Partial<ContentRows> = {}): ContentRows {
     ],
     avatars: AVATARS,
     avatarStages: STAGES,
+    badgeOverrides: [],
     ...overrides,
   }
 }
@@ -320,12 +323,82 @@ describe("toContentBundle", () => {
     const bundle = toContentBundle(rows())
 
     expect(bundle.avatars.map((item) => item.id)).toEqual(["alex", "luma"])
+    expect(bundle.avatars[1]?.archivedAt).toBeNull()
     expect(bundle.avatars[1]?.stages).toEqual({
       egg: "luma-egg.webp",
       hatchling: "luma-hatchling.webp",
       juvenile: "luma-juvenile.webp",
       adult: "luma-adult.webp",
       legendary: "luma-legendary.webp",
+    })
+  })
+
+  it("maps badge content overrides sorted by badge id", () => {
+    const bundle = toContentBundle(
+      rows({
+        badgeOverrides: [
+          {
+            badge_id: "topic.t1",
+            name_en: "Forest Champion",
+            name_zh: "森林冠军",
+            description_en: "Complete the forest.",
+            description_zh: "完成森林。",
+            image_url: "https://api.test/v1/badge-images/topic.t1/a.png",
+            updated_at: 22,
+          },
+          {
+            badge_id: "collection.bronze",
+            name_en: "Star Reader",
+            name_zh: "阅读之星",
+            description_en: "Read 10 words.",
+            description_zh: "读 10 个单词。",
+            image_url: null,
+            updated_at: 11,
+          },
+        ],
+      }),
+    )
+
+    expect(bundle.badgeOverrides?.map((entry) => entry.badgeId)).toEqual([
+      "collection.bronze",
+      "topic.t1",
+    ])
+    expect(bundle.badgeOverrides?.[1]).toEqual({
+      badgeId: "topic.t1",
+      nameEn: "Forest Champion",
+      nameZh: "森林冠军",
+      descriptionEn: "Complete the forest.",
+      descriptionZh: "完成森林。",
+      imageUrl: "https://api.test/v1/badge-images/topic.t1/a.png",
+      updatedAt: 22,
+    })
+  })
+
+  it("keeps an archived avatar in the catalogue with its archived state", () => {
+    const bundle = toContentBundle(
+      rows({
+        avatars: [
+          ...AVATARS,
+          {
+            id: "retired",
+            name: "Retired",
+            name_zh: "退休",
+            color: "#7059dc",
+            pale: "#eeeafd",
+            sort_order: 3,
+            archived_at: 1234,
+          },
+        ],
+        avatarStages: [
+          ...STAGES,
+          { avatar_id: "retired", stage: "egg", file: "retired-egg.webp" },
+        ],
+      }),
+    )
+
+    expect(bundle.avatars.find((item) => item.id === "retired")).toMatchObject({
+      archivedAt: 1234,
+      stages: { egg: "retired-egg.webp" },
     })
   })
 })
