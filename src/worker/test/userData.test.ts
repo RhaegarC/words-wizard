@@ -177,6 +177,7 @@ async function createProfile(
     method: "POST",
     body: {
       characterName: "Hero",
+      nickname: "Hero",
       avatar: "alex",
       currentTopicId: "u-t1",
       locale: "en",
@@ -333,7 +334,8 @@ describe("profile creation", () => {
 
     expect(response.status).toBe(201)
     expect(profile).toMatchObject({
-      name: "Mila",
+      name: "朋友",
+      nickname: "朋友",
       characterName: "Mila",
       avatar: "alex",
       currentTopicId: null,
@@ -353,6 +355,61 @@ describe("profile creation", () => {
 
     expect(count("profiles", "user_id = 'user-create'")).toBe(1)
     expect(count("metrics", "user_id = 'user-create'")).toBe(17)
+  })
+
+  it("captures an initial nickname and keeps the buddy name separate", async () => {
+    const oid = "user-create-nickname"
+    const now = Date.now()
+    const response = await call("/v1/me/profile", {
+      token: await token(oid),
+      method: "POST",
+      body: {
+        characterName: "Hero",
+        nickname: "  Mia  ",
+        avatar: "alex",
+        locale: "en",
+        now,
+      },
+    })
+    const profile = await json<MeResponse["profile"]>(response)
+
+    expect(response.status).toBe(201)
+    expect(profile).toMatchObject({
+      name: "Mia",
+      nickname: "Mia",
+      characterName: "Hero",
+      avatar: "alex",
+    })
+    expect(profile).not.toHaveProperty("buddyName")
+  })
+
+  it("uses the Chinese fallback nickname when none is supplied", async () => {
+    const oid = "user-create-nickname-zh"
+    const now = Date.now()
+    const response = await call("/v1/me/profile", {
+      token: await token(oid),
+      method: "POST",
+      body: {
+        characterName: "Hero",
+        avatar: "alex",
+        locale: "zh",
+        now,
+      },
+    })
+    const profile = await json<MeResponse["profile"]>(response)
+
+    expect(response.status).toBe(201)
+    expect(profile).toMatchObject({ name: "朋友", nickname: "朋友" })
+  })
+
+  it("allows two users to choose the same nickname", async () => {
+    for (const oid of ["user-nickname-a", "user-nickname-b"]) {
+      const created = await createProfile(oid, {
+        nickname: "Same",
+        locale: "en",
+      })
+      expect(created).toMatchObject({ name: "Same", nickname: "Same" })
+    }
   })
 
   it("returns the existing profile and applies nothing on a second create", async () => {
@@ -390,6 +447,24 @@ describe("profile creation", () => {
         locale: "en",
       },
       { characterName: "Mila", avatar: "alex", locale: "fr" },
+      {
+        characterName: "Mila",
+        avatar: "alex",
+        locale: "en",
+        nickname: "Mia\nMila",
+      },
+      {
+        characterName: "Mila",
+        avatar: "alex",
+        locale: "en",
+        nickname: "😀".repeat(17),
+      },
+      {
+        characterName: "Mila",
+        avatar: "alex",
+        locale: "en",
+        nickname: 42,
+      },
     ]) {
       const response = await call("/v1/me/profile", {
         token: tokenValue,
@@ -460,6 +535,143 @@ describe("profile patch", () => {
       currentTopicId: null,
       locale: "zh",
     })
+  })
+
+  it("updates the user's own nickname and reflects it on later reads", async () => {
+    const oid = "user-patch-nickname"
+    await createProfile(oid, { nickname: "Hero", locale: "en" })
+    const buddiesBefore = count("buddies", `user_id = '${oid}'`)
+
+    const response = await call("/v1/me/profile", {
+      token: await token(oid),
+      method: "PATCH",
+      body: { nickname: "  Mia  " },
+    })
+    const profile = await json<MeResponse["profile"]>(response)
+
+    expect(response.status).toBe(200)
+    expect(profile).toMatchObject({
+      name: "Mia",
+      nickname: "Mia",
+      characterName: "Hero",
+      avatar: "alex",
+    })
+
+    const reread = await json<MeResponse>(
+      await call("/v1/me", { token: await token(oid) }),
+    )
+    expect(reread.profile).toMatchObject({
+      name: "Mia",
+      nickname: "Mia",
+      characterName: "Hero",
+      avatar: "alex",
+    })
+    expect(
+      count(
+        "profiles",
+        "user_id = 'user-patch-nickname' AND nickname = 'Mia'",
+      ),
+    ).toBe(1)
+    expect(count("buddies", `user_id = '${oid}'`)).toBe(buddiesBefore)
+  })
+
+  it("refuses an invalid nickname and leaves the stored one unchanged", async () => {
+    const oid = "user-patch-nickname-invalid"
+    await createProfile(oid, { nickname: "Hero", locale: "en" })
+
+    for (const nickname of [
+      "",
+      "   ",
+      "😀".repeat(17),
+      "Mia\nMila",
+      "Mia\u0001Mila",
+      "Mia\u2028Mila",
+      null,
+      42,
+    ]) {
+      const response = await call("/v1/me/profile", {
+        token: await token(oid),
+        method: "PATCH",
+        body: { nickname },
+      })
+
+      expect(response.status).toBe(422)
+      expect(await json<{ error: { code: string } }>(response)).toMatchObject({
+        error: { code: "validation_failed" },
+      })
+    }
+
+    expect(
+      count("profiles", "user_id = 'user-patch-nickname-invalid' AND nickname = 'Hero'"),
+    ).toBe(1)
+  })
+
+  it("keeps the nickname when selecting a new buddy", async () => {
+    const oid = "user-nickname-buddy"
+    await createProfile(oid, { nickname: "Mia", locale: "en" })
+    worker.query(
+      `UPDATE buddies SET fed_xp = 2000, legendary_at = 1000 WHERE user_id = '${oid}'`,
+    )
+
+    const response = await call("/v1/me/buddy/select", {
+      token: await token(oid),
+      method: "POST",
+      body: { avatarId: "cody" },
+    })
+    const me = await json<MeResponse>(response)
+
+    expect(response.status).toBe(200)
+    expect(me.profile).toMatchObject({
+      name: "Mia",
+      nickname: "Mia",
+      avatar: "cody",
+    })
+    expect(
+      count("buddies", `user_id = '${oid}' AND avatar_id = 'cody' AND name IS NULL`),
+    ).toBe(1)
+    expect(
+      count(
+        "profiles",
+        `user_id = '${oid}' AND nickname = 'Mia' AND character_name = 'Hero'`,
+      ),
+    ).toBe(1)
+  })
+
+  it("does not let a nickname patch touch another user's profile", async () => {
+    await createProfile("user-nickname-owner", {
+      nickname: "Owner",
+      locale: "en",
+    })
+    await createProfile("user-nickname-other", {
+      nickname: "Other",
+      locale: "en",
+    })
+
+    const response = await call("/v1/me/profile", {
+      token: await token("user-nickname-owner"),
+      method: "PATCH",
+      body: { nickname: "Changed", oid: "user-nickname-other" },
+    })
+
+    expect(response.status).toBe(422)
+    expect(
+      count("profiles", "user_id = 'user-nickname-owner' AND nickname = 'Owner'"),
+    ).toBe(1)
+    expect(
+      count("profiles", "user_id = 'user-nickname-other' AND nickname = 'Other'"),
+    ).toBe(1)
+
+    await call("/v1/me/profile", {
+      token: await token("user-nickname-owner"),
+      method: "PATCH",
+      body: { nickname: "Changed" },
+    })
+    expect(
+      count("profiles", "user_id = 'user-nickname-owner' AND nickname = 'Changed'"),
+    ).toBe(1)
+    expect(
+      count("profiles", "user_id = 'user-nickname-other' AND nickname = 'Other'"),
+    ).toBe(1)
   })
 
   it("refuses a server-owned field and changes nothing", async () => {

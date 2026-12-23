@@ -88,7 +88,8 @@ request and are never writable from a request body:
 Profile {
   userId: string                // users.oid
   name: string
-  characterName: string
+  nickname: string              // user-editable display name (feature 76); name mirrors it
+  characterName: string         // compatibility field holding the first buddy's catalogue name
   avatar: string
   currentTopicId: string | null // null until the topic picker completes
   xp: number
@@ -139,7 +140,7 @@ never additive:
 - **Profile counters** — `xp`, session and streak counters, care tokens, and frozen days
   take the larger value; `lastPracticeAt`, `lastWakeAt`, and `lastMonthlyReviewAt` take
   the later timestamp; `lastStreakDate` takes the lexicographically later date. Identity
-  fields (`name`, `characterName`, `avatar`, `currentTopicId`, `locale`, `createdAt`,
+  fields (`name`, `nickname`, `characterName`, `avatar`, `currentTopicId`, `locale`, `createdAt`,
   `role`, `userAvatarKey`) are never imported.
 - **Metrics** — `value` takes the larger of the two.
 

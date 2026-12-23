@@ -123,10 +123,11 @@ describe("the profile links and rename", () => {
     const en = source("src/page/i18n/locales/en.json")
     const zh = source("src/page/i18n/locales/zh.json")
 
-    expect(en["settings.heading"]).toBe("Profile")
-    expect(en["settings.eyebrow"]).toBe("Your profile")
+    expect(en["settings.heading"]).toBeUndefined()
+    expect(en["settings.eyebrow"]).toBeUndefined()
     expect(en["common.screen.settings"]).toBe("Profile")
-    expect(zh["settings.heading"]).toBe("个人资料")
+    expect(zh["settings.heading"]).toBeUndefined()
+    expect(zh["settings.eyebrow"]).toBeUndefined()
     expect(zh["common.screen.settings"]).toBe("个人资料")
 
     for (const key of [

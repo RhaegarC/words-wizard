@@ -61,19 +61,38 @@ The Profile screen (`#/settings`) is organized into five URL-synced tabs in this
 **User Info**, **Dictations**, **Challenges**, **Badges** and **About** — addressed as
 `#/settings?tab=user|dictations|challenges|badges|about` (the default is `user`; an unknown tab
 falls back to `user`). Old `#/dictations`, `#/challenges` and `#/badges` hashes redirect to the
-matching tab. The Profile title block, `UpdateStatusSlot` and tab strip stay pinned at the top
-while the active tab panel scrolls (feature 71); the PWA update status remains above the title
-inside the pinned region when present. The shell identity chip stays hidden on every tab and on
-dictation detail.
+matching tab. There is no visible “Your profile” eyebrow or “Profile” heading on the page
+(feature 76); the shell's visually hidden `common.screen.settings` `h1` remains for accessibility
+and document title. `UpdateStatusSlot` and the tab strip stay pinned at the top inside
+`.settings-sticky` while the active tab panel scrolls (feature 71), so the tabs sit at the top
+with no blank title gap. The shell identity chip stays hidden on every tab and on dictation
+detail.
 
-The **User Info** tab is one two-column table of four rows — **Profile photo**, **Language**,
-**Topic** and **Account** — stacking label above value on narrow screens. It edits
-`Profile.locale` and the topic, uploads or removes the photo behind `Profile.userAvatarKey`
-(JPEG/PNG/WebP, 2 MiB, stored in R2) automatically on Choose/Change/Remove with no separate Save
-button, and holds the Account row (signed-in name, privacy notice/link and Sign out with the
-pending-commit warning). The current topic line and its inline **Change** button share the first
-line. Photo saving/removing stays on User Info with the updated avatar; helper hints, errors and
-disabled states are unchanged. Since
+The **User Info** tab is one two-column table of five rows — **Nickname**, **Profile photo**,
+**Language**, **Topic** and **Account** — stacking label above value on narrow screens.
+Left-column labels are right-aligned (`text-align: right; justify-content: flex-end`) in the
+two-column layout and return to left alignment when stacked (feature 76). The **Nickname** row
+(feature 76) is the child's own editable account display name, separate from admin-managed buddy
+names: it holds an inline text input and **Save** button (disabled while unchanged, busy or
+invalid), validates with the same rule as `validateCharacterName` (trimmed, 1–16 Unicode code
+points, no control/line-break characters), saves through `PATCH /v1/me/profile { nickname }`,
+and updates `Profile.name`/`Profile.nickname` through `onProfileUpdated` so Home greeting, sidebar
+mini-profile, shell profile chip and avatar initials all refresh immediately. A successful save
+shows a brief `Nickname saved.` status; local validation or server errors remain inline and keep
+the entered value. The input resets when the profile identity changes or the screen signs out.
+The column is `profiles.nickname` (migration `0013_profile_nickname`, non-empty CHECK), backfilled
+for existing profiles from their previous displayed name (`character_name`); new profiles capture
+the signed-in account display name at creation and fall back to `Friend` (English) / `朋友`
+(Chinese), and nicknames are not globally unique. `GET /v1/me` returns it as both
+`profile.name` and explicit `profile.nickname`.
+
+The other rows edit `Profile.locale` and the topic, upload or remove the photo behind
+`Profile.userAvatarKey` (JPEG/PNG/WebP, 2 MiB, stored in R2) automatically on
+Choose/Change/Remove with no separate Save button, and hold the **Account** row. The Account row
+continues to show the Microsoft account sign-in name (`auth.displayName`), privacy notice/link
+and Sign out with the pending-commit warning; it is not replaced by the nickname. The current
+topic line and its inline **Change** button share the first line. Photo saving/removing stays on
+User Info with the updated avatar; helper hints, errors and disabled states are unchanged. Since
 feature 57 Profile no longer edits `Profile.characterName` or `Profile.avatar`: the buddy
 collection is protected, so a buddy can only be changed through reaching Legendary and selecting
 an uncollected avatar on My Buddy. `role` and `email` are server-owned and are not displayed.

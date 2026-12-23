@@ -49,6 +49,8 @@ function memoryStorage(): StorageLike {
 function serverProfile(overrides: Partial<ServerProfile> = {}): ServerProfile {
   return {
     name: "Mia",
+
+    nickname: "Mia",
     characterName: "Mia",
     avatar: "alex",
     currentTopicId: null,
@@ -370,6 +372,8 @@ describe("ApiProgressProvider", () => {
 
     const profile = await provider.createProfile({
       name: "Leo",
+
+      nickname: "Leo",
       characterName: "Leo",
       avatar: "cody",
       currentTopicId: null,
@@ -395,6 +399,7 @@ describe("ApiProgressProvider", () => {
       method: "POST",
       body: {
         characterName: "Leo",
+        nickname: "Leo",
         avatar: "cody",
         currentTopicId: null,
         locale: "en",
@@ -423,6 +428,26 @@ describe("ApiProgressProvider", () => {
       body: { locale: "zh" },
     })
     await expect(provider.getProfile()).resolves.toMatchObject({ locale: "zh" })
+  })
+
+  it("sends a nickname patch and keeps the refreshed snapshot", async () => {
+    const { client, provider } = makeProvider({
+      "GET /v1/me": () => me(),
+      "PATCH /v1/me/profile": () =>
+        serverProfile({ name: "Mia", nickname: "Mia" }),
+    })
+
+    await provider.getProfile()
+    await provider.updateProfile("oid-1", { nickname: "Mia" })
+
+    expect(client.request).toHaveBeenCalledWith("/v1/me/profile", {
+      method: "PATCH",
+      body: { nickname: "Mia" },
+    })
+    await expect(provider.getProfile()).resolves.toMatchObject({
+      name: "Mia",
+      nickname: "Mia",
+    })
   })
 
   it("maps a client commit onto the server payload and returns saved", async () => {

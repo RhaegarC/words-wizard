@@ -1,10 +1,16 @@
 import { getActiveAvatars, getTopic } from "../content"
 import type { Avatar } from "@shared/content/types"
 import type { Locale, Profile } from "@shared/types"
+import {
+  defaultNickname,
+  validateCharacterName,
+} from "@shared/characterName"
 
 // The name rule is shared with the Worker's profile routes (feature 23).
 export {
+  DEFAULT_NICKNAMES,
   MAX_CHARACTER_NAME_CODE_POINTS,
+  defaultNickname,
   validateCharacterName,
 } from "@shared/characterName"
 export type { NameRejection, NameValidation } from "@shared/characterName"
@@ -14,6 +20,8 @@ export type AvatarValidation = { ok: true; avatar: Avatar } | { ok: false }
 export type NewCharacterInput = {
   characterName: string
   avatar: string
+  /** Feature 76: initial account display name, else the locale fallback. */
+  nickname?: string
 }
 
 /** Only an active avatar id from the catalogue may be stored. */
@@ -32,8 +40,14 @@ export function buildNewProfile(
   now: number,
   locale: Locale,
 ): Omit<Profile, "id"> {
+  const accountName =
+    input.nickname === undefined ? null : validateCharacterName(input.nickname)
+  const nickname =
+    accountName?.ok === true ? accountName.value : defaultNickname(locale)
+
   return {
-    name: input.characterName,
+    name: nickname,
+    nickname,
     characterName: input.characterName,
     avatar: input.avatar,
     currentTopicId: null,

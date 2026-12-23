@@ -16,6 +16,8 @@ function profile(overrides: Partial<Profile> = {}): Profile {
   return {
     id: "oid-1",
     name: "Mia",
+
+    nickname: "Mia",
     characterName: "Mia",
     avatar: "alex",
     currentTopicId: null,

@@ -262,9 +262,31 @@ input to stage/progress) and `buddies` (all rows); `profiles.avatar` is the curr
   `profiles.avatar` and `character_name` to the built-in avatar name, clears `frozen_days` and sets
   `last_wake_at = now` so the new buddy starts awake with a fresh dormancy clock, and returns the
   updated `/v1/me` shape.
-- `PATCH /v1/me/profile` accepts only `currentTopicId` and `locale`; `characterName`/`avatar` are
-  unknown fields. Initial profile creation still sets the first buddy and also inserts its
-  `buddies` row; deleting the user cascades the buddy rows.
+- `PATCH /v1/me/profile` accepts only `currentTopicId`, `locale` and (feature 76) `nickname`;
+  `characterName`/`avatar` are unknown fields. Initial profile creation still sets the first buddy
+  and also inserts its `buddies` row; deleting the user cascades the buddy rows.
+
+### Profile nickname (feature 76)
+
+- **Schema — migration `0013_profile_nickname`:** adds `profiles.nickname TEXT NOT NULL DEFAULT
+  'Friend'` with `CHECK (length(trim(nickname)) > 0)` and backfills every existing profile from
+  `character_name` (falling back to `'Friend'` only if the legacy value is blank). Buddy rows and
+  other profile columns are untouched.
+- **Read shape:** every profile read (including `GET /v1/me`) returns `nickname` and mirrors it in
+  `name`; `characterName` remains the compatibility field holding the first buddy's catalogue
+  name and never drives the user display name.
+- **Create (`POST /v1/me/profile`):** accepts optional `nickname`. A valid value is trimmed and
+  stored; missing/null/blank falls back to `Friend` for `en` and `朋友` for `zh`. Wrong type,
+  over 16 Unicode code points, or control/line-break characters is `422` with
+  `nickname-invalid` in the validation issue list. Nickname is not unique.
+- **Patch (`PATCH /v1/me/profile`):** accepts `nickname` alongside `currentTopicId` and `locale`;
+  the value must be a valid trimmed non-empty 1–16 code-point string without controls/line breaks
+  (`validateCharacterName`, otherwise `422`). It is written only for the token's own `user_id`,
+  never changes buddy rows or `character_name`, and `oid`/user id fields remain unknown fields.
+- **Shared rule:** `src/shared/characterName.ts` owns `validateCharacterName` and
+  `defaultNickname`/`DEFAULT_NICKNAMES`; `worker/profileInput.ts` applies it before any database
+  call. `GET /v1/me` returns `nickname` alongside the existing profile fields; invalid or missing
+  initial names are never stored blank.
 
 ### Dictation
 
@@ -460,7 +482,8 @@ day.
   - Stage image routes are described under *Buddy stage images* above.
 - **Child/owner behaviour:** `POST /v1/me/profile` and `POST /v1/me/buddy/select` accept only
   active (`archived_at IS NULL`) avatars; selecting a new buddy no longer rewrites
-  `profiles.character_name`. New buddy rows store `name = NULL`; buddy display names are resolved
+  `profiles.character_name` (which feature 76 keeps only as compatibility data alongside the
+  separate `profiles.nickname`). New buddy rows store `name = NULL`; buddy display names are resolved
   in the child app from the admin catalogue (`name`/`nameZh` by locale), ignoring legacy
   `buddies.name`. Existing archived buddies remain renderable from `/v1/content`.
 - **Content validation callers:** admin topic/word writes continue to validate the full bundle;

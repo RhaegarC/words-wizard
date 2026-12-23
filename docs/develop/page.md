@@ -148,12 +148,25 @@ catalogue with `buddyDisplayName(avatar, locale)` (localized name, other-languag
   buddy labels; `AvatarPortrait` / `AvatarStage` use `assetSrc`, which passes absolute
   `http(s)` stage URLs through and resolves bundled relative paths with `./`, falling back to a
   localized initial tile when a stage is missing or fails to load.
-- No child screen edits a buddy name. The separate user nickname arrives in feature 76.
+- No child screen edits a buddy name. The separate user nickname is feature 76: `profiles.nickname`
+  is edited only in Profile → User Info and is never written to buddy rows or catalogue names.
 
 ## Profile, avatar, and role
 
-`GET /v1/me` carries `email`, `profile.role`, and `profile.userAvatarKey`. The page shows the
-name and photo; role and email are server-owned and are never rendered.
+`GET /v1/me` carries `email`, `profile.role`, `profile.userAvatarKey`, and the user's
+`profile.nickname` (mirrored by `profile.name`). The page shows the nickname and photo; role and
+email are server-owned and are never rendered.
+
+**Nickname (feature 76).** `Profile.nickname` (falling back to `Profile.name`) is the child's own
+display name and is used everywhere the child app shows the current user: Home's
+`home.welcomeBack` greeting, the sidebar mini-profile name, the `ProfileLink` chip, and every
+`avatarInitials(profile.name)` fallback. The Account row continues to show
+`auth.signedInAs` with `auth.displayName` (the Microsoft sign-in name). On Character Creation the
+screen validates `auth.displayName` with `validateCharacterName` and passes it as
+`buildNewProfile({ nickname })`; the pure builder trims/validates it and falls back to
+`defaultNickname(locale)` (`Friend` / `朋友`) when absent or invalid. `ApiProgressProvider`
+includes `nickname` in the create payload and `toProfilePatch` forwards `nickname` to
+`PATCH /v1/me/profile`.
 
 **Profile link.** `AppShell` renders the top-right identity chip as a link to the Profile page
 (`#/settings`) on every route except Home and the five main pages — Practice hub (`session-hub`),
@@ -185,21 +198,35 @@ replaces them with the canonical Profile hash; `#/dictations/:id` stays a detail
 for `dictation-detail`; the detail page adds a top-left back button to
 `#/settings?tab=dictations` separate from its Delete action.
 
-The Profile title block, `UpdateStatusSlot` and the tab strip are wrapped in `.settings-sticky`
+`UpdateStatusSlot` and the tab strip are wrapped in `.settings-sticky`
 (`position: sticky; top: 0` with an opaque background and `z-index: 15`), so they stay visible
 while the active tab panel scrolls on desktop and phone; the slot renders nothing when empty.
-`AppShell` marks the settings route with `content-settings`, which removes the content slot's
-vertical auto margin and top padding, hides the mobile brand row, and disables the screen-in
-animation there, so the sticky block stays at the same top position across tab switches and
-short/long tabs.
+Feature 76 removes the visible `.settings-head` eyebrow/title block (and the
+`settings.eyebrow`/`settings.heading` locale keys); the shell's sr-only `h1` still uses
+`common.screen.settings`. `AppShell` marks the settings route with `content-settings`, which
+removes the content slot's vertical auto margin and top padding, hides the mobile brand row, and
+disables the screen-in animation there, so the sticky block stays at the same top position across
+tab switches and short/long tabs.
 
 - **User Info:** one labelled two-column grid (`.settings-table` with `role="table"/"row"/
-  "rowheader"/"cell"`) replaces the old cards. Rows are Profile photo, Language, Topic and
-  Account, with preview/Choose/Change/Remove auto-saved photo controls, language toggle, the
-  current topic line with its inline **Change** button on the same line (the picker returns to
-  `#/settings?tab=user`), signed-in name, privacy link and sign-out modal. Helper hints are small
-  text in each row value; rows stack on narrow screens. Left-column row labels are 18px and
-  vertically centred with the row value.
+  "rowheader"/"cell"`) replaces the old cards. Rows are **Nickname**, Profile photo, Language,
+  Topic and Account, with preview/Choose/Change/Remove auto-saved photo controls, language
+  toggle, the current topic line with its inline **Change** button on the same line (the picker
+  returns to `#/settings?tab=user`), signed-in name, privacy link and sign-out modal. Helper
+  hints are small text in each row value; rows stack on narrow screens. Left-column row labels
+  are 18px, vertically centred with the row value and right-aligned in the two-column layout
+  (`justify-content: flex-end; text-align: right`), reverting to left alignment in the stacked
+  `@media (max-width: 650px)` layout.
+- **Nickname row (feature 76):** first row above Profile photo, labelled with
+  `settings.nickname` and an inline `.settings-nickname-input` plus Save button. The screen
+  keeps local `nickname` state initialised from `profile.nickname ?? profile.name` and reset on
+  `profile.id` change. `validateCharacterName` drives inline `settings.nicknameError`; Save is
+  disabled while unchanged, saving or invalid. A successful submit calls
+  `progressProvider.updateProfile(profile.id, { nickname })`, then
+  `onProfileUpdated({ ...profile, name: value, nickname: value })` so all current-user
+  surfaces update immediately, and shows `settings.nicknameSaved` status for 3 seconds. Server
+  failures keep the typed value and show `settings.nicknameSaveError` inline. The Account row
+  still shows `auth.displayName`.
 - **Dictations / Challenges:** `DictationHistory` and `ChallengeHistory`
   (`src/page/components/`) embed the owner histories with no visible three-line header; the
   standalone list screens are removed. `ApiProgressProvider.listDictations`/`listChallenges` send
@@ -227,7 +254,8 @@ short/long tabs.
 
 Feature 57 removed the buddy name and avatar controls from Profile: the buddy can only change
 through reaching Legendary and selecting an uncollected avatar on My Buddy. `PATCH /v1/me/profile`
-accepts only `currentTopicId` and `locale`; `characterName` and `avatar` are unknown fields.
+accepts only `currentTopicId`, `locale` and (feature 76) `nickname`; `characterName` and `avatar`
+are unknown fields.
 
 Multipart requests deliberately omit `Content-Type`: the browser sets the boundary. The API
 client's one `401` refresh-retry applies to them like any other request.

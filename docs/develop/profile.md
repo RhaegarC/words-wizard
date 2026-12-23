@@ -66,7 +66,8 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 | Column | Type | Notes |
 |---|---|---|
 | `user_id` | `TEXT` | Primary key; FK `users.oid`, cascade |
-| `character_name` | `TEXT` | Display name; 1–16 code points, trimmed, no control characters |
+| `character_name` | `TEXT` | Compatibility buddy name (first buddy's catalogue name); no longer displayed as the user name |
+| `nickname` | `TEXT` | User-editable display name (feature 76); NOT NULL, non-empty trimmed CHECK, default `Friend`; trimmed 1–16 code points, no control/line-break characters when written by the API |
 | `avatar` | `TEXT` | Buddy avatar id; validated against `avatars`, not a D1 foreign key |
 | `current_topic_id` | `TEXT NULL` | FK `topics.id`; null until the topic picker completes |
 | `xp` | `INTEGER` | The child's unspent XP wallet (feature 57); the buddy's stage derives from `buddies.fed_xp` |
@@ -92,6 +93,12 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 - **`avatar` is the current buddy**, `user_avatar_key` is the child's own photo. The key is shaped
   `avatars/<oid>/<uuid>.<png|jpg|webp>` and points at R2, not at a URL. The object is outside D1 and
   is therefore **not** removed by the database cascade; the deletion procedure removes it separately.
+- **Nickname (feature 76, migration `0013_profile_nickname`):** `nickname` is the child's own
+  display name, separate from admin-managed buddy names and `profiles.character_name`. Existing
+  rows are backfilled from `character_name` so greetings do not change on upgrade. `GET /v1/me`
+  returns it as `profile.nickname` and mirrors it in `profile.name`; `PATCH /v1/me/profile`
+  accepts it only for the token owner, validated trimmed 1–16 code points without controls/line
+  breaks. It has no unique constraint.
 - `masteryXpAwarded` lives on `progress`, not here. `vitality` and `characterStage` are derived on
   every render. The buddy's stage derives from the current buddy row's `fed_xp`; `profile.xp` is
   the wallet.

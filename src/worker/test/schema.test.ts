@@ -320,6 +320,7 @@ describe("user model", () => {
     expect(columnNames(profiles)).toEqual([
       "user_id",
       "character_name",
+      "nickname",
       "avatar",
       "current_topic_id",
       "xp",
@@ -339,6 +340,8 @@ describe("user model", () => {
       "user_avatar_key",
       "coins",
     ])
+    expect(profiles.nickname.notNull).toBe(true)
+    expect(profiles.nickname.default).toBe("Friend")
     expect(profiles.coins.notNull).toBe(true)
     expect(profiles.coins.default).toBe(0)
     expect(profiles.dailyStreakCount.notNull).toBe(true)
@@ -353,7 +356,12 @@ describe("user model", () => {
       getTableConfig(profiles)
         .checks.map((check) => check.name)
         .sort(),
-    ).toEqual(["profiles_coins", "profiles_locale", "profiles_role"])
+    ).toEqual([
+      "profiles_coins",
+      "profiles_locale",
+      "profiles_nickname",
+      "profiles_role",
+    ])
 
     expect(
       getTableConfig(progress)
@@ -767,6 +775,20 @@ describe("committed migrations", () => {
     expect(migration).toContain("PRIMARY KEY NOT NULL")
     expect(migration).toContain("badge_content_copy_complete")
     expect(migration).toContain("image_url")
+  })
+
+  it("writes the nickname migration with a non-empty check and backfill", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0013_profile_nickname.sql"),
+      "utf8",
+    )
+
+    expect(migration).toContain(
+      "ALTER TABLE `profiles` ADD COLUMN `nickname` text DEFAULT 'Friend' NOT NULL CHECK (length(trim(`nickname`)) > 0)",
+    )
+    expect(migration).toMatch(/UPDATE `profiles` SET `nickname`/)
+    expect(migration).toContain("character_name")
+    expect(migration).not.toMatch(/UPDATE `buddies`|DROP TABLE|DELETE FROM/i)
   })
 
   it("has a migration file for every journal entry", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { avatarInitials, avatarUrl } from "../avatar"
 
 import { Icon } from "../components/Icon"
@@ -12,6 +12,7 @@ import { progressProvider } from "../api/provider"
 import { Outbox } from "../api/outbox"
 import { useAuth } from "../auth/AuthProvider"
 import { APP_VERSION } from "@shared/app"
+import { validateCharacterName } from "@shared/characterName"
 import type { Profile } from "@shared/types"
 import { useLocale } from "../i18n/LocaleProvider"
 import type { Locale } from "../i18n/locale"
@@ -64,6 +65,10 @@ export function SettingsScreen({
   const [localeSaving, setLocaleSaving] = useState(false)
   const [signOutOpen, setSignOutOpen] = useState(false)
   const [pendingCommit, setPendingCommit] = useState(false)
+  const [nickname, setNickname] = useState(profile.nickname ?? profile.name)
+  const [nicknameSaving, setNicknameSaving] = useState(false)
+  const [nicknameSaved, setNicknameSaved] = useState(false)
+  const [nicknameSaveFailed, setNicknameSaveFailed] = useState(false)
 
   const topic =
     profile.currentTopicId === null
@@ -83,6 +88,18 @@ export function SettingsScreen({
       ? null
       : avatarUrl(auth.config.avatarBaseUrl, profile.userAvatarKey)
   const photo = photoPreview ?? (removePhoto ? null : storedPhoto)
+
+  useEffect(() => {
+    setNickname(profile.nickname ?? profile.name)
+    setNicknameSaved(false)
+    setNicknameSaveFailed(false)
+  }, [profile.id])
+
+  useEffect(() => {
+    if (!nicknameSaved) return
+    const timer = window.setTimeout(() => setNicknameSaved(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [nicknameSaved])
 
   useEffect(() => {
     if (photoFile === null) {
@@ -185,12 +202,104 @@ export function SettingsScreen({
     })
   }
 
+  const nicknameValidation = validateCharacterName(nickname)
+  const savedNickname = profile.nickname ?? profile.name
+  const nicknameChanged =
+    nicknameValidation.ok && nicknameValidation.value !== savedNickname
+  const nicknameInvalid = !nicknameValidation.ok
+
+  function saveNickname(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!nicknameValidation.ok || !nicknameChanged || nicknameSaving) return
+
+    const value = nicknameValidation.value
+    setNicknameSaving(true)
+    setNicknameSaved(false)
+    setNicknameSaveFailed(false)
+
+    void progressProvider
+      .updateProfile(profile.id, { nickname: value })
+      .then(() => {
+        onProfileUpdated({ ...profile, name: value, nickname: value })
+        setNickname(value)
+        setNicknameSaved(true)
+      })
+      .catch((reason: unknown) => {
+        console.error("[settings] Could not save the nickname", reason)
+        setNicknameSaveFailed(true)
+      })
+      .finally(() => setNicknameSaving(false))
+  }
+
   const userInfoTable = (
     <div
       className="settings-table"
       role="table"
       aria-label={t("settings.tab.user")}
     >
+      <div className="settings-row" role="row">
+        <div
+          className="settings-row-label"
+          role="rowheader"
+          id="settings-row-nickname"
+        >
+          {t("settings.nickname")}
+        </div>
+        <div className="settings-row-value" role="cell">
+          <form className="settings-nickname-form" onSubmit={saveNickname}>
+            <div className="settings-nickname-row">
+              <input
+                className="settings-nickname-input"
+                value={nickname}
+                onChange={(event) => {
+                  setNickname(event.target.value)
+                  setNicknameSaved(false)
+                  setNicknameSaveFailed(false)
+                }}
+                placeholder={t("settings.nicknamePlaceholder")}
+                autoComplete="off"
+                autoCapitalize="words"
+                disabled={nicknameSaving}
+                aria-labelledby="settings-row-nickname"
+                aria-invalid={nicknameInvalid || nicknameSaveFailed}
+                aria-describedby="settings-nickname-hint"
+              />
+              <button
+                type="submit"
+                className="button primary settings-nickname-save"
+                disabled={
+                  !nicknameValidation.ok ||
+                  !nicknameChanged ||
+                  nicknameSaving
+                }
+              >
+                {nicknameSaving
+                  ? t("settings.nicknameSaving")
+                  : t("settings.nicknameSave")}
+              </button>
+            </div>
+            <p id="settings-nickname-hint" className="settings-hint">
+              {t("settings.nicknameHint")}
+            </p>
+            {nicknameInvalid ? (
+              <p className="form-error" role="alert">
+                {t("settings.nicknameError")}
+              </p>
+            ) : null}
+            {nicknameSaveFailed ? (
+              <p className="form-error" role="alert">
+                {t("settings.nicknameSaveError")}
+              </p>
+            ) : null}
+            {nicknameSaved ? (
+              <p className="settings-nickname-saved" role="status">
+                {t("settings.nicknameSaved")}
+              </p>
+            ) : null}
+          </form>
+        </div>
+      </div>
+
       <div className="settings-row" role="row">
         <div className="settings-row-label" role="rowheader">
           {t("settings.photo")}
@@ -372,15 +481,6 @@ export function SettingsScreen({
   return (
     <section className="settings-page">
       <div className="settings-sticky">
-        <div className="settings-head">
-          <div>
-            <span className="eyebrow">{t("settings.eyebrow")}</span>
-            <div className="settings-title-row">
-              <h2 className="settings-title">{t("settings.heading")}</h2>
-            </div>
-          </div>
-        </div>
-
         <UpdateStatusSlot />
 
         <nav

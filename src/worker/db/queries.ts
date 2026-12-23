@@ -76,6 +76,7 @@ export interface Identity {
 export interface ProfileRow {
   user_id: string
   character_name: string
+  nickname: string
   avatar: string
   current_topic_id: string | null
   xp: number
@@ -142,13 +143,15 @@ function toBuddyRecord(row: BuddyRow): BuddyRecord {
   }
 }
 
-/** `name` mirrors `characterName`; the server has no separate display name. */
+/** Feature 76: `name` mirrors the user-owned `nickname`. */
 export function toServerProfile(
   row: ProfileRow,
   buddies: readonly BuddyRow[] = [],
   now = Date.now(),
 ): ServerProfile {
   const current = buddies.find((buddy) => buddy.avatar_id === row.avatar)
+  const nickname =
+    row.nickname.trim() === "" ? row.character_name : row.nickname
   const streak = effectiveDailyStreak(
     {
       count: row.daily_streak_count,
@@ -159,7 +162,8 @@ export function toServerProfile(
   )
 
   return {
-    name: row.character_name,
+    name: nickname,
+    nickname,
     characterName: row.character_name,
     avatar: row.avatar,
     currentTopicId: row.current_topic_id,
@@ -233,12 +237,12 @@ const SYNC_ROLE = `UPDATE profiles SET role = ?
 WHERE user_id = ? AND role <> ?`
 
 const INSERT_PROFILE = `INSERT OR IGNORE INTO profiles (
-  user_id, character_name, avatar, current_topic_id, xp, created_at,
+  user_id, character_name, nickname, avatar, current_topic_id, xp, created_at,
   last_practice_at, last_wake_at, frozen_days, care_tokens,
   sessions_since_last_token, completed_sessions, daily_streak_count,
   daily_best_streak, daily_last_complete_date, last_monthly_review_at,
   locale, role
-) VALUES (?, ?, ?, ?, 0, ?, ?, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, ?, ?)`
+) VALUES (?, ?, ?, ?, ?, 0, ?, ?, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, ?, ?)`
 
 const INSERT_FIRST_BUDDY = `INSERT OR IGNORE INTO buddies (
   user_id, avatar_id, name, fed_xp, created_at, legendary_at
@@ -314,7 +318,7 @@ export async function readProfile(
 ): Promise<ProfileRow | null> {
   return db
     .prepare(
-      `SELECT user_id, character_name, avatar, current_topic_id, xp, coins,
+      `SELECT user_id, character_name, nickname, avatar, current_topic_id, xp, coins,
               created_at, last_practice_at, last_wake_at, frozen_days, care_tokens,
               sessions_since_last_token, completed_sessions, daily_streak_count,
               daily_best_streak, daily_last_complete_date, last_monthly_review_at,
@@ -452,6 +456,7 @@ export async function createProfile(
   oid: string,
   input: {
     characterName: string
+    nickname: string
     avatar: string
     currentTopicId: string | null
     locale: string
@@ -464,6 +469,7 @@ export async function createProfile(
     .bind(
       oid,
       input.characterName,
+      input.nickname,
       input.avatar,
       input.currentTopicId,
       now,
@@ -500,6 +506,7 @@ export async function patchProfile(
   patch: {
     currentTopicId?: string | null
     locale?: string
+    nickname?: string
   },
 ): Promise<ServerProfile | null> {
   const assignments: string[] = []
@@ -512,6 +519,10 @@ export async function patchProfile(
   if (patch.locale !== undefined) {
     assignments.push("locale = ?")
     values.push(patch.locale)
+  }
+  if (patch.nickname !== undefined) {
+    assignments.push("nickname = ?")
+    values.push(patch.nickname)
   }
 
   if (assignments.length === 0) {

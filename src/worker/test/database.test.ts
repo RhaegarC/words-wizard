@@ -2038,6 +2038,162 @@ VALUES ('buddy-old', 'alex', 'My Custom Buddy', 120, 500, NULL);`,
   )
 })
 
+describe("migration 0013 profile nickname on a fresh scratch database", () => {
+  const BEFORE_0013 = [
+    "0000_content_schema.sql",
+    "0001_seed_avatars.sql",
+    "0002_user_schema.sql",
+    "0003_rapid_lily_hollister.sql",
+    "0004_bizarre_synch.sql",
+    "0005_dictation_sessions.sql",
+    "0006_timed_challenge.sql",
+    "0007_buddy_collection.sql",
+    "0008_daily_task_streak.sql",
+    "0009_topic_drafts.sql",
+    "0010_shop_coins.sql",
+    "0011_buddy_catalogue.sql",
+    "0012_badge_content.sql",
+  ]
+
+  function scratch(dir: string, args: readonly string[]): SpawnSyncReturns<string> {
+    return spawnSync(
+      process.execPath,
+      [
+        wranglerBin,
+        ...args,
+        "--local",
+        "--persist-to",
+        dir,
+        "--config",
+        workerConfig,
+      ],
+      {
+        cwd: srcRoot,
+        env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
+        encoding: "utf8",
+      },
+    )
+  }
+
+  function scratchQuery<T>(dir: string, sql: string): T[] {
+    const result = scratch(dir, ["d1", "execute", "DB", "--command", sql, "--json"])
+    if (result.status !== 0) throw new Error(`scratch query failed\n${output(result)}`)
+    const json = (result.stdout ?? "").slice(result.stdout.indexOf("["))
+    const parsed = JSON.parse(json) as Array<{ results: T[] }>
+    return parsed[0]?.results ?? []
+  }
+
+  it(
+    "backfills existing profiles, defaults new profiles and rejects a blank nickname",
+    () => {
+      const dir = mkdtempSync(join(tmpdir(), "words-wizard-d1-nickname-"))
+
+      try {
+        for (const file of BEFORE_0013) {
+          const result = scratch(dir, [
+            "d1",
+            "execute",
+            "DB",
+            "--file",
+            join(srcRoot, "worker", "drizzle", file),
+          ])
+          if (result.status !== 0) throw new Error(`${file} failed\n${output(result)}`)
+        }
+
+        const setup = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('nick-old', 0, 0), ('nick-old-zh', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
+VALUES ('nick-old', 'Lumi', 'alex', NULL, 42, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user'),
+       ('nick-old-zh', '小明', 'alex', NULL, 7, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'zh', 'user');
+INSERT INTO buddies (user_id, avatar_id, name, fed_xp, created_at, legendary_at)
+VALUES ('nick-old', 'alex', NULL, 120, 500, NULL);`,
+        ])
+        if (setup.status !== 0) throw new Error(output(setup))
+
+        const migrate = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--file",
+          join(srcRoot, "worker", "drizzle", "0013_profile_nickname.sql"),
+        ])
+        if (migrate.status !== 0) throw new Error(output(migrate))
+
+        expect(
+          scratchQuery<{
+            nickname: string
+            character_name: string
+            avatar: string
+            xp: number
+          }>(
+            dir,
+            "SELECT nickname, character_name, avatar, xp FROM profiles ORDER BY user_id",
+          ),
+        ).toEqual([
+          {
+            nickname: "Lumi",
+            character_name: "Lumi",
+            avatar: "alex",
+            xp: 42,
+          },
+          {
+            nickname: "小明",
+            character_name: "小明",
+            avatar: "alex",
+            xp: 7,
+          },
+        ])
+        expect(
+          scratchQuery<{ avatar_id: string; name: string | null; fed_xp: number }>(
+            dir,
+            "SELECT avatar_id, name, fed_xp FROM buddies WHERE user_id = 'nick-old'",
+          ),
+        ).toEqual([{ avatar_id: "alex", name: null, fed_xp: 120 }])
+
+        const insert = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('nick-new', 0, 0);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role)
+VALUES ('nick-new', 'Hero', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user');`,
+        ])
+        if (insert.status !== 0) throw new Error(output(insert))
+
+        expect(
+          scratchQuery<{ nickname: string }>(
+            dir,
+            "SELECT nickname FROM profiles WHERE user_id = 'nick-new'",
+          ),
+        ).toEqual([{ nickname: "Friend" }])
+
+        const blank = scratch(dir, [
+          "d1",
+          "execute",
+          "DB",
+          "--command",
+          "UPDATE profiles SET nickname = '   ' WHERE user_id = 'nick-old'",
+        ])
+        expect(blank.status).not.toBe(0)
+        expect(
+          scratchQuery<{ nickname: string }>(
+            dir,
+            "SELECT nickname FROM profiles WHERE user_id = 'nick-old'",
+          ),
+        ).toEqual([{ nickname: "Lumi" }])
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    240_000,
+  )
+})
+
 describe("badge content overrides, as executed", () => {
   it(
     "round-trips copy and image overrides and enforces complete bilingual copy",
