@@ -197,10 +197,10 @@ prices and pictures so the shop adapts to my classroom.
 
 ## Documentation impact
 
-- PRD [50-PRD-Profile.md](../prd/50-PRD-Profile.md) (coins and shop section) and
-  [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md) (Mission 12 phase and decision 42); PRD 00
+- PRD [50-PRD-Profile.md](../../../prd/50-PRD-Profile.md) (coins and shop section) and
+  [80-PRD-Appendix.md](../../../prd/80-PRD-Appendix.md) (Mission 12 phase and decision 42); PRD 00
   document map updated. Coins remain separate from XP in
-  [40-PRD-MyBuddy.md](../prd/40-PRD-MyBuddy.md).
+  [40-PRD-MyBuddy.md](../../../prd/40-PRD-MyBuddy.md).
 - `docs/Portal.md` (admin Shop section) and `docs/develop/portal.md`; `docs/develop/page.md`
   (Shop nav/tabs, coin balance, purchase/warehouse flow) and `docs/develop/worker.md` (migration
   0010, coin award, shop/purchase/use APIs, image routes, R2 binding); `docs/operations.md`
