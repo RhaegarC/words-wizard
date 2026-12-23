@@ -878,3 +878,11 @@ empty vocabulary. That is expected, not a deployment failure.
 
 **Workers & Pages → words-wizard-api → Deployments** → previous deployment → **Rollback**.
 Migrations are not rolled back; write a forward migration instead.
+
+## Database restore from remote prd
+
+  **Execute in /src folder**
+  ```bash
+  pnpm exec wrangler d1 export words-wizard-prd --remote --output=-file=../docs/develop/content/backup/backup.sql
+  pnpm exec wrangler d1 execute words-wizard-prd --local --file=../docs/develop/content/backup/backup.sql
+  ```
