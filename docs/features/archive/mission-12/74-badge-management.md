@@ -144,9 +144,9 @@ to show the school's wording and artwork.
 
 ## Documentation impact
 
-- PRD [50-PRD-Profile.md](../prd/50-PRD-Profile.md) (admin-managed badge content and fixed
-  derivation), [70-PRD-Platform.md](../prd/70-PRD-Platform.md) (new bucket/table) and
-  [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md) decision 44.
+- PRD [50-PRD-Profile.md](../../../prd/50-PRD-Profile.md) (admin-managed badge content and fixed
+  derivation), [70-PRD-Platform.md](../../../prd/70-PRD-Platform.md) (new bucket/table) and
+  [80-PRD-Appendix.md](../../../prd/80-PRD-Appendix.md) decision 44.
 - `docs/Portal.md` and `docs/develop/portal.md` (Badges admin section/routes/API);
   `docs/develop/worker.md` (migration 0012, admin badge content/image routes, content bundle/
   validation); `docs/develop/page.md` (override/image rendering in badges/summaries);

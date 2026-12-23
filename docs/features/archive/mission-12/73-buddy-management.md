@@ -168,10 +168,10 @@ pictures.
 
 ## Documentation impact
 
-- PRD [40-PRD-MyBuddy.md](../prd/40-PRD-MyBuddy.md) (catalogue-managed names/art, no child buddy
-  name edit), [05-PRD-Onboarding.md](../prd/05-PRD-Onboarding.md) (Character Creation no longer
-  asks buddy name), [70-PRD-Platform.md](../prd/70-PRD-Platform.md) (new bucket/binding),
-  [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md) decision log.
+- PRD [40-PRD-MyBuddy.md](../../../prd/40-PRD-MyBuddy.md) (catalogue-managed names/art, no child buddy
+  name edit), [05-PRD-Onboarding.md](../../../prd/05-PRD-Onboarding.md) (Character Creation no longer
+  asks buddy name), [70-PRD-Platform.md](../../../prd/70-PRD-Platform.md) (new bucket/binding),
+  [80-PRD-Appendix.md](../../../prd/80-PRD-Appendix.md) decision log.
 - `docs/Portal.md` and `docs/develop/portal.md` (Buddies admin section/routes/API); `docs/develop/page.md`
   (catalogue names/art, asset URL resolution, Creation/selection); `docs/develop/worker.md`
   (migration 0011, admin buddy APIs/image route, content/validation); `docs/operations.md`

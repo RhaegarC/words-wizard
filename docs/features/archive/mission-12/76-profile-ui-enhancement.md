@@ -1,6 +1,6 @@
 # Feature 76 — Profile UI enhancement
 
-> Priority: Medium · Mission 12 · **Status: In review**
+> Priority: Medium · Mission 12 · **Status: Done — merged in [PR #223](https://github.com/RhaegarC/words-wizard/pull/223)**
 > Depends on: 06 (Character Creation/account display name), 14 (Settings/Profile), 26 (profile
 > email/role and R2 photo), 38 (Profile cleanup), 50 (Profile PRD), 64 (Profile tabs/User Info
 > table), 71 (Profile layout/table polish), 73 (admin-managed buddy names).
@@ -167,9 +167,9 @@ next to their values.
 
 ## Documentation impact
 
-- PRD [50-PRD-Profile.md](../prd/50-PRD-Profile.md) (Profile page layout, separate editable
-  nickname and account row behavior), [05-PRD-Onboarding.md](../prd/05-PRD-Onboarding.md)
-  (buddy name removal per 73; account-name nickname default), [80-PRD-Appendix.md](../prd/80-PRD-Appendix.md)
+- PRD [50-PRD-Profile.md](../../../prd/50-PRD-Profile.md) (Profile page layout, separate editable
+  nickname and account row behavior), [05-PRD-Onboarding.md](../../../prd/05-PRD-Onboarding.md)
+  (buddy name removal per 73; account-name nickname default), [80-PRD-Appendix.md](../../../prd/80-PRD-Appendix.md)
   decision log.
 - `docs/develop/page.md` (Profile header removal, nickname row/save, user-name surfaces, table
   alignment), `docs/develop/worker.md` (migration 0013, profile read/create/patch nickname

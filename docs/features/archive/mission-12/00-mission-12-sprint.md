@@ -1,12 +1,11 @@
 # Mission 12 — Sprint Goal: "Coins, a shop, admin catalogues and a friendlier Profile"
 
-> Status: **In progress — features 72–75 are done; feature 76 is in review.** Each feature moves
-> to Done as its implementation PR merges, then is archived under `archive/mission-12/`.
+> Status: **Mission 12 is complete.** Features 72–76 are done and archived beside this index.
 > Depends on: Mission 11 (features 67–71) complete; the profile and onboarding (06, 14, 26, 38,
 > 50), the admin portal and content writes (28–31, 61), buddy collection and feeding (57), daily
 > tasks and their streak (59–60), the Profile tabs (64), the timed challenge and its score (53,
 > 66), the shared keyboard/copy surfaces (54, 58, 65) and badges (37, 60, 71).
-> Source of truth: [docs/prd/00-PRD.md](../prd/00-PRD.md) as amended by this mission. Where this
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) as amended by this mission. Where this
 > file and a later Mission 12 feature doc disagree, the feature doc wins once its design is
 > locked.
 
@@ -109,7 +108,7 @@ Mission 11 ends at feature 71, so Mission 12 claims **72 onwards**.
 | 73 | [Buddy Management](73-buddy-management.md) — full admin buddy catalogue CRUD, bilingual names/order, five stage image uploads, active/archive, admin-managed buddy names | Done — [PR #219](https://github.com/RhaegarC/words-wizard/pull/219) merged | 06, 17, 28–31, 57, 67 |
 | 74 | [Badge Management](74-badge-management.md) — admin edits existing badges' bilingual names/descriptions and images; fixed thresholds/facts and defaults | Done — [PR #220](https://github.com/RhaegarC/words-wizard/pull/220) merged | 28–31, 37, 60, 71 |
 | 75 | [Timed-challenge score limit](75-challenge-score-limit.md) — stop at 1000 with remaining seconds converted 1:1 into final score | Done — [PR #222](https://github.com/RhaegarC/words-wizard/pull/222) merged | 53, 66 |
-| 76 | [Profile UI enhancement](76-profile-ui-enhancement.md) — remove Profile heading lines, add separate editable user nickname used everywhere, right-align User Info labels | In review | 06, 14, 26, 38, 50, 64, 71, 73 |
+| 76 | [Profile UI enhancement](76-profile-ui-enhancement.md) — remove Profile heading lines, add separate editable user nickname used everywhere, right-align User Info labels | Done — [PR #223](https://github.com/RhaegarC/words-wizard/pull/223) merged | 06, 14, 26, 38, 50, 64, 71, 73 |
 
 ## Sequencing caveats
 
