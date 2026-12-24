@@ -95,10 +95,6 @@ Profile {
   xp: number
   createdAt: number
   lastPracticeAt: number        // set to createdAt at character creation
-  lastWakeAt: number | null
-  frozenDays: number
-  careTokens: number
-  sessionsSinceLastToken: number
   completedSessions: number
   streakCount: number
   bestStreak: number
@@ -137,11 +133,11 @@ never additive:
 - **Progress** — the row with the higher status rank (`new < learning < mastered`) wins;
   equal rank breaks on higher `strength`, then earlier `nextReviewAt`, then the cloud
   row. The winner is written whole, and `masteryXpAwarded` is `incoming OR cloud`.
-- **Profile counters** — `xp`, session and streak counters, care tokens, and frozen days
-  take the larger value; `lastPracticeAt`, `lastWakeAt`, and `lastMonthlyReviewAt` take
-  the later timestamp; `lastStreakDate` takes the lexicographically later date. Identity
-  fields (`name`, `nickname`, `characterName`, `avatar`, `currentTopicId`, `locale`, `createdAt`,
-  `role`, `userAvatarKey`) are never imported.
+- **Profile counters** — `xp`, session and streak counters take the larger value;
+  `lastPracticeAt` and `lastMonthlyReviewAt` take the later timestamp; `lastStreakDate` takes
+  the lexicographically later date. Old Mission 1 care/wake fields are accepted and ignored
+  (feature 78). Identity fields (`name`, `nickname`, `characterName`, `avatar`,
+  `currentTopicId`, `locale`, `createdAt`, `role`, `userAvatarKey`) are never imported.
 - **Metrics** — `value` takes the larger of the two.
 
 The same payload can therefore be replayed without changing a row. Unknown word ids and

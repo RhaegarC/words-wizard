@@ -45,7 +45,6 @@ export const ROUTES: Readonly<Record<string, readonly string[]>> = {
   "/v1/me/exams": ["GET", "POST"],
   "/v1/me/exams/:topicId": ["GET"],
   "/v1/me/metrics": ["POST"],
-  "/v1/me/care": ["POST"],
   "/v1/me/buddy/feed": ["POST"],
   "/v1/me/buddy/select": ["POST"],
   "/v1/me/import": ["POST"],

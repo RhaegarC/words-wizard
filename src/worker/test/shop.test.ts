@@ -50,8 +50,8 @@ const PROFILES: SeedProfile[] = [
 
 function profileSeedSql(profile: SeedProfile): string {
   return `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('${profile.oid}', 0, 0);
-INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, coins, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale)
-VALUES ('${profile.oid}', 'Hero', 'alex', 'shop-t1', 0, ${profile.coins ?? 0}, ${NOW - 10 * DAY}, ${NOW}, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en');
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, coins, created_at, last_practice_at, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale)
+VALUES ('${profile.oid}', 'Hero', 'alex', 'shop-t1', 0, ${profile.coins ?? 0}, ${NOW - 10 * DAY}, ${NOW}, 0, 0, 0, NULL, NULL, 'en');
 INSERT INTO progress (user_id, word_id, status, strength, next_review_at, correct_count, wrong_count, first_seen_at, last_seen_at, mastery_xp_awarded)
 VALUES ('${profile.oid}', 'shop-w1', 'learning', 0.4, 0, 1, 0, 0, 0, 0);`
 }
@@ -190,9 +190,6 @@ function commitProfile() {
   return {
     xp: 0,
     lastPracticeAt: NOW,
-    frozenDays: 0,
-    careTokens: 0,
-    sessionsSinceLastToken: 0,
     completedSessions: 0,
     lastMonthlyReviewAt: null,
   }

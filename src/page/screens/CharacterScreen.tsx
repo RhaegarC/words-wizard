@@ -3,16 +3,9 @@ import { useRef, useState } from "react"
 import { AvatarPortrait } from "../components/AvatarPortrait"
 import { AvatarStage } from "../components/AvatarStage"
 import { Icon } from "../components/Icon"
-import { useCareAction } from "../components/useCareAction"
 import { progressProvider } from "../api/provider"
-import { config } from "@shared/config"
 import { getActiveAvatars, getAvatarSet } from "../content"
 import { buddyDisplayName } from "@shared/buddies"
-import {
-  canFreeze,
-  canQuickWake,
-  deriveCharacterState,
-} from "@shared/character"
 import {
   buddyFeedAmount,
   buddyGrowth,
@@ -21,21 +14,14 @@ import {
   uncollectedAvatarIds,
 } from "@shared/buddy"
 import { stageProgress } from "@shared/progression"
-import type { CharacterCondition, Profile } from "@shared/types"
+import type { Profile } from "@shared/types"
 import { useLocale } from "../i18n/LocaleProvider"
-import type { MessageKey } from "../i18n/messages"
 import { stageMessageKey } from "../i18n/stages"
-
-const STATE_KEYS: Record<CharacterCondition, MessageKey> = {
-  awake: "character.awake",
-  sleepy: "character.sleepy",
-  sleeping: "character.sleeping",
-}
 
 /**
  * PRD §7.1–§7.5 and feature 57. Everything on this screen is derived from the
- * profile at render time; the writes are the two Care Token spends, feeding
- * the current buddy, and selecting a new buddy after Legendary.
+ * profile at render time; the writes are feeding the current buddy and
+ * selecting a new buddy after Legendary.
  */
 export function CharacterScreen({
   profile,
@@ -45,7 +31,6 @@ export function CharacterScreen({
   onProfileUpdated: (profile: Profile) => void
 }) {
   const { locale, t } = useLocale()
-  const { pending, failed, run } = useCareAction(profile, onProfileUpdated)
   const avatars = getAvatarSet()
   const activeAvatars = getActiveAvatars()
   const [feedPending, setFeedPending] = useState(false)
@@ -56,8 +41,6 @@ export function CharacterScreen({
   const feedBusy = useRef(false)
   const selectBusy = useRef(false)
 
-  const now = Date.now()
-  const character = deriveCharacterState(profile, now)
   const avatar = avatars.find((entry) => entry.id === profile.avatar)
   const builtInName = avatar
     ? buddyDisplayName(avatar, locale)
@@ -78,7 +61,7 @@ export function CharacterScreen({
   const avatarIds = activeAvatars.map((entry) => entry.id)
   const uncollected = uncollectedAvatarIds(avatarIds, profile.buddies)
   const showSelect = canSelectNewBuddy(currentBuddy, profile.buddies, avatarIds)
-  const stageName = t(stageMessageKey(character.stage))
+  const stageName = t(stageMessageKey(progress.stage))
   const stageStatus =
     progress.nextStage === null
       ? t("character.maxStage")
@@ -89,9 +72,6 @@ export function CharacterScreen({
     progress.nextStage === null
       ? t("character.maxStage")
       : t(stageMessageKey(progress.nextStage))
-  const freeze = canFreeze(profile, now)
-  const wake = canQuickWake(profile, now)
-  const working = pending !== null
 
   function feedBuddy() {
     if (feedBusy.current || !canFeed) return
@@ -138,20 +118,14 @@ export function CharacterScreen({
 
   return (
     <section className="buddy">
-      <div className={`buddy-art ${character.state}`}>
+      <div className="buddy-art">
         <AvatarStage
           avatar={avatar}
-          stage={character.stage}
+          stage={progress.stage}
           alt={`${buddyName} — ${stageName}`}
           stageLabel={stageName}
           className="buddy-stage"
         />
-        {character.state === "awake" ? null : (
-          <span className="sleep-mark">
-            <Icon name="moon" />{" "}
-            {character.state === "sleeping" ? "Z z z" : "…"}
-          </span>
-        )}
       </div>
 
       <div className="buddy-copy">
@@ -159,12 +133,6 @@ export function CharacterScreen({
         <h2 className="buddy-name">{buddyName}</h2>
         <p className="buddy-meta">
           {stageName} · {builtInName}
-        </p>
-        <p
-          className={`buddy-state character-state-${character.state}`}
-          role="status"
-        >
-          {t(STATE_KEYS[character.state])}
         </p>
 
         <article className="buddy-card buddy-feed">
@@ -206,41 +174,7 @@ export function CharacterScreen({
           ) : null}
         </article>
 
-        <div className="vitality">
-          <header>
-            <span>{t("character.vitality")}</span>
-            <b>
-              {character.state === "awake"
-                ? t("character.vitalityAwake")
-                : character.state === "sleepy"
-                  ? t("character.vitalitySleepy")
-                  : t("character.vitalitySleeping")}
-            </b>
-          </header>
-          <div
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={character.vitality}
-            aria-label={t("character.vitality")}
-          >
-            <i style={{ width: `${character.vitality}%` }} />
-          </div>
-        </div>
-
         <aside className="buddy-stats">
-          <div className="buddy-stat buddy-stat-tokens">
-            <Icon name="heart" />
-            <b>
-              {profile.careTokens} / {config.careTokens.cap}
-            </b>
-            <small>
-              {t("character.tokensProgress", {
-                count: profile.sessionsSinceLastToken,
-                total: config.careTokens.sessionsPerToken,
-              })}
-            </small>
-          </div>
           <div className="buddy-stat buddy-stat-streak">
             <Icon name="flame" />
             <b>{t("home.streakDays", { count: profile.streakCount })}</b>
@@ -249,51 +183,6 @@ export function CharacterScreen({
             </small>
           </div>
         </aside>
-
-        <div className="care-actions">
-          {freeze.allowed ? (
-            <button
-              type="button"
-              className="button secondary"
-              disabled={working}
-              onClick={() => run("freeze")}
-            >
-              <Icon name="shield" size={17} />{" "}
-              {pending === "freeze"
-                ? t("character.working")
-                : t("character.freeze")}
-            </button>
-          ) : null}
-
-          {wake.allowed ? (
-            <button
-              type="button"
-              className="button primary"
-              disabled={working}
-              onClick={() => run("wake")}
-            >
-              {pending === "wake" ? t("character.working") : t("character.wake")}
-            </button>
-          ) : null}
-        </div>
-
-        {freeze.allowed ? (
-          <p className="buddy-hint">{t("character.freezeHint")}</p>
-        ) : null}
-        {wake.allowed ? (
-          <p className="buddy-hint">{t("character.wakeHint")}</p>
-        ) : null}
-        <p className="buddy-hint">
-          {profile.careTokens === 0
-            ? t("character.noTokens")
-            : t("character.freeRevival")}
-        </p>
-
-        {failed ? (
-          <p className="character-error" role="alert">
-            {t("character.actionFailed")}
-          </p>
-        ) : null}
 
         <article className="buddy-card buddy-collection">
           <header>

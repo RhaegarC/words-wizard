@@ -306,7 +306,7 @@ cleared/ignored.
   non-empty, the picker offers only **active** avatars with no buddy row (archived buddies are
   never newly selectable). Choosing one calls `progressProvider.selectBuddy(avatarId)` →
   `POST /v1/me/buddy/select`; the new buddy starts at Egg with `name: null` (catalogue name),
-  fresh dormancy clock and becomes current without changing `profile.characterName`.
+  becomes current without changing `profile.characterName`.
 
 ## Paper dictation
 
@@ -536,7 +536,7 @@ deterministic plan for the local day.
 ## Home Daily tasks card (features 59 and 70)
 
 `DailyTasksCard` (`src/page/components/DailyTasksCard.tsx`) is the compact control in Home's
-top-stats row, immediately before Streak (order: Daily tasks, Streak, Care Tokens, Profile link);
+top-stats row, immediately before Streak (order: Daily tasks, Streak, Coins, Profile link);
 the old below-practice list section is gone. It calls `progressProvider.getDailyTasks()` on mount
 (`GET /v1/me/daily-tasks`); feature 77 serves a per-profile/UTC+8-day in-memory cache on ordinary
 Home remounts, invalidated by task-producing saves/deletes or topic changes, while Retry passes
@@ -558,7 +558,7 @@ current topic has at least two live packs), Dictation opens `#/session/dictation
 challenge opens `#/session/challenge`. Loading shows `common.loading` inside the dropdown; a read
 failure shows `dailyTasks.loadError` with Retry inside the dropdown without blocking Home. Document
 listeners close it on outside pointer down or Escape (Escape also returns focus to the trigger).
-The topbar and `.top-stats` wrap so the card, Streak, Care Tokens and Profile link stay reachable
+The topbar and `.top-stats` wrap so the card, Streak, Coins and Profile link stay reachable
 on phones, and the popover width is capped to the viewport. The copy lives under the `dailyTasks.*`
 locale keys in both languages; the shared daily-task rules and API are unchanged.
 
@@ -569,10 +569,23 @@ from `/v1/me` (`streakCount`/`bestStreak`): consecutive UTC+8 days whose three d
 complete, ending today or yesterday (0 if older). The client no longer computes a streak in
 `buildSessionCommit` and does not send streak fields; the Worker owns advancement. After a session,
 challenge or dictation save the page re-reads `/v1/me` (the dictation save refreshes the snapshot
-and calls `onProfileUpdated`) so returning to Home shows the new effective streak. A Care Token
-freeze changes buddy dormancy only. The Profile Badges tab renders the six ordered streak tiers
+and calls `onProfileUpdated`) so returning to Home shows the new effective streak. Feature 78
+removed Care Tokens/dormancy and replaced Home's Care Tokens stat with the coin balance; the
+Profile Badges tab renders the six ordered streak tiers
 (7/14/30/90/180/365 best-streak days, 18 medals plus topic trophies) from the same `bestStreak`,
 filtered by feature 71 to earned entries only.
+
+## Care Token removal (feature 78)
+
+Home's top stats row is now Daily tasks, Streak, Coins and Profile link; the coin stat uses the
+shared coin icon and `view.coins` from `buildHomeView`. Home no longer shows a buddy
+awake/sleepy/sleeping line, vitality meter or token hint. My Buddy drops the sleep mark, state
+line, vitality card, Care Token stats and freeze/wake controls; Session Summary drops Care Token
+stats and token progress. `SleepOverlay`, `useCareAction`, `shared/character.ts` and
+`shared/dormancy.ts` are removed, `/v1/me/care` and care fields are gone from `/v1/me` and session
+commits, and the care/sleep locale keys are deleted. Migration `0014_remove_care_tokens` drops the
+four profile care/dormancy columns; old Mission 1 care/wake import fields are accepted and
+ignored.
 
 ## Word visuals
 

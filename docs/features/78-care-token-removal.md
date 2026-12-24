@@ -1,6 +1,6 @@
 # Feature 78 — Care Token removal
 
-> Priority: Medium · Mission 13 · **Status: Specced**
+> Priority: Medium · Mission 13 · **Status: In review**
 > Depends on: 09 (session accounting), 14 and 26 (Profile/account), 23 (`/v1/me` routes),
 > 57 (buddy collection), 59–60 (daily tasks and streak), 72 (coins/shop).
 > Blocks: coordinates with 81 on Home stats, profile/streak state and system items.
@@ -40,7 +40,9 @@ clean for the system items that follow.
 - **Types and payloads:** remove `lastWakeAt`, `frozenDays`, `careTokens`,
   `sessionsSinceLastToken` from `Profile`, `ServerProfile`, `SessionProfile`, session commit
   payload/validation, `SessionSummary`, Home view, legacy client mapping and provider payload
-  mapping. `lastPracticeAt` remains for session history and ordinary profile timestamps.
+  mapping. Already-installed bundles that still send those retired fields on a session commit
+  during rollout are tolerated and ignored (the Worker commit SQL has no such columns).
+  `lastPracticeAt` remains for session history and ordinary profile timestamps.
 
 ### Database migration `0014_remove_care_tokens`
 
@@ -89,20 +91,20 @@ clean for the system items that follow.
 
 ## Acceptance criteria
 
-- [ ] Care Token earning/spending, `/v1/me/care`, care event constants/parser/client method,
+- [x] Care Token earning/spending, `/v1/me/care`, care event constants/parser/client method,
       Care Token UI on Home/My Buddy/Session Summary, and Care Token copy are gone; old care
       metric rows remain historical and do not break reads.
-- [ ] Buddy sleep/sleepy/awake and vitality derivations/UI, SleepOverlay, sleep mark and
+- [x] Buddy sleep/sleepy/awake and vitality derivations/UI, SleepOverlay, sleep mark and
       dormancy config are gone; My Buddy/Home show no sleep/wake status and buddies never
       appear asleep or need waking.
-- [ ] Home's top-right top-stats group replaces Care Tokens with the child's coin balance
+- [x] Home's top-right top-stats group replaces Care Tokens with the child's coin balance
       (Daily Tasks, Streak, Coins, Profile link); it reflects profile/shop coin updates.
-- [ ] Migration `0014_remove_care_tokens` applies cleanly on fresh/existing databases, drops
+- [x] Migration `0014_remove_care_tokens` applies cleanly on fresh/existing databases, drops
       exactly `last_wake_at`, `frozen_days`, `care_tokens` and `sessions_since_last_token`,
       preserves all other profile columns/rows and constraints, and keeps `last_practice_at`.
-- [ ] Profile, `/v1/me`, session commit payloads/provider mapping and summary no longer carry
+- [x] Profile, `/v1/me`, session commit payloads/provider mapping and summary no longer carry
       care/dormancy fields; session commits and XP/streak/coin behavior otherwise work as before.
-- [ ] Legacy import still accepts old care/wake fields from Mission 1 exports without error and
+- [x] Legacy import still accepts old care/wake fields from Mission 1 exports without error and
       ignores them; both locales have parity with the new coin label and removed copy; tests and
       docs are updated.
 
@@ -123,6 +125,25 @@ clean for the system items that follow.
 - **Page/docs** — source/copy tests for Home coins stat, absence of SleepOverlay/care controls/
   sleep copy, locale parity, updated docs/PRDs and removed dead keys; existing Home/My Buddy/
   session summary tests stay green.
+
+## Verification
+
+- `cd src && pnpm exec vitest run shared/test page/test` — 89 files / 1016 tests passed,
+  including Home coins/removed dormancy, progression/profile payload shape, legacy-import
+  tolerance, config/metrics cleanup, provider mapping and the Feature 78 source/locale test.
+- `cd src && pnpm exec vitest run worker/test/schema.test.ts worker/test/profileInput.test.ts worker/test/app.test.ts`
+  — 80 tests passed.
+- `cd src && pnpm exec vitest run worker/test/dailyStreak.test.ts worker/test/challenge.test.ts`
+  — 20 host tests passed.
+- `cd src && pnpm exec vitest run worker/test/shop.test.ts worker/test/buddy.test.ts worker/test/dictationReview.test.ts worker/test/dailySession.test.ts worker/test/clientSeam.test.ts worker/test/exam.test.ts worker/test/badges.test.ts`
+  — 54 host tests passed.
+- `cd src && pnpm exec vitest run worker/test/userData.test.ts` — 51 host tests passed
+  (profile creation/read/patch, retired `/v1/me/care` 404, session commit validation and legacy
+  import old-field tolerance).
+- `cd src && pnpm exec vitest run worker/test/database.test.ts -t "migration 0014"` — 1 scratch
+  database test passed (59 skipped), verifying the four columns are dropped and surviving data,
+  FKs/checks and buddy rows stay intact; shared-DB related database tests passed (29).
+- `pnpm typecheck`, `pnpm build` and `pnpm check:dist` passed.
 
 ## Documentation impact
 

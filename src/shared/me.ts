@@ -23,10 +23,6 @@ export interface ServerProfile {
   coins: number
   createdAt: number
   lastPracticeAt: number
-  lastWakeAt: number | null
-  frozenDays: number
-  careTokens: number
-  sessionsSinceLastToken: number
   completedSessions: number
   /** Feature 60: effective current daily-task streak. */
   streakCount: number
@@ -76,20 +72,6 @@ export interface MeResponse {
   progress: ServerProgress[]
   metrics: ServerMetric[]
   introductions: PackIntroduction[]
-}
-
-export const CARE_ACTIONS = ["freeze", "quickWake"] as const
-
-export type CareAction = typeof CARE_ACTIONS[number]
-
-/**
- * `metric_events.name` for a care action. These are idempotency markers, not
- * counters: a freeze has no metric row of its own, and a quick wake's counter
- * is written only when its marker is new.
- */
-export const CARE_EVENT_NAMES: Readonly<Record<CareAction, string>> = {
-  freeze: "care.freeze",
-  quickWake: "care.quickWake",
 }
 
 /** `POST /v1/me/profile`; `now` seeds `createdAt` and `lastPracticeAt`. */

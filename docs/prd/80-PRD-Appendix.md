@@ -41,8 +41,6 @@ export const config = {
     { id: 'adult', minXp: 900 },
     { id: 'legendary', minXp: 2000 },
   ],
-  dormancy: { sleepyDay: 4, sleepDay: 7, vitalityPerDay: 15 },
-  careTokens: { sessionsPerToken: 5, cap: 3 },
   session: {
     newWordModes: ['spellingBuilder'],
     secondsPerScreen: 25,
@@ -78,6 +76,7 @@ export const config = {
 | **Mission 9** | Random Practice (62) replaces the Free Practice picker with a landing and a shuffled 40-puzzle (32 without voice) word × mode deck unlocked at two complete packs. |
 | **Mission 11** | One-pack daily sessions (67), phrase support (68), the practice one-screen layout (69), the Home daily-tasks card (70), and the Profile UI enhancement (71) per this amendment. |
 | **Mission 12** | Shop and Prop Warehouse (72), Buddy Management (73), Badge Management (74), timed-challenge score limit (75), and Profile UI enhancement (76) per this amendment. |
+| **Mission 13** | Caching (77), Care Token removal (78), Coin Cent (79), Shop inventory (80), System Items (81) and Import existing words (82) per this amendment. |
 | **Mission 7** | Numbered dictation word lists (49), full-screen dictation photos (50), thirty words and five seconds (51), dictation difficulty levels (52), and the timed challenge (53) per this amendment. |
 | **Phase 2** | Tricky Words; additional topics/packs; richer stage animations; spaced-repetition refinements; notification-free reminders. |
 | **Phase 3** | Facilitator panel (focus list, custom words, import); story mode; timed challenges; speaking practice; phrases and sentences; native packaging. |
@@ -89,14 +88,14 @@ export const config = {
 
 | # | Question | Resolution |
 |---|---|---|
-| 1 | Character stakes | Sleep + free revival; never dead. |
-| 2 | Care Token cadence | +1 per 5 completed sessions, cap 3; freeze and quick wake. |
+| 1 | Character stakes | Superseded by decision 47 (feature 78): no dormancy/sleep/wake state; the buddy is always present. |
+| 2 | Care Token cadence | Superseded by decision 47 (feature 78): Care Tokens, freeze and quick wake are removed. |
 | 3 | Session length | 5 new words (intro + spelling) + one comprehensive exercise per word = 5 unique words / 15 screens, about 10 min. The daily review block is withdrawn. Supersedes feature 18's 10-new / 65-screen shape in feature 20. |
 | 4 | Word audio | Web Speech API + IPA fallback; no bundled audio. |
 | 5 | Topic count | Superseded by decision 18: topics are the starter word list's categories, and packs have no fixed size or count. |
 | 6 | ESL support | Bilingual EN + 中文, full UI and content; toggle; zh default on zh-CN. |
 | 7 | iPad onboarding | Strong, repeated install prompt; never a hard gate. |
-| 8 | Never-practiced dormancy | In-app only; no notifications. |
+| 8 | Never-practiced dormancy | Superseded by decision 47 (feature 78): dormancy is removed. |
 | 9 | Avatar set and stage art | 8 buddy portraits (filename = character name); each stage maps to the portrait. Replaced the 3 × 5 stage set in feature 19; Radahn and Warden added 2026-10-27. |
 | 10 | XP tuning | First-try 2, hint 1, mastery 10, session 5; 50/300/900/2000. |
 | 11 | Monthly Review cadence | Rolling 28 days; ≥5 learned; cap 20. |
@@ -135,10 +134,11 @@ export const config = {
 | 44 | Badge content management (Mission 12, feature 74) | Migration `0012_badge_content` creates `badge_content` keyed by fixed medal/topic-trophy badge id with nullable complete bilingual copy, nullable `image_url` and `updated_at` (all-or-none non-empty copy CHECK). A new portal **Badges** section lists the 18 fixed medals and one trophy per live topic (plus archived topics with stored overrides) and edits bilingual names/descriptions and an optional image in the new `BADGE_IMAGES` R2 bucket (JPEG/PNG/WebP ≤2 MiB, public immutable `/v1/badge-images/*`). Admin routes (`GET/PATCH /v1/admin/badges...`, image POST/DELETE) use staff auth, `If-Match` and content-version bumps; clearing copy/image restores defaults/emoji. `/v1/content` includes `badgeOverrides`; BadgeShelf and NewBadgeStrip prefer override copy/image with default i18n copy/emoji fallback, including archived trophies. Thresholds, facts, badge ids, derivation, earned state and automatic trophy generation are unchanged; no create/delete/manual award controls. |
 | 45 | Timed-challenge score limit (Mission 12, feature 75) | Shared `CHALLENGE_SCORE_LIMIT = 1000`; the live score stays `max(0, 100 + 10×correct − 5×incorrect)`. After an accepted answer, reaching/crossing 1000 finishes the run immediately in the provider (no next word; normal commit/history with answers so far). Final score is computed from counts + stored rounded duration with no schema/API change: zero answers 0; pre-bonus <1000 keeps the pre-bonus score; pre-bonus ≥1000 adds `max(0, (60 + 5×correct − 3×incorrect) − durationSeconds)` at 1 second = 1 point, so early-stop scores may exceed 1000. HUD shows the 1000 goal; summary/history pass duration; landing copy in both locales explains early finish and time bonus. Clock, +5s/−3s, XP, badges, streak, daily-task rules and API payloads are unchanged. |
 | 46 | Profile UI enhancement (Mission 12, feature 76) | Remove the visible Profile eyebrow/title lines while keeping `UpdateStatusSlot` and the five-tab strip sticky; the shell sr-only `h1` remains. Migration `0013_profile_nickname` adds `profiles.nickname` (NOT NULL, non-empty trimmed CHECK, default `Friend`) and backfills existing rows from the previously displayed `character_name`. New profiles capture the signed-in Microsoft account display name as initial nickname, falling back to `Friend`/`朋友`; `GET /v1/me` mirrors it in `profile.name` and `profile.nickname`; `PATCH /v1/me/profile` accepts `nickname` validated as trimmed 1–16 Unicode code points with no control/line breaks (not unique, owner-only, buddy data untouched). User Info adds **Nickname** as its first row above Profile photo with inline input + Save, disabled while unchanged/busy/invalid, inline errors, a brief saved status and immediate `onProfileUpdated` update of Home greeting, sidebar, chip and avatar initials; the Account row keeps `auth.displayName`. Desktop labels are right-aligned with a left-aligned stacked fallback. Both locales carry nickname copy with key parity. |
+| 47 | Care Token removal (Mission 13, feature 78) | Remove Care Tokens, freeze/quick-wake actions, `/v1/me/care`, care event constants/parser/client method, buddy sleep/sleepy/awake and vitality derivations/UI, SleepOverlay/useCareAction, dormancy config and revival metric issuance. Migration `0014_remove_care_tokens` rebuilds `profiles` without `last_wake_at`, `frozen_days`, `care_tokens` and `sessions_since_last_token` while preserving all other columns/constraints/data (including `last_practice_at`). Home's top-stats row replaces Care Tokens with the child's coin balance; My Buddy/Session Summary lose care/sleep UI. Old Mission 1 care/wake fields remain accepted by legacy import and are ignored; historical metric rows stay readable. No conversion/refund of retired tokens. |
 
 **Additional v0.3 decisions:**
 
-- Stage and vitality are derived; no stored duplicates.
+- Stage is derived; no stored duplicates.
 - Learned status begins on the first exercise attempt in a session that completes.
 - Progress commits at session end; confirm-on-exit; an unsent commit waits in the local
   outbox; a browser kill before the session ends is accepted.
@@ -169,7 +169,7 @@ signed-in user. Product decisions rely on moderated testing and observed evidenc
 | Random Practice sessions (`kind = 'free'`) | Whether children revisit completed packs beyond the daily plan. |
 | Exam parts passed / failed | Where the spelling gate bites, and how often a part is retried. |
 | Topics completed | How many topics have been proved by exam. |
-| Revivals (session vs quick wake) | Dormancy recovery rate. |
+| Revivals (historical only) | Retired with Care Tokens (feature 78); old metric rows remain historical. |
 | Speech unavailable | Web Speech coverage on real devices. |
 
 Badges are derived from these counters and topic completion; they add no stored metric of their
@@ -199,8 +199,8 @@ reporting. There is no aggregate view across users.
 | 10 | **My Words — Collection** | Learned-word count, filters, per-word detail | Home card | MVP |
 | 11 | **My Words — Word Book** | Illustrated, mastered-only, browseable | My Words tab | MVP |
 | 12 | **Word Detail** | Word, IPA, audio, image, definitions, example, strength | Collection / Word Book | MVP |
-| 13 | **Character Screen** | Buddy, feeding progress and wallet, collection, new-buddy picker, vitality, Care Tokens | Home buddy tap | MVP |
-| 14 | **Sleepy / Sleeping** | Gentle wake screen + how to wake | Auto when `state !== 'awake'` | MVP |
+| 13 | **Character Screen** | Buddy, feeding progress and wallet, collection, new-buddy picker | Home buddy tap | MVP |
+| 14 | **Sleepy / Sleeping** | Removed by feature 78; no sleep/wake state | — | Retired |
 | 15 | **Monthly Review Intro** | "20 words want a visit" | Home card, when due | MVP |
 | 16 | **Monthly Review Summary** | Strong vs needs-a-look counts | End of Monthly Review | MVP |
 | 17 | **Profile** | Five tabs: User Info (locale, photo, topic, account), Dictations, Challenges, Badges, About | Top-right profile link or sidebar mini-profile | Mission 10 |

@@ -91,15 +91,15 @@ switcher; two siblings need two accounts.
    repeated prompt, not a hard gate. The app is online-required either way.
 5. The character is created whenever no character exists, before any practice.
    Creation = name + avatar from built-in avatars.
-6. The 7-day dormancy is a feature: the character falls asleep after 7 days without
-   practice and is revived by practicing. The clock starts at creation and never kills
-   the character.
+6. There is no buddy dormancy or sleep/wake state (feature 78): the buddy is always
+   present, and growth is the visible progression.
 7. Growth is driven by XP and shown as stages. XP is internal; stage is visible.
    Stage is derived from XP, not stored.
 8. The child can see learned words via one **My Words** destination with two tabs:
    **Collection** (countable, filterable) and **Word Book** (illustrated,
    mastered-only).
-9. A single unified **Care Token** covers both streak freeze and character care.
+9. Care Tokens are retired (feature 78). The separate **coins** currency is not XP and is
+   shown in Home's top-right stat area.
 10. There is no in-app JSON export or diagnostics view. The API remains the source of
     record; feature 38 removed both facilitator surfaces from the profile page.
 11. Pronunciation uses the **Web Speech API** (`speechSynthesis`), with an IPA fallback.
@@ -145,7 +145,7 @@ heading titles are kept so existing references still resolve.
 | [25 Topic Exam](25-PRD-TopicExam.md) | Topic exam and topic status | §7.8, §9 |
 | [26 Monthly Review](26-PRD-MonthlyReview.md) | Monthly Review and its builder | §7.4, §9 |
 | [30 My Words](30-PRD-MyWords.md) | Collection, Word Book and Word Detail | §7.3 |
-| [40 My Buddy](40-PRD-MyBuddy.md) | Character, XP and stages, dormancy, Care Tokens, streaks, customization | §7.1, §7.2, §7.5 |
+| [40 My Buddy](40-PRD-MyBuddy.md) | Character, XP and stages, buddy catalogue, streaks, customization | §7.1, §7.2, §7.5 |
 | [50 Profile](50-PRD-Profile.md) | Profile screen, avatar, locale, badges, coins and shop | §7.9, §8.3 |
 | [60 Content](60-PRD-Content.md) | Vocabulary, themes, word/topic/pack model, authoring | §6 |
 | [70 Platform](70-PRD-Platform.md) | Architecture, storage, data model, persistence, PWA, i18n, hosting, accessibility | §8, §10 |

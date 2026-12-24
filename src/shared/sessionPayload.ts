@@ -102,10 +102,6 @@ export interface SessionRecordPayload {
 export interface ServerProfileCommit {
   xp: number
   lastPracticeAt: number
-  lastWakeAt?: number | null
-  frozenDays: number
-  careTokens: number
-  sessionsSinceLastToken: number
   completedSessions: number
   lastMonthlyReviewAt?: number | null
 }
@@ -242,18 +238,14 @@ export function validateServerSessionPayload(
   if (!inClockWindow(now, serverNow)) add("clock-out-of-range")
   if (!inClockWindow(session.finishedAt, serverNow)) add("clock-out-of-range")
 
-  for (const key of [
-    "xp",
-    "frozenDays",
-    "careTokens",
-    "sessionsSinceLastToken",
-    "completedSessions",
-  ] as const) {
+  for (const key of ["xp", "completedSessions"] as const) {
     if (!isNonNegativeNumber(profile[key])) add("profile-value-invalid")
   }
 
   // Feature 60: the server owns the daily-task streak; old streak fields are
-  // no longer part of the commit and are refused if a stale client sends them.
+  // refused if a stale client sends them. Feature 78 retired the care fields;
+  // already-installed bundles may still send them during rollout, and they are
+  // ignored (the commit SQL no longer has those columns).
   for (const key of ["streakCount", "bestStreak", "lastStreakDate"] as const) {
     if (profile[key] !== undefined) add("profile-value-invalid")
   }
@@ -262,12 +254,14 @@ export function validateServerSessionPayload(
     add("clock-out-of-range")
   }
 
-  for (const key of ["lastWakeAt", "lastMonthlyReviewAt"] as const) {
-    const value = profile[key]
-    if (value === undefined || value === null) continue
-    if (typeof value !== "number" || !Number.isFinite(value)) {
+  const lastMonthlyReviewAt = profile.lastMonthlyReviewAt
+  if (lastMonthlyReviewAt !== undefined && lastMonthlyReviewAt !== null) {
+    if (
+      typeof lastMonthlyReviewAt !== "number" ||
+      !Number.isFinite(lastMonthlyReviewAt)
+    ) {
       add("profile-value-invalid")
-    } else if (!inClockWindow(value, serverNow)) {
+    } else if (!inClockWindow(lastMonthlyReviewAt, serverNow)) {
       add("clock-out-of-range")
     }
   }

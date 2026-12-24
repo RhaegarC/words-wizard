@@ -47,21 +47,10 @@ describe("config", () => {
     })
   })
 
-  it("removes the old streak grace config and keeps §7.2 dormancy rules", () => {
+  it("removes the retired streak grace, dormancy and Care Token config", () => {
     expect("streak" in config).toBe(false)
-    expect(config.dormancy).toEqual({
-      sleepyDay: 4,
-      sleepDay: 7,
-      vitalityPerDay: 15,
-    })
-  })
-
-  it("matches the PRD §7.5 Care Token cadence and cap", () => {
-    expect(config.careTokens).toEqual({
-      sessionsPerToken: 5,
-      cap: 3,
-      hintWithin: 2,
-    })
+    expect("dormancy" in config).toBe(false)
+    expect("careTokens" in config).toBe(false)
   })
 
   it("matches the PRD §9 scheduler", () => {

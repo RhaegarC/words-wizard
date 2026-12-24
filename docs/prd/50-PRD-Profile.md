@@ -40,7 +40,8 @@
   each fully completed **UTC+8 daily-task day** (all three daily tasks), awarded once per day in
   the same atomic save path as the daily-task streak and tracked in `coin_awards`. There is no
   historical backfill and no clawback when a task record is later removed; re-saving a completed
-  day never awards another coin.
+  day never awards another coin. Home's top-right top-stats row shows this coin balance in the
+  slot formerly occupied by Care Tokens (feature 78).
 - **Shop cards** are admin-managed in the portal's **Shop** section: bilingual title and short
   description, uploaded card image (JPEG/PNG/WebP, ≤2 MiB, public immutable route backed by the
   `SHOP_IMAGES` R2 bucket), coin price, stock and active flag. New cards start inactive because

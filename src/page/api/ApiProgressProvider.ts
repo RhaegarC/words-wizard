@@ -416,20 +416,6 @@ export class ApiProgressProvider implements ProgressProvider {
     }
   }
 
-  async applyCare(action: "freeze" | "quickWake"): Promise<Profile> {
-    const oid = this.requireIdentity()
-    const response = await this.client.request<{ profile: ServerProfile }>(
-      "/v1/me/care",
-      { method: "POST", body: { action, eventId: eventId() } },
-    )
-
-    if (this.snapshot !== null) {
-      this.snapshot = { ...this.snapshot, profile: response.profile }
-    }
-
-    return mapProfile(response.profile, oid)
-  }
-
   async feedBuddy(): Promise<Profile> {
     const oid = this.requireIdentity()
     const response = await this.client.request<MeResponse>(
@@ -673,13 +659,7 @@ function toServerPayload(
 ): ServerSessionCommitPayload {
   const patch = payload.profile
   const required = (
-    key:
-      | "xp"
-      | "lastPracticeAt"
-      | "frozenDays"
-      | "careTokens"
-      | "sessionsSinceLastToken"
-      | "completedSessions",
+    key: "xp" | "lastPracticeAt" | "completedSessions",
   ): number => {
     const value = patch[key]
 
@@ -696,13 +676,7 @@ function toServerPayload(
     profile: {
       xp: required("xp"),
       lastPracticeAt: required("lastPracticeAt"),
-      frozenDays: required("frozenDays"),
-      careTokens: required("careTokens"),
-      sessionsSinceLastToken: required("sessionsSinceLastToken"),
       completedSessions: required("completedSessions"),
-      ...(patch.lastWakeAt === undefined
-        ? {}
-        : { lastWakeAt: patch.lastWakeAt }),
       ...(patch.lastMonthlyReviewAt === undefined
         ? {}
         : { lastMonthlyReviewAt: patch.lastMonthlyReviewAt }),

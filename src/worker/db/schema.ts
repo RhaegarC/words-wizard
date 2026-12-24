@@ -196,10 +196,6 @@ export const profiles = sqliteTable(
     xp: integer("xp").notNull(),
     createdAt: integer("created_at").notNull(),
     lastPracticeAt: integer("last_practice_at").notNull(),
-    lastWakeAt: integer("last_wake_at"),
-    frozenDays: integer("frozen_days").notNull(),
-    careTokens: integer("care_tokens").notNull(),
-    sessionsSinceLastToken: integer("sessions_since_last_token").notNull(),
     completedSessions: integer("completed_sessions").notNull(),
     /** Feature 60: current daily-task streak and its UTC+8 complete day. */
     dailyStreakCount: integer("daily_streak_count").notNull().default(0),

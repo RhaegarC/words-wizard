@@ -154,9 +154,6 @@ async function introduce(
       profile: {
         xp: 0,
         lastPracticeAt: NOW,
-        frozenDays: 0,
-        careTokens: 0,
-        sessionsSinceLastToken: 0,
         completedSessions: 1,
         lastMonthlyReviewAt: null,
       },

@@ -61,10 +61,6 @@ function serverProfile(overrides: Partial<ServerProfile> = {}): ServerProfile {
     coins: 0,
     createdAt: NOW,
     lastPracticeAt: NOW,
-    lastWakeAt: null,
-    frozenDays: 0,
-    careTokens: 1,
-    sessionsSinceLastToken: 2,
     completedSessions: 3,
     streakCount: 4,
     bestStreak: 5,
@@ -119,9 +115,6 @@ function commitPayload(): SessionCommitPayload {
       xp: 112,
       completedSessions: 4,
       lastPracticeAt: NOW,
-      frozenDays: 0,
-      careTokens: 1,
-      sessionsSinceLastToken: 3,
     },
     progress: [
       {
@@ -398,10 +391,6 @@ describe("ApiProgressProvider", () => {
       coins: 0,
       createdAt: NOW,
       lastPracticeAt: NOW,
-      lastWakeAt: null,
-      frozenDays: 0,
-      careTokens: 0,
-      sessionsSinceLastToken: 0,
       completedSessions: 0,
       streakCount: 0,
       bestStreak: 0,
@@ -492,9 +481,6 @@ describe("ApiProgressProvider", () => {
       profile: {
         xp: 112,
         lastPracticeAt: NOW,
-        frozenDays: 0,
-        careTokens: 1,
-        sessionsSinceLastToken: 3,
         completedSessions: 4,
       },
       progress: [
@@ -565,25 +551,6 @@ describe("ApiProgressProvider", () => {
       },
     )
     expect(outbox.all()).toEqual([])
-  })
-
-  it("applies care through the care route with an event id", async () => {
-    const { client, provider } = makeProvider({
-      "GET /v1/me": () => me(),
-      "POST /v1/me/care": () => ({
-        profile: serverProfile({ frozenDays: 1, careTokens: 0 }),
-      }),
-    })
-
-    await provider.getProfile()
-
-    const profile = await provider.applyCare("freeze")
-
-    expect(profile).toMatchObject({ id: "oid-1", frozenDays: 1 })
-    expect(client.request).toHaveBeenCalledWith("/v1/me/care", {
-      method: "POST",
-      body: { action: "freeze", eventId: expect.any(String) },
-    })
   })
 
   it("feeds the buddy and replaces the snapshot profile", async () => {
@@ -738,10 +705,6 @@ describe("ApiProgressProvider", () => {
       profile: {
         xp: 500,
         lastPracticeAt: NOW,
-        lastWakeAt: null,
-        frozenDays: 0,
-        careTokens: 1,
-        sessionsSinceLastToken: 2,
         completedSessions: 20,
         streakCount: 4,
         bestStreak: 5,
@@ -782,10 +745,6 @@ describe("ApiProgressProvider", () => {
         profile: {
           xp: 1,
           lastPracticeAt: NOW,
-          lastWakeAt: null,
-          frozenDays: 0,
-          careTokens: 0,
-          sessionsSinceLastToken: 0,
           completedSessions: 0,
           streakCount: 0,
           bestStreak: 0,
