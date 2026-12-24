@@ -1,6 +1,6 @@
 # Feature 80 — Shop inventory stock display
 
-> Priority: Medium · Mission 13 · **Status: Specced**
+> Priority: Medium · Mission 13 · **Status: In review**
 > Depends on: 72 (Shop/Prop Warehouse and admin stock), 79 (formatted price/coin footer).
 > Blocks: none.
 > Source of truth: [Mission 13 sprint](00-mission-13-sprint.md).
@@ -39,13 +39,13 @@ coins, so I understand limited rewards and sold-out items.
 
 ## Acceptance criteria
 
-- [ ] Child Shop cards with stock > 0 display the remaining stock near the price/Buy footer
+- [x] Child Shop cards with stock > 0 display the remaining stock near the price/Buy footer
       in both locales, updating from the purchase response immediately.
-- [ ] Cards with stock = 0 show the existing Sold out state with purchase disabled; no positive
+- [x] Cards with stock = 0 show the existing Sold out state with purchase disabled; no positive
       stock count is shown; existing insufficient-coins handling remains.
-- [ ] Admin Shop stock display and edit remain unchanged; Prop Warehouse snapshots are
+- [x] Admin Shop stock display and edit remain unchanged; Prop Warehouse snapshots are
       unaffected.
-- [ ] Stock copy added to both locales with key parity and accessible labeling; no API/schema
+- [x] Stock copy added to both locales with key parity and accessible labeling; no API/schema
       change; tests and docs cover the display.
 
 ## Test plan
@@ -57,6 +57,16 @@ coins, so I understand limited rewards and sold-out items.
   unchanged.
 - **Docs** — update `docs/develop/page.md` (Shop card stock display) and PRD 50 shop section;
   no Worker/portal API docs beyond a mention that stock is shown to children.
+
+## Verification
+
+- `cd src && pnpm typecheck` — passed.
+- `cd src && pnpm exec vitest run shared/test page/test` — 92 files / 1026 tests passed,
+  including the Feature 80 Shop footer source test, localized stock copy/accessibility checks
+  and locale key/placeholder parity; existing purchase-block tests remain green.
+- `cd src && pnpm exec vitest run worker/test/shop.test.ts` — 21 host tests passed (existing
+  stock decrement, zero-stock sold-out and auth/ownership behavior unchanged).
+- `cd src && pnpm build && pnpm build:portal && pnpm check:dist` — passed.
 
 ## Documentation impact
 

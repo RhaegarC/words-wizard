@@ -160,6 +160,15 @@ provider also updates the cached profile's `coins`. Empty states are “No rewar
 and “Your Prop Warehouse is empty.”; all copy exists in both locales. Owned cards render their
 stored snapshot, never the live item.
 
+Each active Shop card with `item.stock > 0` shows the remaining stock in its footer beside the
+formatted price and Buy button, using `shop.stockLeft` (`{count} left` / `剩 {count} 个`) and an
+`aria-label` from `shop.stockLeftLabel` that includes the localized card title (for example
+“Gift Card: 12 left”). At `item.stock === 0` the label is omitted and the existing **Sold out**
+button state stays visible and disabled; insufficient-coins handling is unchanged. The label
+reflects the latest returned `ShopState`, so a successful purchase updates the count immediately
+while a failed purchase leaves it unchanged. Prop Warehouse cards and the admin Shop stock
+display/edit are unchanged.
+
 ## Buddy catalogue (feature 73)
 
 Buddy names and artwork are admin-managed catalogue data, not child input. Character Creation

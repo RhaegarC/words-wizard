@@ -211,12 +211,27 @@ export function ShopScreen({
                         <b>{text.title}</b>
                         <p>{text.description}</p>
                         <div className="shop-card-foot">
-                          <span className="shop-price">
-                            {t("shop.price", {
-                              amount: formatCoins(item.priceCoins),
-                              count: item.priceCoins,
-                            })}
-                          </span>
+                          <div className="shop-card-meta">
+                            <span className="shop-price">
+                              {t("shop.price", {
+                                amount: formatCoins(item.priceCoins),
+                                count: item.priceCoins,
+                              })}
+                            </span>
+                            {item.stock > 0 ? (
+                              <span className="shop-stock">
+                                <span aria-hidden="true">
+                                  {t("shop.stockLeft", { count: item.stock })}
+                                </span>
+                                <span className="sr-only">
+                                  {t("shop.stockLeftLabel", {
+                                    title: text.title,
+                                    count: item.stock,
+                                  })}
+                                </span>
+                              </span>
+                            ) : null}
+                          </div>
                           <button
                             type="button"
                             className="button primary"

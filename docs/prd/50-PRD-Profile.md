@@ -50,7 +50,10 @@
   `SHOP_IMAGES` R2 bucket), coin price (decimal coins, 0–1,000,000 with up to 2 decimal places,
   stored as integer `price_cents`), stock and active flag. New cards start inactive because an
   active card requires an image; cards can be edited, restocked or deactivated but not deleted.
-  Only active cards are listed to children.
+  Only active cards are listed to children. In the child Shop tab, an active card with positive
+  stock shows its remaining integer stock in the card footer near the formatted price and Buy
+  control; at zero stock the count is hidden and the existing **Sold out** state applies. A
+  successful purchase updates the displayed stock from the returned `ShopState`.
 - **Buying** (`POST /v1/me/shop/purchase`) atomically deducts cents (`coin_cents`), decrements
   stock and creates one owned-card snapshot (item id, titles, descriptions, image, purchase price
   stored as integer `price_cents`, time); a child may buy the same card repeatedly while coins and
