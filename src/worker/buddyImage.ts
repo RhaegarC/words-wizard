@@ -1,12 +1,41 @@
-import type { AvatarExtension } from "./avatar"
+import { detectImageType, type AvatarExtension } from "./avatar"
 import { STAGE_IDS } from "../shared/types"
 
 /** Feature 73: buddy stage image rules, following word/shop image conventions. */
-export const MAX_BUDDY_IMAGE_BYTES = 2 * 1024 * 1024
+export const MAX_BUDDY_IMAGE_BYTES = 5 * 1024 * 1024
 export const BUDDY_IMAGE_CACHE_CONTROL =
   "public, max-age=31536000, immutable"
 
-export type BuddyImageExtension = AvatarExtension
+export type BuddyImageExtension = AvatarExtension | "gif"
+
+export interface DetectedBuddyImage {
+  readonly mime: "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+  readonly ext: BuddyImageExtension
+}
+
+const GIF87A = [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]
+const GIF89A = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]
+
+function startsWith(bytes: Uint8Array, prefix: readonly number[]): boolean {
+  return (
+    bytes.length >= prefix.length &&
+    prefix.every((value, index) => bytes[index] === value)
+  )
+}
+
+/** Buddy stage images additionally accept GIF87a/GIF89a. */
+export function detectBuddyImageType(
+  bytes: Uint8Array,
+): DetectedBuddyImage | null {
+  const common = detectImageType(bytes)
+  if (common !== null) return common
+
+  if (startsWith(bytes, GIF87A) || startsWith(bytes, GIF89A)) {
+    return { mime: "image/gif", ext: "gif" }
+  }
+
+  return null
+}
 
 export function buddyImageKey(
   avatarId: string,
@@ -19,7 +48,7 @@ export function buddyImageKey(
 
 const STAGE_PATTERN = STAGE_IDS.join("|")
 const BUDDY_IMAGE_KEY = new RegExp(
-  `^buddy-images/[A-Za-z0-9_-]+/(?:${STAGE_PATTERN})/[A-Za-z0-9_-]+\\.(?:png|jpg|webp)$`,
+  `^buddy-images/[A-Za-z0-9_-]+/(?:${STAGE_PATTERN})/[A-Za-z0-9_-]+\\.(?:png|jpg|webp|gif)$`,
 )
 
 export function isBuddyImageKey(key: string): boolean {

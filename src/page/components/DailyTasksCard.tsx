@@ -36,11 +36,12 @@ const TASK_COPY: Record<
 const POPOVER_ID = "daily-tasks-popover"
 
 /**
- * Features 59/70. Home's Daily tasks control: a compact X/3 card immediately
+ * Features 59/70/77. Home's Daily tasks control: a compact X/3 card immediately
  * left of Streak that opens a dropdown with the three tasks for the Worker's
  * UTC+8 day, each with its shortcut, plus the completed state when all three
- * are done. The read happens on every mount (Home re-mounts after returning
- * from an activity), and a failure retries without blocking the rest of Home.
+ * are done. The provider serves the in-memory per-profile/day cache on
+ * remounts; Retry forces a fresh read, and a failure retries without blocking
+ * the rest of Home.
  */
 export function DailyTasksCard({ profile }: { profile: Profile }) {
   const { t } = useLocale()
@@ -51,15 +52,18 @@ export function DailyTasksCard({ profile }: { profile: Profile }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const forceRefresh = useRef(false)
 
   useEffect(() => {
     let active = true
+    const force = forceRefresh.current
+    forceRefresh.current = false
 
     setTasks(null)
     setFailed(false)
 
     void progressProvider
-      .getDailyTasks()
+      .getDailyTasks(force)
       .then((next) => {
         if (active) setTasks(next)
       })
@@ -146,6 +150,7 @@ export function DailyTasksCard({ profile }: { profile: Profile }) {
   }
 
   const retry = () => {
+    forceRefresh.current = true
     setTasks(null)
     setFailed(false)
     setReloadKey((key) => key + 1)
