@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { DEVICE_KEYS } from "@shared/device"
+import { utc8DayKey } from "@shared/dailyTasks"
 import type {
   ExamResult,
   ExamSubmission,
@@ -26,6 +27,8 @@ import {
   readHistoryCache,
   writeHistoryCache,
 } from "../../api/historyCache"
+import { clearDailyTasksCache } from "../../api/dailyTasksCache"
+import { clearDictationPhotoCache } from "../../api/dictationPhotoCache"
 import { Outbox, type StorageLike } from "../../api/outbox"
 import { configureProgressProvider } from "../../api/provider"
 
@@ -145,6 +148,7 @@ function fakeClient(
 ): ApiClient & {
   request: ReturnType<typeof vi.fn>
   requestMultipart: ReturnType<typeof vi.fn>
+  requestBlob: ReturnType<typeof vi.fn>
 } {
   const request = vi.fn(
     async (path: string, options: ApiRequestOptions = {}) => {
@@ -166,14 +170,27 @@ function fakeClient(
     }
     return handler({ method: "POST", form })
   })
+  const requestBlob = vi.fn(async (path: string) => {
+    const handler = routes[`GET ${path}`]
+    if (handler === undefined) {
+      throw new Error(`unexpected blob request: GET ${path}`)
+    }
+    const result = await handler({ method: "GET" })
+    if (!(result instanceof Blob)) {
+      throw new Error(`blob route did not return a Blob: ${path}`)
+    }
+    return result
+  })
 
   return {
     request: request as unknown as ApiClient["request"],
     requestMultipart:
       requestMultipart as unknown as ApiClient["requestMultipart"],
+    requestBlob: requestBlob as unknown as ApiClient["requestBlob"],
   } as unknown as ApiClient & {
     request: ReturnType<typeof vi.fn>
     requestMultipart: ReturnType<typeof vi.fn>
+    requestBlob: ReturnType<typeof vi.fn>
   }
 }
 
@@ -977,5 +994,301 @@ describe("history cache invalidation", () => {
     expect(readHistoryCache("dictations", "oid-1")).toBeNull()
     expect(readHistoryCache("challenges", "oid-1")).toBeNull()
     expect(readHistoryCache("dictations", "oid-2")).toBeNull()
+  })
+})
+
+describe("feature 77 memory caches", () => {
+  const baseTasks = {
+    newWords: true,
+    dictation: false,
+    challenge: false,
+    completedCount: 1,
+    done: false,
+    noNewWords: false,
+  }
+
+  function tasksFor(now: number) {
+    return { ...baseTasks, day: utc8DayKey(now) }
+  }
+
+  beforeEach(() => {
+    clearDailyTasksCache()
+    clearDictationPhotoCache()
+    clearHistoryCache()
+  })
+
+  it("reuses daily tasks per profile and UTC+8 day, and force bypasses the cache", async () => {
+    let clock = NOW
+    let requests = 0
+    const { provider } = makeProvider(
+      {
+        "GET /v1/me/daily-tasks": () => {
+          requests += 1
+          return tasksFor(clock)
+        },
+      },
+      { now: () => clock },
+    )
+
+    await expect(provider.getDailyTasks()).resolves.toEqual(tasksFor(NOW))
+    await expect(provider.getDailyTasks()).resolves.toEqual(tasksFor(NOW))
+    expect(requests).toBe(1)
+
+    await provider.getDailyTasks(true)
+    expect(requests).toBe(2)
+
+    clock = NOW + DAY
+    await expect(provider.getDailyTasks()).resolves.toEqual(tasksFor(clock))
+    expect(requests).toBe(3)
+  })
+
+  it("deduplicates concurrent daily-task reads", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let requests = 0
+    const { provider } = makeProvider({
+      "GET /v1/me/daily-tasks": async () => {
+        requests += 1
+        await gate
+        return tasksFor(NOW)
+      },
+    })
+
+    const first = provider.getDailyTasks()
+    const second = provider.getDailyTasks()
+    release()
+
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      tasksFor(NOW),
+      tasksFor(NOW),
+    ])
+    expect(requests).toBe(1)
+  })
+
+  it("does not cache a failed daily-tasks read", async () => {
+    let attempts = 0
+    const { provider } = makeProvider({
+      "GET /v1/me/daily-tasks": () => {
+        attempts += 1
+        if (attempts === 1) throw new ApiError("network", 0)
+        return tasksFor(NOW)
+      },
+    })
+
+    await expect(provider.getDailyTasks()).rejects.toMatchObject({ status: 0 })
+    await expect(provider.getDailyTasks()).resolves.toEqual(tasksFor(NOW))
+    await expect(provider.getDailyTasks()).resolves.toEqual(tasksFor(NOW))
+    expect(attempts).toBe(2)
+  })
+
+  it("does not cache a response whose day does not match the requested day", async () => {
+    let attempts = 0
+    const { provider } = makeProvider({
+      "GET /v1/me/daily-tasks": () => {
+        attempts += 1
+        return attempts === 1
+          ? { ...tasksFor(NOW), day: "2026-10-29" }
+          : tasksFor(NOW)
+      },
+    })
+
+    await provider.getDailyTasks()
+    await expect(provider.getDailyTasks()).resolves.toEqual(tasksFor(NOW))
+    expect(attempts).toBe(2)
+  })
+
+  it("invalidates daily tasks after a saved session commit", async () => {
+    let requests = 0
+    const { provider } = makeProvider({
+      "GET /v1/me/daily-tasks": () => {
+        requests += 1
+        return tasksFor(NOW)
+      },
+      "POST /v1/me/sessions": () => me(),
+    })
+
+    await provider.getDailyTasks()
+    await provider.commitSession(commitPayload())
+    await provider.getDailyTasks()
+    expect(requests).toBe(2)
+  })
+
+  it("invalidates daily tasks after switching topic", async () => {
+    let requests = 0
+    const { provider } = makeProvider({
+      "GET /v1/me/daily-tasks": () => {
+        requests += 1
+        return tasksFor(NOW)
+      },
+      "PATCH /v1/me/profile": () =>
+        serverProfile({ currentTopicId: "topic-2" }),
+    })
+
+    await provider.getDailyTasks()
+    await provider.updateProfile("oid-1", { currentTopicId: "topic-2" })
+    await provider.getDailyTasks()
+    expect(requests).toBe(2)
+  })
+
+  it("does not let an in-flight daily-tasks read refill the cache after invalidation", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let requests = 0
+    const { provider } = makeProvider({
+      "GET /v1/me/daily-tasks": async () => {
+        requests += 1
+        if (requests === 1) await gate
+        return tasksFor(NOW)
+      },
+      "GET /v1/me": () => me(),
+      "POST /v1/me/dictations": () => ({
+        id: "dictation-1",
+        topicId: "topic-1",
+        createdAt: NOW,
+        wordCount: 1,
+        photo: { contentType: "image/jpeg", bytes: 3 },
+      }),
+    })
+
+    const staleRead = provider.getDailyTasks()
+    await provider.saveDictation({
+      id: "dictation-1",
+      topicId: "topic-1",
+      wordIds: ["w-1"],
+      photo: new Blob(["abc"], { type: "image/jpeg" }),
+    })
+    release()
+    await staleRead
+
+    await provider.getDailyTasks()
+    await provider.getDailyTasks()
+    expect(requests).toBe(2)
+  })
+
+  it("invalidates daily tasks after a saved challenge", async () => {
+    const base = commitPayload()
+    const payload = {
+      ...base,
+      session: { ...base.session, id: "challenge-1", kind: "challenge" as const },
+      challenge: {
+        correctCount: 1,
+        incorrectCount: 0,
+        durationSeconds: 30,
+        startedAt: NOW - 30_000,
+      },
+    }
+    let requests = 0
+    const { provider } = makeProvider({
+      "GET /v1/me/daily-tasks": () => {
+        requests += 1
+        return tasksFor(NOW)
+      },
+      "POST /v1/me/challenges": () => ({
+        me: me(),
+        challenge: {
+          id: "challenge-1",
+          finishedAt: NOW,
+          correctCount: 1,
+          incorrectCount: 0,
+          durationSeconds: 30,
+          xpEarned: 2,
+        },
+      }),
+    })
+
+    await provider.getDailyTasks()
+    await provider.saveChallenge(payload)
+    await provider.getDailyTasks()
+    expect(requests).toBe(2)
+  })
+
+  it("invalidates daily tasks after saving or deleting a dictation", async () => {
+    let requests = 0
+    const { provider } = makeProvider({
+      "GET /v1/me/daily-tasks": () => {
+        requests += 1
+        return tasksFor(NOW)
+      },
+      "GET /v1/me": () => me(),
+      "POST /v1/me/dictations": () => ({
+        id: "dictation-1",
+        topicId: "topic-1",
+        createdAt: NOW,
+        wordCount: 1,
+        photo: { contentType: "image/jpeg", bytes: 3 },
+      }),
+      "DELETE /v1/me/dictations/dictation-1": () => undefined,
+    })
+
+    await provider.getDailyTasks()
+    await provider.saveDictation({
+      id: "dictation-1",
+      topicId: "topic-1",
+      wordIds: ["w-1"],
+      photo: new Blob(["abc"], { type: "image/jpeg" }),
+    })
+    await provider.getDailyTasks()
+    expect(requests).toBe(2)
+
+    await provider.deleteDictation("dictation-1")
+    await provider.getDailyTasks()
+    expect(requests).toBe(3)
+  })
+
+  it("caches dictation photos by profile and id and clears on delete", async () => {
+    let oid = "oid-1"
+    const blob = new Blob(["photo"], { type: "image/png" })
+    const { client, provider } = makeProvider(
+      {
+        "GET /v1/me/dictations/d-1/photo": () => blob,
+        "DELETE /v1/me/dictations/d-1": () => undefined,
+      },
+      { identity: () => oid },
+    )
+
+    const first = await provider.getDictationPhoto("d-1")
+    const second = await provider.getDictationPhoto("d-1")
+    expect(second.blob).toBe(first.blob)
+    expect(client.requestBlob).toHaveBeenCalledTimes(1)
+
+    oid = "oid-2"
+    await provider.getDictationPhoto("d-1")
+    expect(client.requestBlob).toHaveBeenCalledTimes(2)
+
+    oid = "oid-1"
+    await provider.deleteDictation("d-1")
+    await provider.getDictationPhoto("d-1")
+    expect(client.requestBlob).toHaveBeenCalledTimes(3)
+  })
+
+  it("clears daily-task and photo caches when the signed-in provider is removed", async () => {
+    const blob = new Blob(["photo"], { type: "image/png" })
+    let taskRequests = 0
+    let photoRequests = 0
+    const { provider } = makeProvider({
+      "GET /v1/me/daily-tasks": () => {
+        taskRequests += 1
+        return tasksFor(NOW)
+      },
+      "GET /v1/me/dictations/d-1/photo": () => {
+        photoRequests += 1
+        return blob
+      },
+    })
+
+    configureProgressProvider(provider)
+    await provider.getDailyTasks()
+    await provider.getDictationPhoto("d-1")
+
+    configureProgressProvider(null)
+    await provider.getDailyTasks()
+    await provider.getDictationPhoto("d-1")
+
+    expect(taskRequests).toBe(2)
+    expect(photoRequests).toBe(2)
   })
 })

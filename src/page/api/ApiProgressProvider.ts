@@ -18,7 +18,7 @@ import type {
   DictationSaveInput,
 } from "@shared/dictation"
 import type { ChallengePage } from "@shared/challenge"
-import type { DailyTasks } from "@shared/dailyTasks"
+import { utc8DayKey, type DailyTasks } from "@shared/dailyTasks"
 import type { ShopState } from "@shared/shop"
 import type {
   ChallengeCommitPayload,
@@ -35,6 +35,16 @@ import type { Metric, Profile, Progress } from "@shared/types"
 
 import { ApiError, type ApiClient } from "./client"
 import { clearHistoryCache } from "./historyCache"
+import {
+  clearDailyTasksCache,
+  dailyTasksCacheGeneration,
+  readDailyTasksCache,
+  writeDailyTasksCache,
+} from "./dailyTasksCache"
+import {
+  clearDictationPhotoCache,
+  loadCachedDictationPhoto,
+} from "./dictationPhotoCache"
 import { Outbox, type StorageLike } from "./outbox"
 
 /**
@@ -75,6 +85,7 @@ export class ApiProgressProvider implements ProgressProvider {
   private readonly storage: StorageLike | undefined
   private readonly now: () => number
   private snapshot: MeResponse | null = null
+  private dailyTasksRequests = new Map<string, Promise<DailyTasks>>()
 
   constructor(options: ApiProgressProviderOptions) {
     this.client = options.client
@@ -141,6 +152,11 @@ export class ApiProgressProvider implements ProgressProvider {
     if (this.snapshot !== null) {
       this.snapshot = { ...this.snapshot, profile: updated }
     }
+
+    // Changing topic changes the server's noNewWords calculation for today.
+    if (patch.currentTopicId !== undefined) {
+      this.invalidateDailyTasks(id)
+    }
   }
 
   async getProgress(
@@ -200,10 +216,51 @@ export class ApiProgressProvider implements ProgressProvider {
     })
   }
 
-  async getDailyTasks(): Promise<DailyTasks> {
-    this.requireIdentity()
+  async getDailyTasks(force = false): Promise<DailyTasks> {
+    const oid = this.requireIdentity()
+    const requestedAt = this.now()
+    const day = utc8DayKey(requestedAt)
+    const key = `${oid}:${day}`
 
-    return this.client.request<DailyTasks>("/v1/me/daily-tasks")
+    if (!force) {
+      const cached = readDailyTasksCache(oid, requestedAt)
+      if (cached !== null) return cached
+
+      const pending = this.dailyTasksRequests.get(key)
+      if (pending !== undefined) return pending
+    }
+
+    const generation = dailyTasksCacheGeneration()
+    const request = this.client
+      .request<DailyTasks>("/v1/me/daily-tasks")
+      .then((tasks) => {
+        if (
+          generation === dailyTasksCacheGeneration() &&
+          tasks.day === day
+        ) {
+          writeDailyTasksCache(oid, requestedAt, tasks)
+        }
+
+        return tasks
+      })
+      .finally(() => {
+        if (this.dailyTasksRequests.get(key) === request) {
+          this.dailyTasksRequests.delete(key)
+        }
+      })
+
+    this.dailyTasksRequests.set(key, request)
+    return request
+  }
+
+  private invalidateDailyTasks(identity?: string): void {
+    clearDailyTasksCache(identity)
+
+    for (const key of [...this.dailyTasksRequests.keys()]) {
+      if (identity === undefined || key.startsWith(`${identity}:`)) {
+        this.dailyTasksRequests.delete(key)
+      }
+    }
   }
 
   async getShop(): Promise<ShopState> {
@@ -306,6 +363,7 @@ export class ApiProgressProvider implements ProgressProvider {
 
     this.snapshot = response.me
     clearHistoryCache("challenges", oid)
+    this.invalidateDailyTasks(oid)
     return response
   }
 
@@ -320,7 +378,7 @@ export class ApiProgressProvider implements ProgressProvider {
   }
 
   async sendCommit(payload: SessionCommitPayload): Promise<MeResponse> {
-    this.requireIdentity()
+    const oid = this.requireIdentity()
 
     const response = await this.client.request<MeResponse>("/v1/me/sessions", {
       method: "POST",
@@ -328,6 +386,7 @@ export class ApiProgressProvider implements ProgressProvider {
     })
 
     this.snapshot = response
+    this.invalidateDailyTasks(oid)
 
     return response
   }
@@ -417,6 +476,7 @@ export class ApiProgressProvider implements ProgressProvider {
     )
 
     clearHistoryCache("dictations", oid ?? undefined)
+    this.invalidateDailyTasks(oid ?? undefined)
 
     // Feature 60: saving a dictation can complete the day's third task and
     // advance the server-owned streak. Refresh the snapshot so the return to
@@ -448,19 +508,26 @@ export class ApiProgressProvider implements ProgressProvider {
   async getDictationPhoto(
     id: string,
   ): Promise<{ blob: Blob; contentType: string }> {
-    const blob = await this.client.requestBlob(
-      `/v1/me/dictations/${encodeURIComponent(id)}/photo`,
-    )
+    const oid = this.requireIdentity()
 
-    return { blob, contentType: blob.type }
+    return loadCachedDictationPhoto(oid, id, async () => {
+      const blob = await this.client.requestBlob(
+        `/v1/me/dictations/${encodeURIComponent(id)}/photo`,
+      )
+
+      return { blob, contentType: blob.type }
+    })
   }
 
   async deleteDictation(id: string): Promise<void> {
+    const oid = this.identity()
     await this.client.request<void>(
       `/v1/me/dictations/${encodeURIComponent(id)}`,
       { method: "DELETE" },
     )
-    clearHistoryCache("dictations", this.identity() ?? undefined)
+    clearHistoryCache("dictations", oid ?? undefined)
+    this.invalidateDailyTasks(oid ?? undefined)
+    if (oid !== null) clearDictationPhotoCache(oid, id)
   }
 
   async uploadAvatar(file: File): Promise<Profile> {
