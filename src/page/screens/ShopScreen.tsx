@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 
+import { formatCoins } from "@shared/coins"
+
 import {
   localizeShopItem,
   ownedCardAvailable,
@@ -66,7 +68,15 @@ export function ShopScreen({
 
   async function buy(item: ShopItem): Promise<void> {
     const text = localizeShopItem(item, locale)
-    if (!window.confirm(t("shop.confirmBuy", { title: text.title, price: item.priceCoins }))) {
+    if (
+      !window.confirm(
+        t("shop.confirmBuy", {
+          title: text.title,
+          amount: formatCoins(item.priceCoins),
+          count: item.priceCoins,
+        }),
+      )
+    ) {
       return
     }
 
@@ -114,7 +124,12 @@ export function ShopScreen({
         <header>
           <h2>{t("common.screen.shop")}</h2>
           <aside className="shop-coins">
-            <span>{t("shop.coinsCount", { count: coins })}</span>
+            <span>
+              {t("shop.coinsCount", {
+                amount: formatCoins(coins),
+                count: coins,
+              })}
+            </span>
           </aside>
         </header>
 
@@ -197,7 +212,10 @@ export function ShopScreen({
                         <p>{text.description}</p>
                         <div className="shop-card-foot">
                           <span className="shop-price">
-                            {t("shop.price", { price: item.priceCoins })}
+                            {t("shop.price", {
+                              amount: formatCoins(item.priceCoins),
+                              count: item.priceCoins,
+                            })}
                           </span>
                           <button
                             type="button"

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 
 import { AvatarStage } from "../components/AvatarStage"
+import { formatCoins } from "@shared/coins"
 import { DailyTasksCard } from "../components/DailyTasksCard"
 import { Icon } from "../components/Icon"
 import { InstallPromptSlot } from "../components/InstallPromptSlot"
@@ -124,7 +125,7 @@ export function HomeScreen({ profile }: { profile: Profile }) {
           </span>
           <span className="top-stat top-stat-coin">
             <Icon name="coin" />
-            <b>{view.coins}</b>
+            <b>{formatCoins(view.coins)}</b>
             <small>{t("home.coins")}</small>
           </span>
           <ProfileLink profile={profile} />

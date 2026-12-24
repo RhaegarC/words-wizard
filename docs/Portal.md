@@ -411,12 +411,13 @@ exist; that interim scope and its privacy review are recorded in
 ### 5.12 Shop
 
 Sidebar item **Shop** lists the classroom reward cards for teachers and administrators. The list
-shows each card's image (or a gift placeholder), English and Chinese titles, coin price, stock and
-whether it is active; inactive cards remain visible and marked, and **New shop card** opens the
-form.
+shows each card's image (or a gift placeholder), English and Chinese titles, formatted coin price
+(trimmed decimals such as `1.5` or `2.75`), stock and whether it is active; inactive cards remain
+visible and marked, and **New shop card** opens the form.
 
 The create/edit form holds the required English and Chinese titles and short descriptions, coin
-price (non-negative whole number), stock (non-negative whole number), an image upload/replace/remove
+price (decimal coins, non-negative, up to 2 decimal places, max 1,000,000; number input with
+`min=0` and `step=0.01`), stock (non-negative whole number), an image upload/replace/remove
 control, and the active checkbox. JPEG, PNG or WebP up to 2 MiB is accepted. A new card is created
 inactive; an active card requires an image, so the form creates the card first, then the image is
 uploaded and the card can be activated. Removing an image is refused while the card is active.

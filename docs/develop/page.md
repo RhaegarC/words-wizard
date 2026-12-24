@@ -149,14 +149,16 @@ including how to re-apply migrations and reset the local database, is in
 The child sidebar/mobile navigation includes **Shop** (`#/shop?tab=shop`, default). The screen has
 a pinned title/coin-balance header and tab strip (like Profile, so the tab position does not jump
 when switching or scrolling) above two URL-synced tabs: **Shop** lists active reward cards with
-image, localized title/description, coin price and stock state; **Prop Warehouse**
+image, localized title/description, formatted coin price and stock state; **Prop Warehouse**
 (`#/shop?tab=warehouse`) lists one entry per owned purchase with image, localized text,
-Available/Used state and **Use** for available cards. The coin balance is shown in both tab
-headers. Buying and using both confirm first, show busy/error/notice states, and replace the screen
-state from the returned `ShopState` (`coins`, `items`, `cards`); the provider also updates the
-cached profile's `coins`. Empty states are “No rewards in the shop yet.” and “Your Prop Warehouse
-is empty.”; all copy exists in both locales. Owned cards render their stored snapshot, never the
-live item.
+Available/Used state and **Use** for available cards. The formatted coin balance is shown in both
+tab headers, prices and balances use shared `formatCoins` (trimmed decimals such as `1`, `1.5`,
+`2.75`), and plural/singular copy comes from localized `shop.price`, `shop.coinsCount` and
+`shop.confirmBuy` keys. Buying and using both confirm first, show busy/error/notice states, and
+replace the screen state from the returned `ShopState` (`coins`, `items`, `cards`); the
+provider also updates the cached profile's `coins`. Empty states are “No rewards in the shop yet.”
+and “Your Prop Warehouse is empty.”; all copy exists in both locales. Owned cards render their
+stored snapshot, never the live item.
 
 ## Buddy catalogue (feature 73)
 
@@ -586,6 +588,19 @@ stats and token progress. `SleepOverlay`, `useCareAction`, `shared/character.ts`
 commits, and the care/sleep locale keys are deleted. Migration `0014_remove_care_tokens` drops the
 four profile care/dormancy columns; old Mission 1 care/wake import fields are accepted and
 ignored.
+
+## Coin cent (feature 79)
+
+Server coin values are stored as integer cents, while the page keeps the decimal boundary fields
+`coins` and `priceCoins` unchanged. Home's coin stat, the Shop balance header, card price labels,
+buy confirmations and the portal list/form all format through `formatCoins` from
+`src/shared/coins.ts`, which trims trailing zeros; Home renders `formatCoins(view.coins)` and
+Shop passes `{ amount: formatCoins(...), count } ` to its localized copy so English selects
+`1 coin` / `1.5 coins` while Chinese uses `1 金币` / `1.5 金币`. The page performs no
+floating-point coin arithmetic: purchase eligibility uses the shared `purchaseBlockReason` integer
+cents check, and the provider passes decimal values from the API through unchanged (updating the
+cached profile's `coins` from the returned balance). The admin Shop price input is a number field
+with `min=0` and `step=0.01`, loads through `formatCoins`, and submits numeric `priceCoins`.
 
 ## Word visuals
 

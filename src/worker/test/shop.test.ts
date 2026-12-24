@@ -46,27 +46,31 @@ const PROFILES: SeedProfile[] = [
   { oid: "shop-poor", coins: 0 },
   { oid: "shop-racer", coins: 10 },
   { oid: "shop-other", coins: 0 },
+  { oid: "shop-fraction-low", coins: 1.49 },
+  { oid: "shop-fraction-exact", coins: 1.5 },
+  { oid: "shop-fraction-high", coins: 2.75 },
 ]
 
 function profileSeedSql(profile: SeedProfile): string {
   return `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('${profile.oid}', 0, 0);
-INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, coins, created_at, last_practice_at, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale)
-VALUES ('${profile.oid}', 'Hero', 'alex', 'shop-t1', 0, ${profile.coins ?? 0}, ${NOW - 10 * DAY}, ${NOW}, 0, 0, 0, NULL, NULL, 'en');
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, coin_cents, created_at, last_practice_at, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale)
+VALUES ('${profile.oid}', 'Hero', 'alex', 'shop-t1', 0, ${Math.round((profile.coins ?? 0) * 100)}, ${NOW - 10 * DAY}, ${NOW}, 0, 0, 0, NULL, NULL, 'en');
 INSERT INTO progress (user_id, word_id, status, strength, next_review_at, correct_count, wrong_count, first_seen_at, last_seen_at, mastery_xp_awarded)
 VALUES ('${profile.oid}', 'shop-w1', 'learning', 0.4, 0, 1, 0, 0, 0, 0);`
 }
 
 const SHOP_ITEMS = `
 INSERT INTO shop_items
-  (id, title_en, title_zh, description_en, description_zh, image_url, price_coins, stock, active, created_at, updated_at)
+  (id, title_en, title_zh, description_en, description_zh, image_url, price_cents, stock, active, created_at, updated_at)
 VALUES
-  ('card-basic', 'Basic Card', '基础卡片', 'A basic reward.', '一份基础奖励。', NULL, 2, 3, 1, 100, 100),
+  ('card-basic', 'Basic Card', '基础卡片', 'A basic reward.', '一份基础奖励。', NULL, 200, 3, 1, 100, 100),
   ('card-free', 'Free Card', '免费卡片', 'Costs nothing.', '不要金币。', NULL, 0, 1, 1, 101, 101),
-  ('card-soldout', 'Sold Out Card', '售罄卡片', 'None left.', '没有了。', NULL, 1, 0, 1, 102, 102),
-  ('card-inactive', 'Inactive Card', '下架卡片', 'Hidden.', '已隐藏。', NULL, 1, 5, 0, 103, 103),
-  ('card-pricey', 'Pricey Card', '昂贵卡片', 'Too expensive.', '太贵了。', NULL, 100, 5, 1, 104, 104),
-  ('card-edit', 'Editable Card', '可编辑卡片', 'Original description.', '原始描述。', NULL, 3, 2, 1, 105, 105),
-  ('card-race', 'Race Card', '竞速卡片', 'Limited stock.', '库存有限。', NULL, 1, 2, 1, 106, 106);
+  ('card-soldout', 'Sold Out Card', '售罄卡片', 'None left.', '没有了。', NULL, 100, 0, 1, 102, 102),
+  ('card-inactive', 'Inactive Card', '下架卡片', 'Hidden.', '已隐藏。', NULL, 100, 5, 0, 103, 103),
+  ('card-pricey', 'Pricey Card', '昂贵卡片', 'Too expensive.', '太贵了。', NULL, 10000, 5, 1, 104, 104),
+  ('card-edit', 'Editable Card', '可编辑卡片', 'Original description.', '原始描述。', NULL, 300, 2, 1, 105, 105),
+  ('card-race', 'Race Card', '竞速卡片', 'Limited stock.', '库存有限。', NULL, 100, 2, 1, 106, 106),
+  ('card-half', 'Half Coin Card', '半金币卡片', 'Costs one and a half.', '需要一点五金币。', NULL, 150, 2, 1, 107, 107);
 `
 
 const SEED = `
@@ -396,10 +400,15 @@ describe("coin earning", () => {
 
     worker.query(`DELETE FROM dictation_sessions WHERE user_id = '${oid}'`)
     expect((await me(oid)).profile?.coins).toBe(1)
-    const awards = worker.query<{ day: string; amount: number }>(
-      `SELECT day, amount FROM coin_awards WHERE user_id = '${oid}'`,
+    const awards = worker.query<{ day: string; amount_cents: number }>(
+      `SELECT day, amount_cents FROM coin_awards WHERE user_id = '${oid}'`,
     )
-    expect(awards).toEqual([{ day: TODAY, amount: 1 }])
+    expect(awards).toEqual([{ day: TODAY, amount_cents: 100 }])
+    expect(
+      worker.query<{ coin_cents: number }>(
+        `SELECT coin_cents FROM profiles WHERE user_id = '${oid}'`,
+      ),
+    ).toEqual([{ coin_cents: 100 }])
   })
 
   it("awards nothing for an incomplete day", async () => {
@@ -446,6 +455,7 @@ describe("children's shop and purchase", () => {
       "card-basic",
       "card-edit",
       "card-free",
+      "card-half",
       "card-pricey",
       "card-race",
       "card-soldout",
@@ -476,6 +486,38 @@ describe("children's shop and purchase", () => {
     expect(second.cards[0]?.id).not.toBe(second.cards[1]?.id)
     expect(second.cards[0]?.itemId).toBe("card-basic")
     expect(second.cards[1]?.itemId).toBe("card-basic")
+  })
+
+  it("compares and deducts fractional coin prices in exact cents", async () => {
+    expect(
+      worker.query<{ coin_cents: number }>(
+        "SELECT coin_cents FROM profiles WHERE user_id = 'shop-fraction-exact'",
+      ),
+    ).toEqual([{ coin_cents: 150 }])
+    expect(
+      (await shopState("shop-fraction-low")).coins,
+    ).toBe(1.49)
+    expect((await me("shop-fraction-low")).profile?.coins).toBe(1.49)
+
+    const low = await buy("shop-fraction-low", "card-half")
+    expect(low.status).toBe(409)
+    expect((await shopState("shop-fraction-low")).coins).toBe(1.49)
+
+    const exact = await buyOk("shop-fraction-exact", "card-half")
+    expect(exact.coins).toBe(0)
+    expect(exact.cards[0]?.priceCoins).toBe(1.5)
+    expect(exact.items.find((item) => item.id === "card-half")?.stock).toBe(1)
+    expect(
+      worker.query<{ coin_cents: number }>(
+        "SELECT coin_cents FROM profiles WHERE user_id = 'shop-fraction-exact'",
+      ),
+    ).toEqual([{ coin_cents: 0 }])
+
+    const high = await buyOk("shop-fraction-high", "card-half")
+    expect(high.coins).toBe(1.25)
+    expect((await me("shop-fraction-high")).profile?.coins).toBe(1.25)
+    expect(high.cards[0]?.priceCoins).toBe(1.5)
+    expect(high.items.find((item) => item.id === "card-half")?.stock).toBe(0)
   })
 
   it("allows an exact-coin purchase at price zero and refuses after stock runs out", async () => {
@@ -631,6 +673,8 @@ describe("admin shop catalogue", () => {
     for (const body of [
       { ...CREATE_BODY, titleEn: "Active Without Image", active: true },
       { ...CREATE_BODY, titleEn: "Bad Price", priceCoins: -1 },
+      { ...CREATE_BODY, titleEn: "Bad Decimal", priceCoins: 1.234 },
+      { ...CREATE_BODY, titleEn: "Too Pricey", priceCoins: 1_000_000.01 },
       { ...CREATE_BODY, titleEn: "Bad Stock", stock: 1.5 },
       { ...CREATE_BODY, titleEn: "Unknown", id: "client-id" },
       { ...CREATE_BODY, titleZh: "" },
@@ -661,14 +705,19 @@ describe("admin shop catalogue", () => {
 
     const patch = await adminCall(
       "/v1/admin/shop/items/card-extra-homework-pass",
-      { method: "PATCH", body: { stock: 7, priceCoins: 0 } },
+      { method: "PATCH", body: { stock: 7, priceCoins: 1.5 } },
     )
     expect(patch.status).toBe(200)
     expect(((await patch.json()) as { item: ShopItem }).item).toMatchObject({
       stock: 7,
-      priceCoins: 0,
+      priceCoins: 1.5,
       active: false,
     })
+    expect(
+      worker.query<{ price_cents: number }>(
+        "SELECT price_cents FROM shop_items WHERE id = 'card-extra-homework-pass'",
+      ),
+    ).toEqual([{ price_cents: 150 }])
   })
 
   it("uploads, replaces, serves and removes a card image with immutable caching", async () => {

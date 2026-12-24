@@ -334,12 +334,12 @@ describe("user model", () => {
       "locale",
       "role",
       "user_avatar_key",
-      "coins",
+      "coin_cents",
     ])
     expect(profiles.nickname.notNull).toBe(true)
     expect(profiles.nickname.default).toBe("Friend")
-    expect(profiles.coins.notNull).toBe(true)
-    expect(profiles.coins.default).toBe(0)
+    expect(profiles.coinCents.notNull).toBe(true)
+    expect(profiles.coinCents.default).toBe(0)
     expect(profiles.dailyStreakCount.notNull).toBe(true)
     expect(profiles.dailyStreakCount.default).toBe(0)
     expect(profiles.dailyBestStreak.notNull).toBe(true)
@@ -353,7 +353,7 @@ describe("user model", () => {
         .checks.map((check) => check.name)
         .sort(),
     ).toEqual([
-      "profiles_coins",
+      "profiles_coin_cents",
       "profiles_locale",
       "profiles_nickname",
       "profiles_role",
@@ -662,7 +662,7 @@ describe("committed migrations", () => {
     expect(columnNames(coinAwards)).toEqual([
       "user_id",
       "day",
-      "amount",
+      "amount_cents",
       "awarded_at",
     ])
     expect(columnNames(shopItems)).toEqual([
@@ -672,7 +672,7 @@ describe("committed migrations", () => {
       "description_en",
       "description_zh",
       "image_url",
-      "price_coins",
+      "price_cents",
       "stock",
       "active",
       "created_at",
@@ -687,7 +687,7 @@ describe("committed migrations", () => {
       "description_en",
       "description_zh",
       "image_url",
-      "price_coins",
+      "price_cents",
       "purchased_at",
       "used_at",
     ])
@@ -705,6 +705,11 @@ describe("committed migrations", () => {
         target: getTableConfig(key.reference().foreignTable).name,
         onDelete: key.onDelete,
       }))
+
+    expect(profiles.coinCents.getSQLType()).toBe("integer")
+    expect(coinAwards.amountCents.getSQLType()).toBe("integer")
+    expect(shopItems.priceCents.getSQLType()).toBe("integer")
+    expect(ownedCards.priceCents.getSQLType()).toBe("integer")
 
     expect(pkOf(coinAwards)).toEqual(["user_id", "day"])
     expect(pkOf(shopItems)).toEqual(["id"])
@@ -727,6 +732,24 @@ describe("committed migrations", () => {
       { target: "users", onDelete: "cascade" },
       { target: "shop_items", onDelete: undefined },
     ])
+  })
+
+  it("writes the coin-cents migration converting all four coin columns", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0015_coin_cents.sql"),
+      "utf8",
+    )
+
+    expect(migration).toContain(
+      "CREATE TABLE `__new_profiles`",
+    )
+    expect(migration).toMatch(/`coins` \* 100/)
+    expect(migration).toContain("CREATE TABLE `__new_coin_awards`")
+    expect(migration).toMatch(/`amount` \* 100/)
+    expect(migration).toContain("ALTER TABLE `shop_items` RENAME COLUMN `price_coins` TO `price_cents`")
+    expect(migration).toContain("UPDATE `shop_items` SET `price_cents` = `price_cents` * 100")
+    expect(migration).toContain("ALTER TABLE `owned_cards` RENAME COLUMN `price_coins` TO `price_cents`")
+    expect(migration).toContain("UPDATE `owned_cards` SET `price_cents` = `price_cents` * 100")
   })
 
   it("writes the shop migration with the coin balance, award ledger and shop tables", () => {

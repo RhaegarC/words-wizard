@@ -1,3 +1,4 @@
+import { centsToCoins, parseCoinCents } from "../../shared/coins"
 import {
   shopItemIdFor,
   type OwnedCard,
@@ -16,7 +17,7 @@ interface ShopItemRow {
   description_en: string
   description_zh: string
   image_url: string | null
-  price_coins: number
+  price_cents: number
   stock: number
   active: number
   created_at: number
@@ -31,16 +32,16 @@ interface OwnedCardRow {
   description_en: string
   description_zh: string
   image_url: string | null
-  price_coins: number
+  price_cents: number
   purchased_at: number
   used_at: number | null
 }
 
 const ITEM_COLUMNS = `id, title_en, title_zh, description_en, description_zh,
-  image_url, price_coins, stock, active, created_at, updated_at`
+  image_url, price_cents, stock, active, created_at, updated_at`
 
 const CARD_COLUMNS = `id, item_id, title_en, title_zh, description_en,
-  description_zh, image_url, price_coins, purchased_at, used_at`
+  description_zh, image_url, price_cents, purchased_at, used_at`
 
 function toShopItem(row: ShopItemRow): ShopItem {
   return {
@@ -50,7 +51,7 @@ function toShopItem(row: ShopItemRow): ShopItem {
     descriptionEn: row.description_en,
     descriptionZh: row.description_zh,
     imageUrl: row.image_url,
-    priceCoins: row.price_coins,
+    priceCoins: centsToCoins(row.price_cents),
     stock: row.stock,
     active: row.active === 1,
     createdAt: row.created_at,
@@ -67,7 +68,7 @@ function toOwnedCard(row: OwnedCardRow): OwnedCard {
     descriptionEn: row.description_en,
     descriptionZh: row.description_zh,
     imageUrl: row.image_url,
-    priceCoins: row.price_coins,
+    priceCoins: centsToCoins(row.price_cents),
     purchasedAt: row.purchased_at,
     usedAt: row.used_at,
   }
@@ -116,28 +117,31 @@ export async function readOwnedCards(
   return result.results.map(toOwnedCard)
 }
 
-async function readCoins(db: D1Database, oid: string): Promise<number | null> {
+async function readCoinCents(
+  db: D1Database,
+  oid: string,
+): Promise<number | null> {
   const row = await db
-    .prepare("SELECT coins FROM profiles WHERE user_id = ?")
+    .prepare("SELECT coin_cents FROM profiles WHERE user_id = ?")
     .bind(oid)
-    .first<{ coins: number }>()
+    .first<{ coin_cents: number }>()
 
-  return row === null ? null : row.coins
+  return row === null ? null : row.coin_cents
 }
 
 export async function readShopState(
   db: D1Database,
   oid: string,
 ): Promise<ShopState> {
-  const coins = await readCoins(db, oid)
-  if (coins === null) throw new ProfileNotFoundError()
+  const coinCents = await readCoinCents(db, oid)
+  if (coinCents === null) throw new ProfileNotFoundError()
 
   const [items, cards] = await Promise.all([
     readShopItems(db, false),
     readOwnedCards(db, oid),
   ])
 
-  return { coins, items, cards }
+  return { coins: centsToCoins(coinCents), items, cards }
 }
 
 export async function createShopItem(
@@ -153,11 +157,14 @@ export async function createShopItem(
     new Set(existing.results.map((row) => row.id)),
   )
 
+  const priceCents = parseCoinCents(input.priceCoins)
+  if (priceCents === null) throw new Error("The shop item price is invalid.")
+
   await db
     .prepare(
       `INSERT INTO shop_items
          (id, title_en, title_zh, description_en, description_zh, image_url,
-          price_coins, stock, active, created_at, updated_at)
+          price_cents, stock, active, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
     )
     .bind(
@@ -166,7 +173,7 @@ export async function createShopItem(
       input.titleZh,
       input.descriptionEn,
       input.descriptionZh,
-      input.priceCoins,
+      priceCents,
       input.stock,
       input.active ? 1 : 0,
       now,
@@ -193,12 +200,14 @@ export async function updateShopItem(
     ...patch,
     updatedAt: now,
   }
+  const priceCents = parseCoinCents(next.priceCoins)
+  if (priceCents === null) throw new Error("The shop item price is invalid.")
 
   await db
     .prepare(
       `UPDATE shop_items SET
          title_en = ?, title_zh = ?, description_en = ?, description_zh = ?,
-         price_coins = ?, stock = ?, active = ?, updated_at = ?
+         price_cents = ?, stock = ?, active = ?, updated_at = ?
        WHERE id = ?`,
     )
     .bind(
@@ -206,7 +215,7 @@ export async function updateShopItem(
       next.titleZh,
       next.descriptionEn,
       next.descriptionZh,
-      next.priceCoins,
+      priceCents,
       next.stock,
       next.active ? 1 : 0,
       now,
@@ -240,27 +249,29 @@ export async function purchaseShopItem(
   itemId: string,
   now: number,
 ): Promise<ShopState> {
-  const coins = await readCoins(db, oid)
-  if (coins === null) throw new ProfileNotFoundError()
+  const balanceCents = await readCoinCents(db, oid)
+  if (balanceCents === null) throw new ProfileNotFoundError()
 
   const item = await readShopItem(db, itemId)
   if (item === null) throw new NotFoundError("The shop item does not exist.")
   if (!item.active) throw new ConflictError("This item is no longer available.")
   if (item.stock <= 0) throw new ConflictError("This item is sold out.")
-  if (coins < item.priceCoins) throw new ConflictError("Not enough coins.")
+  const priceCents = parseCoinCents(item.priceCoins)
+  if (priceCents === null) throw new ConflictError("This item is unavailable.")
+  if (balanceCents < priceCents) throw new ConflictError("Not enough coins.")
 
   const cardId = `owned-${crypto.randomUUID()}`
   const results = await db.batch([
     db
       .prepare(
-        `UPDATE profiles SET coins = coins - ?
-          WHERE user_id = ? AND coins >= ?
+        `UPDATE profiles SET coin_cents = coin_cents - ?
+          WHERE user_id = ? AND coin_cents >= ?
             AND EXISTS (
               SELECT 1 FROM shop_items
                WHERE id = ? AND active = 1 AND stock > 0
             )`,
       )
-      .bind(item.priceCoins, oid, item.priceCoins, itemId),
+      .bind(priceCents, oid, priceCents, itemId),
     db
       .prepare(
         `UPDATE shop_items SET stock = stock - 1, updated_at = ?
@@ -271,9 +282,9 @@ export async function purchaseShopItem(
       .prepare(
         `INSERT INTO owned_cards
            (id, user_id, item_id, title_en, title_zh, description_en,
-            description_zh, image_url, price_coins, purchased_at, used_at)
+            description_zh, image_url, price_cents, purchased_at, used_at)
          SELECT ?, ?, id, title_en, title_zh, description_en, description_zh,
-                image_url, price_coins, ?, NULL
+                image_url, price_cents, ?, NULL
            FROM shop_items
           WHERE id = ? AND changes() = 1`,
       )
@@ -282,13 +293,14 @@ export async function purchaseShopItem(
 
   if ((results[0]?.meta?.changes ?? 0) !== 1) {
     const freshItem = await readShopItem(db, itemId)
-    const freshCoins = (await readCoins(db, oid)) ?? 0
+    const freshCoins = (await readCoinCents(db, oid)) ?? 0
 
     if (freshItem === null || !freshItem.active) {
       throw new ConflictError("This item is no longer available.")
     }
     if (freshItem.stock <= 0) throw new ConflictError("This item is sold out.")
-    if (freshCoins < freshItem.priceCoins) {
+    const freshPriceCents = parseCoinCents(freshItem.priceCoins)
+    if (freshPriceCents === null || freshCoins < freshPriceCents) {
       throw new ConflictError("Not enough coins.")
     }
     throw new ConflictError("The purchase could not be completed.")

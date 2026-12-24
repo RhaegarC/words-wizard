@@ -209,13 +209,13 @@ export const profiles = sqliteTable(
       .default("user"),
     /** R2 key of the uploaded photo; null until one exists. */
     userAvatarKey: text("user_avatar_key"),
-    /** Feature 72: separate classroom-reward coins, never the XP wallet. */
-    coins: integer("coins").notNull().default(0),
+    /** Feature 72/79: separate classroom-reward coin balance stored as integer cents. */
+    coinCents: integer("coin_cents").notNull().default(0),
   },
   (table) => [
     check("profiles_locale", sql`${table.locale} IN ('en', 'zh')`),
     check("profiles_role", sql`${table.role} IN ('user', 'teacher', 'admin')`),
-    check("profiles_coins", sql`${table.coins} >= 0`),
+    check("profiles_coin_cents", sql`${table.coinCents} >= 0`),
     check("profiles_nickname", sql`length(trim(${table.nickname})) > 0`),
   ],
 )
@@ -491,12 +491,12 @@ export const coinAwards = sqliteTable(
       .notNull()
       .references(() => users.oid, { onDelete: "cascade" }),
     day: text("day").notNull(),
-    amount: integer("amount").notNull().default(1),
+    amountCents: integer("amount_cents").notNull(),
     awardedAt: integer("awarded_at").notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.day] }),
-    check("coin_award_amount", sql`${table.amount} = 1`),
+    check("coin_award_amount", sql`${table.amountCents} > 0`),
   ],
 )
 
@@ -509,14 +509,14 @@ export const shopItems = sqliteTable(
     descriptionEn: text("description_en").notNull(),
     descriptionZh: text("description_zh").notNull(),
     imageUrl: text("image_url"),
-    priceCoins: integer("price_coins").notNull(),
+    priceCents: integer("price_cents").notNull(),
     stock: integer("stock").notNull(),
     active: integer("active").notNull().default(1),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
   (table) => [
-    check("shop_items_price", sql`${table.priceCoins} >= 0`),
+    check("shop_items_price", sql`${table.priceCents} >= 0`),
     check("shop_items_stock", sql`${table.stock} >= 0`),
     check("shop_items_active", sql`${table.active} IN (0, 1)`),
   ],
@@ -538,12 +538,12 @@ export const ownedCards = sqliteTable(
     descriptionEn: text("description_en").notNull(),
     descriptionZh: text("description_zh").notNull(),
     imageUrl: text("image_url"),
-    priceCoins: integer("price_coins").notNull(),
+    priceCents: integer("price_cents").notNull(),
     purchasedAt: integer("purchased_at").notNull(),
     usedAt: integer("used_at"),
   },
   (table) => [
-    check("owned_cards_price", sql`${table.priceCoins} >= 0`),
+    check("owned_cards_price", sql`${table.priceCents} >= 0`),
     index("owned_cards_user").on(table.userId, table.purchasedAt),
   ],
 )

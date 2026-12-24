@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 
+import { formatCoins } from "../../shared/coins"
 import type { ShopItem } from "../../shared/shop"
 import {
   PageHeading,
@@ -100,7 +101,8 @@ export function ShopItems({ api, navigate, report }: ScreenProps) {
                   </span>
                 </span>
                 <span className="text-right text-[11px] font-bold text-[var(--admin-muted)]">
-                  {item.priceCoins} coins · stock {item.stock}
+                  {formatCoins(item.priceCoins)}{" "}
+                  {item.priceCoins === 1 ? "coin" : "coins"} · stock {item.stock}
                   <br />
                   {item.active ? "Active" : "Inactive"}
                 </span>

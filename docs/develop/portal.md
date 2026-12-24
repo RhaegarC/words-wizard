@@ -121,9 +121,11 @@ An unknown fragment lands on Topics rather than a 404 screen; an unknown id show
 exist" panel. `#/archived` without a tab shows Topics.
 
 Shop writes are immediate and send no `If-Match`; a `422` lists field issues above the form, and
-the image route accepts multipart `file` (JPEG/PNG/WebP, ≤2 MiB). Creating a card always starts
-inactive; a card can be activated only after an image exists, and its image cannot be removed while
-active.
+the image route accepts multipart `file` (JPEG/PNG/WebP, ≤2 MiB). The Price (coins) input is a
+number field with `min=0` and `step=0.01`, accepting decimal coins up to 2 decimal places
+(max 1,000,000) sent as numeric `priceCoins`; the list and form display trimmed decimal values
+through shared `formatCoins` (e.g. `1.5`, `2.75`). Creating a card always starts inactive; a
+card can be activated only after an image exists, and its image cannot be removed while active.
 
 Buddy writes send `If-Match` with the content version and bump it on success. Creating a buddy
 always starts archived/inactive with no stage images; an active buddy requires all five stage

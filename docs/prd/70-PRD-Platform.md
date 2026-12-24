@@ -61,6 +61,13 @@ outside D1 and is removed by the operator procedure.
 correct/incorrect counts, elapsed duration and start/finish timestamps. It cascades from
 `users.oid` and stores no words or typed answers.
 
+**Coin and shop facts (features 72/79):** `profiles.coin_cents`, `coin_awards.amount_cents`,
+`shop_items.price_cents` and `owned_cards.price_cents` are SQLite `INTEGER` cents (1 coin =
+100 cents); the API and UI expose decimal `coins`/`priceCoins` values with at most two decimal
+places. Migration `0015_coin_cents` converts the original integer columns ×100. The unique
+`(user_id, day)` coin award ledger records 100 cents per completed UTC+8 daily-task day;
+purchases deduct cents atomically and owned snapshots keep their `price_cents`.
+
 `sessions.kind` is `daily`, `monthly`, `free`, or `challenge`. `topic_exam_progress` has one row per
 `(user_id, topic_id)`: `passed_parts`, `part_count`, `content_version`, `attempts`,
 `last_attempt_at`, `completed_at` (sticky) and `updated_at`. `exam_attempts` has one row per
