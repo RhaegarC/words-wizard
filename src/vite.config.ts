@@ -98,6 +98,7 @@ export default defineConfig({
             handler: "CacheFirst",
             options: {
               cacheName: "word-images",
+              cacheableResponse: { statuses: [0, 200] },
               expiration: {
                 maxEntries: 500,
                 maxAgeSeconds: 30 * 24 * 60 * 60,
@@ -110,8 +111,74 @@ export default defineConfig({
             handler: "CacheFirst",
             options: {
               cacheName: "word-images",
+              cacheableResponse: { statuses: [0, 200] },
               expiration: {
                 maxEntries: 500,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            // Shop card images served by the Worker (feature 72).
+            urlPattern: /\/v1\/shop-images\//,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "shop-images",
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 300,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            // Buddy stage images served by the Worker (feature 73).
+            urlPattern: /\/v1\/buddy-images\//,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "buddy-images",
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 300,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            // Badge images served by the Worker (feature 74).
+            urlPattern: /\/v1\/badge-images\//,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "badge-images",
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 300,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            // Uploaded avatars served by the Worker on local/loopback origins.
+            urlPattern: /\/v1\/avatars\//,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "avatars",
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 300,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            // Uploaded avatars on the configured avatar host (feature 26/76).
+            urlPattern: /\/avatars\//,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "avatars",
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 300,
                 maxAgeSeconds: 30 * 24 * 60 * 60,
               },
             },

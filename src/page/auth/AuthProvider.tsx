@@ -11,6 +11,8 @@ import {
 import type { AccountInfo, PublicClientApplication } from "@azure/msal-browser"
 
 import { clearContent } from "../content"
+import { clearDailyTasksCache } from "../api/dailyTasksCache"
+import { clearDictationPhotoCache } from "../api/dictationPhotoCache"
 import { clearHistoryCache } from "../api/historyCache"
 import { configureProgressProvider } from "../api/provider"
 import { Outbox } from "../api/outbox"
@@ -90,11 +92,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const oid = accountOid(account)
   const previousOid = useRef<string | null>(null)
 
-  // Feature 71: a different signed-in identity must not read the previous
-  // profile's cached history lists.
+  // Feature 71/77: a different signed-in identity must not read the previous
+  // profile's cached history lists, daily tasks or private dictation photos.
   useEffect(() => {
     if (previousOid.current !== null && previousOid.current !== oid) {
       clearHistoryCache()
+      clearDailyTasksCache()
+      clearDictationPhotoCache()
     }
 
     previousOid.current = oid

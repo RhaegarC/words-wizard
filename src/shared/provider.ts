@@ -111,7 +111,7 @@ export interface ProgressProvider {
   /** The caller's challenge history, newest first; `before` is the cursor. */
   listChallenges(before?: string | null): Promise<ChallengePage>
   /** Feature 59: today's derived daily tasks on the Worker's UTC+8 day. */
-  getDailyTasks(): Promise<DailyTasks>
+  getDailyTasks(force?: boolean): Promise<DailyTasks>
   /** Feature 72: active shop items, coin balance and owned cards. */
   getShop(): Promise<ShopState>
   /** Feature 72: buy one card instance atomically; returns the updated state. */

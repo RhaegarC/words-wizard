@@ -1,6 +1,6 @@
 # Feature 77 — Caching
 
-> Priority: Medium · Mission 13 · **Status: Specced**
+> Priority: Medium · Mission 13 · **Status: In review**
 > Depends on: 15–16 (PWA/Workbox shell), 31 and 72–76 (image routes and content assets),
 > 42–43 (dictation photos), 59 and 70 (daily tasks and the Home card).
 > Blocks: none.
@@ -87,20 +87,20 @@ cache.
 
 ## Acceptance criteria
 
-- [ ] Workbox runtime caching adds cache-first rules for `/v1/shop-images/`, `/v1/buddy-images/`,
+- [x] Workbox runtime caching adds cache-first rules for `/v1/shop-images/`, `/v1/buddy-images/`,
       `/v1/badge-images/`, `/v1/avatars/` and `/avatars/` with bounded entries and 30-day
       expiry; existing `/art/` and word-image rules remain.
-- [ ] A previously loaded public image of each new route is served from the service-worker
+- [x] A previously loaded public image of each new route is served from the service-worker
       cache on a repeat load; cache names are isolated and bounded.
-- [ ] Dictation photos are cached in memory keyed by profile id + dictation id and reused across
+- [x] Dictation photos are cached in memory keyed by profile id + dictation id and reused across
       list/detail/expanded views; deleting a dictation removes its entry; profile change,
       sign-out/provider replacement clears all entries; nothing private is persisted to disk or
       CacheStorage.
-- [ ] `/v1/me/daily-tasks` is cached per profile id + UTC+8 day; ordinary Home remounts on the
+- [x] `/v1/me/daily-tasks` is cached per profile id + UTC+8 day; ordinary Home remounts on the
       same day do not refetch; a new UTC+8 day fetches; successful session/challenge/dictation
       saves and dictation deletes invalidate; Retry bypasses and fetches; failures are not
       cached; a reload starts with an empty cache.
-- [ ] No schema, Worker or offline-progress change; tests and page docs cover the new cache
+- [x] No schema, Worker or offline-progress change; tests and page docs cover the new cache
       behavior and offline policy remains intact.
 
 ## Test plan
@@ -114,6 +114,17 @@ cache.
   verify the underlying image/photo routes remain public/immutable/authenticated as appropriate.
 - **Page/docs** — update `docs/develop/page.md` and any PWA caching notes; locale parity if a
   retry/cache label changes; existing `page/test/pwa` tests stay green.
+
+## Verification
+
+- `cd src && pnpm exec vitest run page/test/pwa/runtimeCaching.test.ts page/test/scripts/caching.test.ts page/test/api/ApiProgressProvider.test.ts page/test/api/dailyTasksCache.test.ts page/test/api/dictationPhotoCache.test.ts`
+  — 5 files / 53 tests passed: Workbox rule blocks/expiry/cacheable opaque responses, Retry
+  force wiring, daily-task day-keyed caching/dedupe/day-mismatch rejection/task-mutation and
+  topic-change invalidation/in-flight guard/failure non-caching, dictation photo per-profile
+  keying/LRU/failed-load retry/delete/identity/provider clearing, and sign-out/provider reset.
+- `cd src && pnpm exec vitest run page/test` — 53 files / 443 tests passed (all page behavior).
+- `pnpm typecheck`, `pnpm build` and `pnpm check:dist` passed; the generated `dist/sw.js`
+  contains the new image cache names.
 
 ## Documentation impact
 

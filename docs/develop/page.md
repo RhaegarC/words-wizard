@@ -48,6 +48,32 @@ keep serving the old manifest — and its old icon URLs — after the files behi
 `src/page/test/pwa/registration.test.ts` asserts both halves of that contract, and that
 `UpdateProvider` sits at the application root so the worker registers on the sign-in screen too.
 
+## Runtime and memory caching (feature 77)
+
+The Workbox runtime cache keeps the existing `/art/`, `/v1/images/` and legacy R2 image rules and
+adds cache-first rules for `/v1/shop-images/`, `/v1/buddy-images/`, `/v1/badge-images/`,
+`/v1/avatars/` and `/avatars/` (the configured avatar host). Each new cache has separate
+`maxEntries` bounds (300; word images 500) and a 30-day expiry. Image responses may be
+cross-origin opaque (`status: 0`), so the image rules include
+`cacheableResponse: { statuses: [0, 200] }`; without it Workbox would discard those responses and
+never populate the cache. No API JSON or personal response is added to the service worker.
+
+Private dictation photos use `src/page/api/dictationPhotoCache.ts`: an in-memory LRU bounded to 20
+photos keyed by profile identity + dictation id, with in-flight request sharing so list/detail/
+expanded views reuse one fetch. Failed loads are not cached; `DictationPhoto` still owns and
+revokes its object URL. `ApiProgressProvider.deleteDictation` clears that photo's entry; profile
+identity changes (`AuthProvider`), provider replacement/sign-out (`configureProgressProvider`)
+clear all entries. Nothing is persisted to `localStorage`, IndexedDB or CacheStorage.
+
+Daily tasks use `src/page/api/dailyTasksCache.ts`: in-memory entries keyed by profile identity +
+UTC+8 day (`utc8DayKey`). `getDailyTasks(force)` returns the cached value on same-day remounts,
+shares in-flight reads, and only caches a response whose `day` matches the requested UTC+8 day.
+A generation counter plus per-provider in-flight tracking prevents a read started before an
+invalidation from repopulating the cache. Successful session/accepted outbox commits, challenge
+saves, dictation saves/deletes and profile topic changes invalidate that identity's daily tasks;
+provider replacement/sign-out and identity changes clear everything. The card's Retry passes
+`force = true` to bypass the cache; failures are never cached and a full reload starts empty.
+
 ## Local development
 
 ### Configure
@@ -512,7 +538,9 @@ deterministic plan for the local day.
 `DailyTasksCard` (`src/page/components/DailyTasksCard.tsx`) is the compact control in Home's
 top-stats row, immediately before Streak (order: Daily tasks, Streak, Care Tokens, Profile link);
 the old below-practice list section is gone. It calls `progressProvider.getDailyTasks()` on mount
-(`GET /v1/me/daily-tasks`) and re-reads on every Home remount. The trigger button shows a compact
+(`GET /v1/me/daily-tasks`); feature 77 serves a per-profile/UTC+8-day in-memory cache on ordinary
+Home remounts, invalidated by task-producing saves/deletes or topic changes, while Retry passes
+`force = true` for a fresh read. The trigger button shows a compact
 check icon and `x/3` once loaded, with the accessible name from `dailyTasks.cardLabel`
 (“Daily tasks X of 3”); while the first read is in flight it shows a spinner/placeholder and
 `dailyTasks.loadingLabel`, and on failure an error mark with `dailyTasks.errorLabel`. All three

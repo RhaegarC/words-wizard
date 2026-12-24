@@ -1,6 +1,8 @@
 import type { ProgressProvider } from "@shared/provider"
 
 import type { ApiProgressProvider } from "./ApiProgressProvider"
+import { clearDailyTasksCache } from "./dailyTasksCache"
+import { clearDictationPhotoCache } from "./dictationPhotoCache"
 import { clearHistoryCache } from "./historyCache"
 
 /**
@@ -14,10 +16,12 @@ let configured: ApiProgressProvider | null = null
 export function configureProgressProvider(
   provider: ApiProgressProvider | null,
 ): void {
-  // Feature 71: signing out or replacing the signed-in provider clears the
-  // in-memory Profile history lists.
+  // Feature 71/77: signing out or replacing the signed-in provider clears the
+  // in-memory Profile history lists, daily tasks and private dictation photos.
   if (provider === null || configured !== provider) {
     clearHistoryCache()
+    clearDailyTasksCache()
+    clearDictationPhotoCache()
   }
 
   configured = provider
@@ -47,7 +51,7 @@ export const progressProvider: ProgressProvider = {
   commitSession: (payload) => requireProvider().commitSession(payload),
   saveChallenge: (payload) => requireProvider().saveChallenge(payload),
   listChallenges: (before) => requireProvider().listChallenges(before),
-  getDailyTasks: () => requireProvider().getDailyTasks(),
+  getDailyTasks: (force) => requireProvider().getDailyTasks(force),
   getShop: () => requireProvider().getShop(),
   purchaseShopItem: (itemId) => requireProvider().purchaseShopItem(itemId),
   useOwnedCard: (cardId) => requireProvider().useOwnedCard(cardId),
