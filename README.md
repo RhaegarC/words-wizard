@@ -31,8 +31,9 @@ Mission 12 is **complete** — features 72–76 (Shop and Prop Warehouse, Buddy 
 Management, the timed-challenge score limit and the Profile UI enhancement) are done and archived,
 in
 [docs/features/archive/mission-12/00-mission-12-sprint.md](docs/features/archive/mission-12/00-mission-12-sprint.md).
-Mission 13 is **specced** — features 77–81 (Caching, Care Token removal, Coin Cent, Shop stock
-display and System Items), in
+Mission 13 is **in progress** — feature 77 (Caching) is done; features 78–82 (Care Token
+removal, Coin Cent, Shop stock display, System Items and importing existing words into new
+topics) are specced, in
 [docs/features/00-mission-13-sprint.md](docs/features/00-mission-13-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make

@@ -1,6 +1,6 @@
 # Feature 77 — Caching
 
-> Priority: Medium · Mission 13 · **Status: In review**
+> Priority: Medium · Mission 13 · **Status: Done — merged in [PR #229](https://github.com/RhaegarC/words-wizard/pull/229)**
 > Depends on: 15–16 (PWA/Workbox shell), 31 and 72–76 (image routes and content assets),
 > 42–43 (dictation photos), 59 and 70 (daily tasks and the Home card).
 > Blocks: none.

@@ -1,8 +1,8 @@
 # Mission 13 — Sprint Goal: "Faster images, decimal coins and a richer shop"
 
-> Status: **Mission 13 is specced — features 77–81 are ready for implementation.** Each feature
-> moves to In review when its implementation PR opens, then to Done when that PR merges and is
-> archived under `archive/mission-13/`.
+> Status: **Mission 13 is in progress — feature 77 is done; features 78–82 are specced and ready
+> for implementation.** Each feature moves to In review when its implementation PR opens, then
+> to Done when that PR merges and is archived under `archive/mission-13/`.
 > Depends on: Mission 12 (features 72–76) complete; the store/shop and owned cards (72), buddy
 > catalogue and collection/feeding (57, 73), Profile and user identity (14, 26, 38, 76), daily
 > tasks and streak (59–60), the Workbox PWA shell (15, 16) and the counts/coins surfaces (59,
@@ -15,8 +15,9 @@
 
 Make the returning-child experience faster and the classroom economy more flexible: cache
 public images and daily-task reads, retire the Care Token/dormancy layer in favour of coins,
-support fractional coins in the shop, show remaining stock on cards, and add built-in system
-items with real effects (Double XP, Double Coins, per-buddy eggs and Streak Freeze).
+support fractional coins in the shop, show remaining stock on cards, add built-in system items
+with real effects (Double XP, Double Coins, per-buddy eggs and Streak Freeze), and let new-topic
+imports include existing shared words in the new topic.
 
 - **77 Caching (backlog 01):** extend the service worker to cache shop/buddy/badge images and
   uploaded avatars, cache private dictation photos in memory, and cache Home's daily-task read
@@ -31,6 +32,9 @@ items with real effects (Double XP, Double Coins, per-buddy eggs and Streak Free
 - **81 System Items (backlog 05):** add built-in Double XP, Double Coins, per-buddy eggs and
   Streak Freeze items, with admin configuration, Prop Warehouse Use effects, active-boost
   status, duplicate buddy instances and one-missed-yesterday streak repair.
+- **82 Import existing words (sprint addition):** include existing headwords in a new topic's
+  imported packs by reusing their shared word rows instead of skipping them, so a 100-word
+  import with 20 existing words yields 100 words in 20 packs at the default 5 per pack.
 
 ## What already exists to build on
 
@@ -59,7 +63,8 @@ items with real effects (Double XP, Double Coins, per-buddy eggs and Streak Free
 
 | Decision | Answer |
 |---|---|
-| Sprint scope | Backlog items **01 Caching**, **02 Care Token**, **03 Coin Cent**, **04 Inventory** and **05 System Items** → features **77–81**, in that order. |
+| Sprint scope | Backlog items **01 Caching**, **02 Care Token**, **03 Coin Cent**, **04 Inventory** and **05 System Items** → features **77–81**, plus the sprint addition **82 Import existing words**. |
+| New-topic import existing words | Existing headwords are no longer skipped: the preview includes all valid unique imported headwords (new + existing) in first-appearance order and builds packs from all of them. New headwords create draft rows; existing headwords reuse their shared `words` rows and get only `pack_words` memberships in the new topic. The 200-headword cap counts all accepted imported headwords (new + existing); input duplicates and invalid tokens remain excluded. |
 | Caching — public images | Extend Workbox `CacheFirst` to `/v1/shop-images/`, `/v1/buddy-images/`, `/v1/badge-images/` and uploaded avatar paths (`/v1/avatars/` and `/avatars/`); bounded entries and 30-day expiry like existing caches. |
 | Caching — private photos | Dictation photos are cached in memory only, keyed by profile id + dictation id; cleared on delete/profile change/sign-out/provider replacement. Never persisted to disk/CacheStorage. |
 | Caching — daily tasks | `/v1/me/daily-tasks` cached in memory per profile id + UTC+8 day; no refetch on normal Home re-entry; invalidated by successful session/challenge/dictation mutations (including deletes), sign-out/profile change and explicit Retry; no persistence across reload. |
@@ -78,7 +83,7 @@ items with real effects (Double XP, Double Coins, per-buddy eggs and Streak Free
 | Buddy eggs | One egg item per buddy. Buying is allowed any time (stock/coins permitting); **using** requires the current buddy to be Legendary. Use switches to a fresh Egg-stage instance of that avatar; duplicates are allowed and previous buddies remain owned. Remove the free “Select new buddy” picker/route. |
 | My Buddy list | Group all owned buddy instances by avatar in catalogue order with a `×count` badge (including non-Legendary, current and archived owned avatars); display-only, no switching from the list. |
 | Streak Freeze | Repairs one missed **yesterday** (UTC+8) only. Use is allowed any time on the day after the miss, before or after today's tasks are complete, provided the last complete day before the miss was the day before yesterday (one-day gap). Before today's completion the count is preserved; if today already reset the streak, the pre-break count is restored and today is the next day. Longer gaps/no prior streak are rejected; no stacking. |
-| Data / migrations | Feature 77 and 80 add no migration. Feature 78 adds `0014_remove_care_tokens`; feature 79 adds `0015_coin_cents`; feature 81 adds `0016_system_items` (shop item kinds/seeds, boost + streak-repair state, duplicate buddy instances/current-buddy reference). |
+| Data / migrations | Feature 77, 80 and 82 add no migration. Feature 78 adds `0014_remove_care_tokens`; feature 79 adds `0015_coin_cents`; feature 81 adds `0016_system_items` (shop item kinds/seeds, boost + streak-repair state, duplicate buddy instances/current-buddy reference). |
 
 ## Definition of Done
 
@@ -98,6 +103,9 @@ items with real effects (Double XP, Double Coins, per-buddy eggs and Streak Free
       Use effects with the agreed week/egg/streak rules, active-boost display on Home and
       Shop/Warehouse, duplicate buddy instances and grouped My Buddy counts with the old free
       picker removed.
+- [ ] New-topic import includes existing headwords by reusing shared word rows and adding new
+      topic pack memberships (no duplicate rows/content edits), with the 200-headword total cap,
+      pack preview/lifecycle preservation and a 100-word/20-existing example producing 20 packs.
 - [ ] Each feature has tests in its tier, migrations apply cleanly on fresh and existing
       databases, both locales carry the new copy with key parity, and PRD/developer/operations
       docs are updated.
@@ -108,16 +116,18 @@ Mission 12 ends at feature 76, so Mission 13 claims **77 onwards**.
 
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
-| 77 | [Caching](77-caching.md) — cache public images, private dictation photos in memory and daily-task reads per profile/day | Specced | 15–16, 31, 42–43, 59, 70, 72–76 |
+| 77 | [Caching](77-caching.md) — cache public images, private dictation photos in memory and daily-task reads per profile/day | Done — [PR #229](https://github.com/RhaegarC/words-wizard/pull/229) merged | 15–16, 31, 42–43, 59, 70, 72–76 |
 | 78 | [Care Token removal](78-care-token-removal.md) — remove Care Tokens, freeze/wake, sleep/vitality, care columns; Home coin stat | Specced | 09, 14, 23, 26, 57, 59–60, 72 |
 | 79 | [Coin Cent](79-coin-cent.md) — integer-cent storage with decimal coin API/UI and migration ×100 | Specced | 59–60, 72 |
 | 80 | [Shop inventory](80-shop-inventory.md) — show remaining stock on child Shop cards | Specced | 72, 79 |
 | 81 | [System Items](81-system-items.md) — Double XP, Double Coins, per-buddy eggs, Streak Freeze; admin config, Use effects, duplicate buddy instances | Specced | 10, 14, 40, 50, 57, 59–60, 72–73, 76, 78–80 |
+| 82 | [Import existing words](82-import-existing-words.md) — include existing headwords in new-topic import by reusing shared word rows and pack memberships | Specced | 30–31, 61, 63, 68 |
 
 ## Sequencing caveats
 
 - **77 Caching is independent** of the schema changes and can land first; daily-task cache
   invalidation touches the session/challenge/dictation provider methods used by later features.
+  Feature 77 is done in [PR #229](https://github.com/RhaegarC/words-wizard/pull/229).
 - **78 before 81.** Care Token removal frees the Home top-stats coin slot, removes dormancy
   fields from profile/session payloads, and leaves the streak repair behavior clear for the
   Streak Freeze system item. Land 78 before 81 touches streak state and Home stats.
@@ -130,7 +140,10 @@ Mission 12 ends at feature 76, so Mission 13 claims **77 onwards**.
   shop item kinds/seed rows, profile boost/streak-repair state and the new Use effects. Land it
   last, after 78/79, so its schema assumes the care columns are gone and all coin values are
   cents.
-- **Migrations 0014 → 0016** run in order. Feature 77 and 80 own no migration. No deployment
+- **82 is independent and docs/portal/Worker-import only.** It changes the existing New-topic
+  import preview/create flow with no schema migration or child-app change; land it any time
+  after 68 without waiting for 78–81.
+- **Migrations 0014 → 0016** run in order. Features 77, 80 and 82 own no migration. No deployment
   workflow is added.
 
 ## Out of scope
@@ -142,4 +155,5 @@ compatibility columns. More than two coin decimals, negative balances, coin↔XP
 multi-currency. Low-stock warnings, stock reservations, carts or unlimited stock. User-created
 or admin-created system item kinds, new artwork generation, selling/refunding/transferring
 system items, boost stacking, multi-day or armed Streak Freeze protection, or re-enabling a free
-buddy picker.
+buddy picker. Creating duplicate word rows for existing headwords, overwriting shared word
+content, or changing child-app i18n for the admin-only import preview.
