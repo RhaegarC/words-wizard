@@ -160,12 +160,12 @@ prefix before key validation.
 
 | Route | Behaviour |
 |---|---|
-| `POST /v1/admin/buddies/:id/stages/:stage/image` | multipart `file`, ≤2 MiB, JPEG/PNG/WebP by magic bytes; stores the stage under a fresh key, upserts `avatar_stages.file` with the absolute URL, bumps the content version and deletes the previous uploaded object best-effort |
+| `POST /v1/admin/buddies/:id/stages/:stage/image` | multipart `file`, ≤5 MiB, JPEG/PNG/WebP/GIF by magic bytes; stores the stage under a fresh key, upserts `avatar_stages.file` with the absolute URL, bumps the content version and deletes the previous uploaded object best-effort |
 | `DELETE /v1/admin/buddies/:id/stages/:stage/image` | refuses `409` while the buddy is active; deletes the stage row and the uploaded object (if any), bumps the content version; removing an absent stage is a no-op |
 | `GET /v1/buddy-images/*` | public, no auth; validates the key shape before R2, serves the stored type with `Cache-Control: public, max-age=31536000, immutable` |
 
-`src/worker/buddyImage.ts` owns the key shape, URL derivation and cap; `detectImageType` still
-comes from `avatar.ts`. A failed row write deletes the new object, and a missing binding fails
+`src/worker/buddyImage.ts` owns the key shape, URL derivation, cap and `detectBuddyImageType`
+(common types from `avatar.ts` plus GIF87a/GIF89a). A failed row write deletes the new object, and a missing binding fails
 with `config_missing` naming `BUDDY_IMAGES`.
 
 ### Badge images

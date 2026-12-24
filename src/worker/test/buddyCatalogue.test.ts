@@ -381,13 +381,26 @@ describe("buddy stage images and activation", () => {
     expect(restoreMissing.status).toBe(409)
   })
 
-  it("rejects fake, oversized and malformed stage uploads without writing", async () => {
-    for (const bytes of [GIF_BYTES, new Uint8Array([1, 2, 3])]) {
-      const response = await uploadStage("nova", "egg", bytes)
-      expect(response.status).toBe(422)
-    }
+  it("accepts GIF stage images and files between 2 and 5 MiB", async () => {
+    const gif = await uploadStage("nova", "egg", GIF_BYTES, { name: "egg.gif" })
+    expect(gif.status).toBe(200)
+    const gifUrl = ((await gif.json()) as BuddyWriteResponse).buddy?.stages.egg
+    expect(gifUrl).toMatch(/\/v1\/buddy-images\/nova\/egg\/[A-Za-z0-9-]+\.gif$/)
+    const served = await fetch(gifUrl!)
+    expect(served.status).toBe(200)
+    expect(served.headers.get("content-type")).toBe("image/gif")
+    expect(new Uint8Array(await served.arrayBuffer())).toEqual(GIF_BYTES)
 
-    const large = new Uint8Array(2 * 1024 * 1024 + 1)
+    const medium = new Uint8Array(2 * 1024 * 1024 + 1)
+    medium.set(PNG_BYTES)
+    expect((await uploadStage("nova", "hatchling", medium)).status).toBe(200)
+  })
+
+  it("rejects fake, oversized and malformed stage uploads without writing", async () => {
+    const response = await uploadStage("nova", "egg", new Uint8Array([1, 2, 3]))
+    expect(response.status).toBe(422)
+
+    const large = new Uint8Array(5 * 1024 * 1024 + 1)
     large.set(PNG_BYTES)
     expect((await uploadStage("nova", "egg", large)).status).toBe(422)
 

@@ -312,7 +312,7 @@ export function BuddyForm({
           <Panel>
             <h2 className="text-sm font-extrabold">Stage images</h2>
             <p className="mt-1 text-xs text-[var(--admin-muted)]">
-              JPEG, PNG or WebP, up to 2 MB each. Active buddies require all five stages.
+              JPEG, PNG, WebP or GIF, up to 5 MB each. Active buddies require all five stages.
             </p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {STAGE_IDS.map((stage) => {
@@ -349,7 +349,7 @@ export function BuddyForm({
                             inputs.current[stage] = element
                           }}
                           type="file"
-                          accept="image/png,image/jpeg,image/webp"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
                           className="hidden"
                           disabled={busyStage}
                           onChange={(event) => {
