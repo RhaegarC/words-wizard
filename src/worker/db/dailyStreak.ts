@@ -3,6 +3,7 @@ import { advanceDailyStreak } from "../../shared/dailyStreak"
 import { buildDailyTasks } from "../../shared/dailyTasks"
 
 import { readDayFacts } from "./dailyTasks"
+import { COIN_CENTS } from "../../shared/coins"
 import type { D1Database, D1PreparedStatement } from "./d1"
 
 /**
@@ -109,25 +110,25 @@ export function coinAwardStatements(
   const insert = options.requirePreviousChange
     ? db
         .prepare(
-          `INSERT OR IGNORE INTO coin_awards (user_id, day, amount, awarded_at)
-           SELECT ?, ?, 1, ? WHERE changes() = 1`,
+          `INSERT OR IGNORE INTO coin_awards (user_id, day, amount_cents, awarded_at)
+           SELECT ?, ?, ?, ? WHERE changes() = 1`,
         )
-        .bind(oid, day, now)
+        .bind(oid, day, COIN_CENTS, now)
     : db
         .prepare(
-          `INSERT OR IGNORE INTO coin_awards (user_id, day, amount, awarded_at)
-           VALUES (?, ?, 1, ?)`,
+          `INSERT OR IGNORE INTO coin_awards (user_id, day, amount_cents, awarded_at)
+           VALUES (?, ?, ?, ?)`,
         )
-        .bind(oid, day, now)
+        .bind(oid, day, COIN_CENTS, now)
 
   return [
     insert,
     db
       .prepare(
-        `UPDATE profiles SET coins = coins + 1
+        `UPDATE profiles SET coin_cents = coin_cents + ?
           WHERE user_id = ? AND changes() = 1`,
       )
-      .bind(oid),
+      .bind(COIN_CENTS, oid),
   ]
 }
 

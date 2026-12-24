@@ -1,6 +1,6 @@
 # Feature 79 — Coin Cent
 
-> Priority: Medium · Mission 13 · **Status: Specced**
+> Priority: Medium · Mission 13 · **Status: In review**
 > Depends on: 59–60 (daily tasks/streak), 72 (coins/shop).
 > Blocks: 80 (formatted coin/price display) and 81 (system item prices and doubled coin
 > awards in cents).
@@ -86,19 +86,19 @@ show clean decimal values without rounding errors.
 
 ## Acceptance criteria
 
-- [ ] `0015_coin_cents` applies cleanly on fresh and existing databases; existing profile
+- [x] `0015_coin_cents` applies cleanly on fresh and existing databases; existing profile
       balances, coin awards, shop item prices and owned-card prices migrate ×100 into integer
       cents with all other data/FKs/checks preserved; no coin value is stored as a SQLite REAL.
-- [ ] Daily-task completion awards 100 cents once per UTC+8 day; purchases compare/deduct
+- [x] Daily-task completion awards 100 cents once per UTC+8 day; purchases compare/deduct
       integer cents atomically and snapshots keep the cents price; rounding/accumulation errors
       do not occur.
-- [ ] Shared coin helpers accept `1`, `1.5`, `2.75`, `0.01` and reject negative, non-finite,
+- [x] Shared coin helpers accept `1`, `1.5`, `2.75`, `0.01` and reject negative, non-finite,
       >2-decimal and over-max values; API round-trips exact cents through decimal `coins` /
       `priceCoins`.
-- [ ] Admin Shop price input supports step 0.01 and saves/display decimals; all child/Home/shop
+- [x] Admin Shop price input supports step 0.01 and saves/display decimals; all child/Home/shop
       coin and price displays format `1`, `1.5`, `2.75` correctly in both locales with key
       parity; Home coin stat shows the formatted balance.
-- [ ] Existing shop purchase/use/warehouse/daily-award behavior and auth/ownership tests remain
+- [x] Existing shop purchase/use/warehouse/daily-award behavior and auth/ownership tests remain
       green with cents; tests and docs are updated.
 
 ## Test plan
@@ -117,6 +117,23 @@ show clean decimal values without rounding errors.
 - **Page/docs** — provider mapping/round-trip tests for decimal coins; admin form source/input
   tests for step/min/formatting; Shop/Home/warehouse/copy/localization tests; both locale
   dictionaries parity; docs/PRD updates.
+
+## Verification
+
+- `cd src && pnpm typecheck` — passed (page, portal, test and worker projects).
+- `cd src && pnpm exec vitest run shared/test page/test worker/test/schema.test.ts` — 92 files /
+  1063 tests passed, including exact cents parsing/formatting, fractional shop validation and
+  purchase blocking, provider decimal round-trip, Home/Shop/portal formatter source assertions,
+  localized coin plural copy and schema column/check/type tests.
+- `cd src && pnpm exec vitest run worker/test/shop.test.ts worker/test/dailyStreak.test.ts worker/test/dailyTasks.test.ts`
+  — 3 files / 47 host tests passed, including daily award 100 cents, exact fractional balance
+  checks (1.49 insufficient; 1.5 and 2.75 purchases), decimal `/v1/me` and shop snapshots,
+  admin decimal create/patch validation and existing shop auth/ownership behavior.
+- `cd src && pnpm exec vitest run worker/test/database.test.ts -t "shop and coins, as executed|migration 0015"`
+  — 6 passed, 55 skipped; scratch migration 0015 verifies ×100 conversion, preserved
+  profile/award/item/snapshot data and SQLite INTEGER column types, plus check constraints.
+- `cd src && pnpm exec vitest run portal/test` — 9 files / 93 tests passed.
+- `cd src && pnpm build && pnpm build:portal && pnpm check:dist` — passed.
 
 ## Documentation impact
 

@@ -357,6 +357,52 @@ describe("ApiProgressProvider", () => {
     await expect(provider.getShop()).resolves.toEqual(before)
   })
 
+  it("keeps fractional coin balances and prices through the provider", async () => {
+    const item = {
+      id: "card-quarter",
+      titleEn: "Quarter Card",
+      titleZh: "四分之一卡片",
+      descriptionEn: "Costs 2.75 coins.",
+      descriptionZh: "需要 2.75 金币。",
+      imageUrl: null,
+      priceCoins: 2.75,
+      stock: 1,
+      active: true,
+      createdAt: NOW,
+      updatedAt: NOW,
+    }
+    const card = {
+      id: "owned-quarter",
+      itemId: "card-quarter",
+      titleEn: "Quarter Card",
+      titleZh: "四分之一卡片",
+      descriptionEn: "Costs 2.75 coins.",
+      descriptionZh: "需要 2.75 金币。",
+      imageUrl: null,
+      priceCoins: 2.75,
+      purchasedAt: NOW,
+      usedAt: null,
+    }
+    const before: ShopState = { coins: 3.25, items: [item], cards: [] }
+    const bought: ShopState = {
+      coins: 0.5,
+      items: [{ ...item, stock: 0 }],
+      cards: [card],
+    }
+    const { provider } = makeProvider({
+      "GET /v1/me": () => me({ profile: serverProfile({ coins: 3.25 }) }),
+      "GET /v1/me/shop": () => before,
+      "POST /v1/me/shop/purchase": () => bought,
+    })
+
+    await expect(provider.getProfile()).resolves.toMatchObject({ coins: 3.25 })
+    await expect(provider.getShop()).resolves.toEqual(before)
+    await expect(provider.purchaseShopItem("card-quarter")).resolves.toEqual(
+      bought,
+    )
+    await expect(provider.getProfile()).resolves.toMatchObject({ coins: 0.5 })
+  })
+
   it("returns null before a profile exists", async () => {
     const { provider } = makeProvider({
       "GET /v1/me": () => me({ profile: null }),

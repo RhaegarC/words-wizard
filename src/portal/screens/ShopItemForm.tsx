@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 
+import { formatCoins } from "../../shared/coins"
 import type { ShopItem, ShopItemInput } from "../../shared/shop"
 import {
   FormField,
@@ -50,7 +51,7 @@ export function ShopItemForm({ route, api, navigate, notify, report }: ScreenPro
           titleZh: loaded.titleZh,
           descriptionEn: loaded.descriptionEn,
           descriptionZh: loaded.descriptionZh,
-          priceCoins: String(loaded.priceCoins),
+          priceCoins: formatCoins(loaded.priceCoins),
           stock: String(loaded.stock),
           active: loaded.active,
         })
@@ -219,7 +220,7 @@ export function ShopItemForm({ route, api, navigate, notify, report }: ScreenPro
                 className={INPUT_CLASS}
                 type="number"
                 min={0}
-                step={1}
+                step={0.01}
                 required
                 value={values.priceCoins}
                 onChange={(event) =>

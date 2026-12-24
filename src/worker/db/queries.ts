@@ -1,3 +1,4 @@
+import { centsToCoins } from "../../shared/coins"
 import {
   BUDDY_LEGENDARY_XP,
   buddyFeedAmount,
@@ -76,7 +77,7 @@ export interface ProfileRow {
   avatar: string
   current_topic_id: string | null
   xp: number
-  coins: number
+  coin_cents: number
   created_at: number
   last_practice_at: number
   completed_sessions: number
@@ -160,7 +161,7 @@ export function toServerProfile(
     avatar: row.avatar,
     currentTopicId: row.current_topic_id,
     xp: row.xp,
-    coins: row.coins,
+    coins: centsToCoins(row.coin_cents),
     createdAt: row.created_at,
     lastPracticeAt: row.last_practice_at,
     completedSessions: row.completed_sessions,
@@ -300,7 +301,7 @@ export async function readProfile(
 ): Promise<ProfileRow | null> {
   return db
     .prepare(
-      `SELECT user_id, character_name, nickname, avatar, current_topic_id, xp, coins,
+      `SELECT user_id, character_name, nickname, avatar, current_topic_id, xp, coin_cents,
               created_at, last_practice_at, completed_sessions, daily_streak_count,
               daily_best_streak, daily_last_complete_date, last_monthly_review_at,
               locale, role, user_avatar_key

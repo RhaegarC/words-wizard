@@ -1,4 +1,10 @@
 import { slugify } from "./adminWrite"
+import {
+  MAX_COIN_PRICE_COINS,
+  centsToCoins,
+  parseCoinAmountCents,
+  parseCoinCents,
+} from "./coins"
 import type { Locale } from "./types"
 
 /**
@@ -8,7 +14,7 @@ import type { Locale } from "./types"
 
 export const SHOP_ITEM_TITLE_MAX = 80
 export const SHOP_ITEM_DESCRIPTION_MAX = 240
-export const SHOP_ITEM_PRICE_MAX = 1_000_000
+export const SHOP_ITEM_PRICE_MAX = MAX_COIN_PRICE_COINS
 export const SHOP_ITEM_STOCK_MAX = 1_000_000
 
 export interface ShopItem {
@@ -135,6 +141,18 @@ function nonNegativeInt(
   return raw
 }
 
+function priceField(
+  raw: unknown,
+  issues: ShopInputIssue[],
+): number | undefined {
+  const cents = parseCoinCents(raw)
+  if (cents === null) {
+    issues.push("invalid-price")
+    return undefined
+  }
+  return centsToCoins(cents)
+}
+
 function activeField(
   raw: unknown,
   issues: ShopInputIssue[],
@@ -169,12 +187,7 @@ export function parseShopItemCreate(
     SHOP_ITEM_DESCRIPTION_MAX,
     issues,
   )
-  const priceCoins = nonNegativeInt(
-    body.priceCoins,
-    SHOP_ITEM_PRICE_MAX,
-    "invalid-price",
-    issues,
-  )
+  const priceCoins = priceField(body.priceCoins, issues)
   const stock = nonNegativeInt(
     body.stock,
     SHOP_ITEM_STOCK_MAX,
@@ -236,12 +249,7 @@ export function parseShopItemPatch(body: unknown): ParsedShop<ShopItemPatch> {
     if (parsed !== undefined) value.descriptionZh = parsed
   }
   if ("priceCoins" in body) {
-    const parsed = nonNegativeInt(
-      body.priceCoins,
-      SHOP_ITEM_PRICE_MAX,
-      "invalid-price",
-      issues,
-    )
+    const parsed = priceField(body.priceCoins, issues)
     if (parsed !== undefined) value.priceCoins = parsed
   }
   if ("stock" in body) {
@@ -295,7 +303,15 @@ export function purchaseBlockReason(
 ): PurchaseBlockReason | null {
   if (!item.active) return "inactive"
   if (item.stock <= 0) return "sold-out"
-  if (coins < item.priceCoins) return "insufficient-coins"
+  const balanceCents = parseCoinAmountCents(coins)
+  const priceCents = parseCoinCents(item.priceCoins)
+  if (
+    balanceCents === null ||
+    priceCents === null ||
+    balanceCents < priceCents
+  ) {
+    return "insufficient-coins"
+  }
   return null
 }
 

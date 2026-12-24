@@ -431,38 +431,54 @@ day.
   (`week1`/`week2`/`month1`/`month3`/`month6`/`year1`) at 7/14/30/90/180/365 best-streak days, and
   the old three streak medals/copy are removed.
 
-### Shop and coins (feature 72)
+### Shop and coins (features 72/79)
 
-- **Schema — migration `0010_shop_coins`:**
-  - `profiles.coins INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0)`; existing profiles start at 0
-    with no backfill.
-  - `coin_awards(user_id, day)` primary key with `amount = 1` check and cascade to `users`; the
-    unique `(user_id, day)` row is the idempotency guard.
-  - `shop_items` with bilingual title/description, nullable `image_url`, `price_coins >= 0`,
+- **Shared cents rules (`src/shared/coins.ts`):** `COIN_CENTS = 100` and
+  `MAX_COIN_PRICE_COINS = 1_000_000` (100,000,000 cents). `parseCoinCents` parses a decimal
+  coin number or trimmed decimal string (at most two decimal places, non-negative, finite and
+  in range) into exact integer cents using string arithmetic, rejecting negatives, non-finite
+  values, more than two decimal places and over-max prices. `formatCoinCents`/`formatCoins`
+  format trimmed decimals without trailing zeros (`1`, `1.5`, `2.75`, `0`). API contracts
+  keep decimal `coins` and `priceCoins`; Worker and D1 keep integer cents.
+- **Schema — migrations `0010_shop_coins` and `0015_coin_cents`:**
+  - `profiles.coin_cents INTEGER NOT NULL DEFAULT 0 CHECK (coin_cents >= 0)`; migration 0015
+    rebuilds `profiles`, migrating `coins * 100` and preserving every other column, check and
+    foreign key.
+  - `coin_awards(user_id, day)` primary key with `amount_cents > 0` check (`amount * 100`
+    from 0010's `amount = 1`) and cascade to `users`; the unique `(user_id, day)` row is the
+    idempotency guard, and daily awards are 100 cents.
+  - `shop_items` with bilingual title/description, nullable `image_url`, `price_cents >= 0`,
     `stock >= 0`, `active IN (0, 1)` (default 1 at the table level; API creates inactive),
-    timestamps.
+    timestamps. Migration 0015 renames `price_coins` to `price_cents` and multiplies values ×100.
   - `owned_cards` one row per purchase with a snapshot of title/description/image/price, item
-    reference (no delete), user cascade, `purchased_at` and nullable `used_at`.
+    reference (no delete), user cascade, `purchased_at` and nullable `used_at`; migration 0015
+    renames `price_coins` to `price_cents` and multiplies snapshot prices ×100.
 - **Coin award:** the same daily-task completion check as the streak runs on a daily/Random
   Practice session commit, a dictation save, and a challenge commit with answers. When the day is
-  complete, `INSERT OR IGNORE INTO coin_awards` and a guarded `coins = coins + 1` update are
-  appended to the same `db.batch` as the activity write; `changes() = 1` gates both the increment
-  and the dictation/duplicate-insert cases. Re-saving or deleting an activity never awards a
-  second coin or claws one back. `GET /v1/me` exposes `profile.coins`; clients cannot set it.
+  complete, `INSERT OR IGNORE INTO coin_awards (user_id, day, amount_cents, awarded_at)` with
+  `amount_cents = 100` and a guarded `coin_cents = coin_cents + 100` update are appended to the
+  same `db.batch` as the activity write; `changes() = 1` gates both the increment and the
+  dictation/duplicate-insert cases. Re-saving or deleting an activity never awards a second coin
+  or claws one back. `GET /v1/me` exposes decimal `profile.coins` derived from `coin_cents`;
+  clients cannot set it.
 - **Child routes (owner-scoped, no-store):**
-  - `GET /v1/me/shop` → `{ coins, items, cards }`; only active items are listed and cards are the
+  - `GET /v1/me/shop` → `{ coins, items, cards }`; decimal coin/price values are derived from
+    integer cents at the response boundary, only active items are listed and cards are the
     caller's own snapshots.
-  - `POST /v1/me/shop/purchase` body `{ itemId }` → updated `ShopState`. Pre-checks active, stock
-    > 0 and sufficient coins, then one D1 batch deducts coins conditionally, decrements stock
-    guarded by `changes() = 1`, and inserts the owned-card snapshot from the item row. Lost races
-    return `409` with nothing written; repeated purchases create distinct cards.
-  - `POST /v1/me/shop/cards/:id/use` → updated `ShopState`; marks only the caller's available card
-    `used_at` once (`409` if already used, `404` for another owner's card).
+  - `POST /v1/me/shop/purchase` body `{ itemId }` → updated `ShopState`. Pre-checks active,
+    stock > 0 and sufficient `coin_cents` (the item's decimal price is parsed to exact cents),
+    then one D1 batch deducts `coin_cents` conditionally, decrements stock guarded by
+    `changes() = 1`, and inserts the owned-card snapshot copying `price_cents` from the item
+    row. Lost races return `409` with nothing written; repeated purchases create distinct cards.
+  - `POST /v1/me/shop/cards/:id/use` → updated `ShopState`; marks only the caller's available
+    card `used_at` once (`409` if already used, `404` for another owner's card).
 - **Admin routes (staff gate, no-store):** `GET/POST /v1/admin/shop/items`,
   `GET/PATCH /v1/admin/shop/items/:id`, `POST/DELETE /v1/admin/shop/items/:id/image`. Create
   defaults inactive and rejects `active: true` before an image exists; PATCH validates the merged
-  active state against the stored image; no delete route. Shop writes do not bump the content
-  version.
+  active state against the stored image; no delete route. Create/PATCH accept decimal
+  `priceCoins` (0–1,000,000 coins, at most two decimal places) and store exact integer
+  `price_cents`; negative, non-finite, >2-decimal and over-max prices return `422`
+  (`invalid-price`). Shop writes do not bump the content version.
 
 ### Buddy catalogue (feature 73)
 

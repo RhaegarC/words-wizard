@@ -81,6 +81,7 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 | `locale` | `TEXT` | `en` or `zh`; CHECK |
 | `role` | `TEXT` | `user`, `teacher`, or `admin`; CHECK, default `user` |
 | `user_avatar_key` | `TEXT NULL` | R2 key of the uploaded photo |
+| `coin_cents` | `INTEGER` | Classroom-reward coin balance (feature 72/79); integer cents, default 0, CHECK `>= 0`; API exposes decimal `coins` |
 
 - **`role` is identity, not profile data.** The Worker copies it from the verified token on every
   request and authorization reads the token, never this column, so a stale or tampered row cannot
@@ -98,7 +99,13 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 - `masteryXpAwarded` lives on `progress`, not here. `characterStage` is derived on every render
   from the current buddy row's `fed_xp`; `profile.xp` is the wallet. Feature 78 removed dormancy,
   vitality and the four care columns via migration `0014_remove_care_tokens`; existing rows keep
-  every surviving column (including `last_practice_at`, coins, nickname, streak and role).
+  every surviving column (including `last_practice_at`, `coin_cents`, nickname, streak and role).
+- **Coin cents (feature 79, migration `0015_coin_cents`):** the profile balance is
+  `coin_cents` (existing `coins` values migrate ×100); `coin_awards.amount_cents`,
+  `shop_items.price_cents` and `owned_cards.price_cents` are likewise SQLite INTEGER cents
+  (1 coin = 100 cents). API/UI fields `coins` and `priceCoins` remain decimal numbers up to two
+  decimal places. Daily-task completion awards 100 cents once per UTC+8 day; purchases compare
+  and deduct `coin_cents` atomically.
 - **Daily-task streak (feature 60, migration `0008_daily_task_streak`):** the old `streak_count`,
   `best_streak` and `last_streak_date` columns are dropped with their data; the three `daily_*`
   columns start at 0/0/null for every profile with no backfill. The Worker advances them atomically
