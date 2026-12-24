@@ -25,10 +25,6 @@ function payload(): ServerSessionCommitPayload {
     profile: {
       xp: 107,
       lastPracticeAt: NOW,
-      lastWakeAt: null,
-      frozenDays: 0,
-      careTokens: 0,
-      sessionsSinceLastToken: 1,
       completedSessions: 5,
       lastMonthlyReviewAt: null,
     },
@@ -162,9 +158,6 @@ describe("clock", () => {
     expect(issues((p) => (p.profile.lastPracticeAt = NOW - DAY - 1))).toContain(
       "clock-out-of-range",
     )
-    expect(issues((p) => (p.profile.lastWakeAt = NOW + DAY + 1))).toContain(
-      "clock-out-of-range",
-    )
     expect(
       issues((p) => (p.profile.lastMonthlyReviewAt = NOW - DAY - 1)),
     ).toContain("clock-out-of-range")
@@ -180,13 +173,7 @@ describe("clock", () => {
 
 describe("profile commit", () => {
   it("rejects a negative or non-finite value", () => {
-    for (const key of [
-      "xp",
-      "frozenDays",
-      "careTokens",
-      "sessionsSinceLastToken",
-      "completedSessions",
-    ] as const) {
+    for (const key of ["xp", "completedSessions"] as const) {
       expect(issues((p) => (p.profile[key] = -1))).toContain(
         "profile-value-invalid",
       )
@@ -196,13 +183,23 @@ describe("profile commit", () => {
     }
   })
 
-  it("accepts null wake and review timestamps", () => {
-    expect(
-      issues((p) => {
-        p.profile.lastWakeAt = null
-        p.profile.lastMonthlyReviewAt = null
-      }),
-    ).toEqual([])
+  it("accepts a null review timestamp", () => {
+    expect(issues((p) => (p.profile.lastMonthlyReviewAt = null))).toEqual([])
+  })
+
+  it("ignores retired care fields from older clients during rollout", () => {
+    for (const [key, value] of [
+      ["lastWakeAt", null],
+      ["frozenDays", 0],
+      ["careTokens", 1],
+      ["sessionsSinceLastToken", 0],
+    ] as const) {
+      expect(
+        issues((p) => {
+          ;(p.profile as unknown as Record<string, unknown>)[key] = value
+        }),
+      ).toEqual([])
+    }
   })
 
   it("rejects the removed client streak fields", () => {

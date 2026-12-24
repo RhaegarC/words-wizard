@@ -138,17 +138,13 @@ interface ProfileRow {
   daily_streak_count: number
   daily_best_streak: number
   daily_last_complete_date: string | null
-  care_tokens: number
-  sessions_since_last_token: number
   last_practice_at: number
-  frozen_days: number
 }
 
 function profileRow(oid: string): ProfileRow {
   const row = worker.query<ProfileRow>(
     `SELECT xp, completed_sessions, daily_streak_count, daily_best_streak,
-            daily_last_complete_date, care_tokens, sessions_since_last_token,
-            last_practice_at, frozen_days
+            daily_last_complete_date, last_practice_at
        FROM profiles WHERE user_id = '${oid}'`,
   )[0]
 
@@ -188,10 +184,6 @@ function commitPayload(
     profile: {
       xp,
       lastPracticeAt: finishedAt,
-      lastWakeAt: null,
-      frozenDays: 0,
-      careTokens: 0,
-      sessionsSinceLastToken: 1,
       completedSessions: 1,
       lastMonthlyReviewAt: null,
       ...overrides.profile,
@@ -240,10 +232,6 @@ function zeroAnswerPayload(id: string, finishedAt: number, current: ProfileRow) 
     profile: {
       xp: current.xp,
       lastPracticeAt: finishedAt,
-      lastWakeAt: null,
-      frozenDays: current.frozen_days,
-      careTokens: current.care_tokens,
-      sessionsSinceLastToken: current.sessions_since_last_token,
       completedSessions: current.completed_sessions,
       lastMonthlyReviewAt: null,
     },

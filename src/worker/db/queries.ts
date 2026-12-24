@@ -3,13 +3,11 @@ import {
   buddyFeedAmount,
   isBuddyLegendary,
 } from "../../shared/buddy"
-import { spendOnFreeze, spendOnQuickWake } from "../../shared/character"
 import { effectiveDailyStreak } from "../../shared/dailyStreak"
 import { utc8DayKey } from "../../shared/dailyTasks"
 import { deriveStage } from "../../shared/progression"
 import { dailyCompletionForActivity, dailyUpdateStatements } from "./dailyStreak"
 import type {
-  CareAction,
   MeResponse,
   PackIntroduction,
   ServerMetric,
@@ -23,7 +21,6 @@ import {
   type ChallengePage,
   type ServerChallengePayload,
 } from "../../shared/challenge"
-import { CARE_EVENT_NAMES } from "../../shared/me"
 import { METRIC_NAMES, METRIC_NAME_VALUES } from "../../shared/metrics"
 import type { MetricName } from "../../shared/metrics"
 import type {
@@ -41,7 +38,6 @@ import type {
 import { isMetricName } from "../../shared/metrics"
 
 import {
-  CareUnavailableError,
   NotFoundError,
   ProfileNotFoundError,
   UnknownPackWordError,
@@ -83,10 +79,6 @@ export interface ProfileRow {
   coins: number
   created_at: number
   last_practice_at: number
-  last_wake_at: number | null
-  frozen_days: number
-  care_tokens: number
-  sessions_since_last_token: number
   completed_sessions: number
   daily_streak_count: number
   daily_best_streak: number
@@ -171,10 +163,6 @@ export function toServerProfile(
     coins: row.coins,
     createdAt: row.created_at,
     lastPracticeAt: row.last_practice_at,
-    lastWakeAt: row.last_wake_at,
-    frozenDays: row.frozen_days,
-    careTokens: row.care_tokens,
-    sessionsSinceLastToken: row.sessions_since_last_token,
     completedSessions: row.completed_sessions,
     streakCount: streak.streakCount,
     bestStreak: streak.bestStreak,
@@ -238,11 +226,10 @@ WHERE user_id = ? AND role <> ?`
 
 const INSERT_PROFILE = `INSERT OR IGNORE INTO profiles (
   user_id, character_name, nickname, avatar, current_topic_id, xp, created_at,
-  last_practice_at, last_wake_at, frozen_days, care_tokens,
-  sessions_since_last_token, completed_sessions, daily_streak_count,
+  last_practice_at, completed_sessions, daily_streak_count,
   daily_best_streak, daily_last_complete_date, last_monthly_review_at,
   locale, role
-) VALUES (?, ?, ?, ?, ?, 0, ?, ?, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, ?, ?)`
+) VALUES (?, ?, ?, ?, ?, 0, ?, ?, 0, 0, 0, NULL, NULL, ?, ?)`
 
 const INSERT_FIRST_BUDDY = `INSERT OR IGNORE INTO buddies (
   user_id, avatar_id, name, fed_xp, created_at, legendary_at
@@ -290,11 +277,6 @@ const ADD_EVENT_DELTA = `UPDATE metrics
 SET value = value + ?, updated_at = ?
 WHERE user_id = ? AND name = ? AND changes() = 1`
 
-const UPDATE_CARE_PROFILE = `UPDATE profiles
-SET care_tokens = ?, sessions_since_last_token = ?, last_wake_at = ?,
-    frozen_days = ?
-WHERE user_id = ? AND changes() = 1`
-
 /**
  * Every authenticated request records the identity before reading its data.
  * The email and role come from the verified token; both syncs are conditional
@@ -319,8 +301,7 @@ export async function readProfile(
   return db
     .prepare(
       `SELECT user_id, character_name, nickname, avatar, current_topic_id, xp, coins,
-              created_at, last_practice_at, last_wake_at, frozen_days, care_tokens,
-              sessions_since_last_token, completed_sessions, daily_streak_count,
+              created_at, last_practice_at, completed_sessions, daily_streak_count,
               daily_best_streak, daily_last_complete_date, last_monthly_review_at,
               locale, role, user_avatar_key
          FROM profiles WHERE user_id = ?`,
@@ -694,8 +675,7 @@ function introductionStatements(
 }
 
 const UPDATE_PROFILE_COMMIT = `UPDATE profiles SET
-  xp = ?, last_practice_at = ?, last_wake_at = ?, frozen_days = ?,
-  care_tokens = ?, sessions_since_last_token = ?, completed_sessions = ?,
+  xp = ?, last_practice_at = ?, completed_sessions = ?,
   last_monthly_review_at = ?
 WHERE user_id = ?`
 
@@ -709,10 +689,6 @@ function profileCommitStatement(
     .bind(
       profile.xp,
       profile.lastPracticeAt,
-      profile.lastWakeAt ?? null,
-      profile.frozenDays,
-      profile.careTokens,
-      profile.sessionsSinceLastToken,
       profile.completedSessions,
       profile.lastMonthlyReviewAt ?? null,
       oid,
@@ -1084,86 +1060,6 @@ export async function writeMetric(
   return toServerMetric(row)
 }
 
-/**
- * The one server-applied domain rule: the same pure functions the client uses.
- * The marker insert comes first, the profile update is gated on it, and the
- * quick-wake counter is gated on the profile update — so a replay by `eventId`
- * neither spends a second token nor counts the revival twice.
- */
-export async function applyCare(
-  db: D1Database,
-  oid: string,
-  action: CareAction,
-  eventId: string,
-  now: number,
-): Promise<ServerProfile> {
-  const row = await readProfile(db, oid)
-  if (row === null) throw new ProfileNotFoundError()
-  const buddies = await readBuddies(db, oid)
-
-  // A replay returns the state the first call left. Checking the marker first
-  // matters for care: after a successful spend the token is gone, and the
-  // affordability rule would otherwise reject the replay with 409.
-  const seen = await db
-    .prepare(
-      "SELECT 1 AS present FROM metric_events WHERE user_id = ? AND event_id = ?",
-    )
-    .bind(oid, eventId)
-    .first<{ present: number }>()
-
-  if (seen !== null) return toServerProfile(row, buddies, now)
-
-  // The pure rules take the shared `Profile`; the Worker's row has no id
-  // column because the user id is the key. Supply the oid for the type only.
-  const profile = { ...toServerProfile(row, buddies, now), id: oid }
-  const outcome =
-    action === "freeze"
-      ? spendOnFreeze(profile, now)
-      : spendOnQuickWake(profile, now)
-
-  if (!outcome.spent) throw new CareUnavailableError(outcome.reason)
-
-  const statements: D1PreparedStatement[] = [
-    db.prepare(UPSERT_USER).bind(oid, now, now),
-  ]
-
-  if (action === "quickWake") {
-    // Before the marker, so the marker's changes() guard reaches the profile.
-    statements.push(
-      db.prepare(ENSURE_METRIC).bind(oid, METRIC_NAMES.revivalQuickWake, now),
-    )
-  }
-
-  statements.push(
-    db
-      .prepare(INSERT_EVENT)
-      .bind(oid, eventId, CARE_EVENT_NAMES[action], 1, now),
-    db
-      .prepare(UPDATE_CARE_PROFILE)
-      .bind(
-        outcome.profile.careTokens,
-        outcome.profile.sessionsSinceLastToken,
-        outcome.profile.lastWakeAt,
-        outcome.profile.frozenDays,
-        oid,
-      ),
-  )
-
-  if (action === "quickWake") {
-    statements.push(
-      db
-        .prepare(ADD_EVENT_DELTA)
-        .bind(1, now, oid, METRIC_NAMES.revivalQuickWake),
-    )
-  }
-
-  await db.batch(statements)
-
-  const updated = await readProfile(db, oid)
-  if (updated === null) throw new ProfileNotFoundError()
-  return toServerProfile(updated, await readBuddies(db, oid), now)
-}
-
 const SUBTRACT_WALLET = `UPDATE profiles SET xp = xp - ?
 WHERE user_id = ? AND xp = ?`
 
@@ -1248,13 +1144,13 @@ const INSERT_BUDDY = `INSERT OR IGNORE INTO buddies
 VALUES (?, ?, NULL, 0, ?, NULL)`
 
 const SWITCH_BUDDY_PROFILE = `UPDATE profiles
-SET avatar = ?, last_wake_at = ?, frozen_days = 0
+SET avatar = ?
 WHERE user_id = ? AND avatar = ? AND changes() = 1`
 
 /**
  * Feature 57: select an uncollected avatar once the current buddy is
- * Legendary. The new buddy starts at Egg, awake, with the avatar's built-in
- * name; collected buddies cannot be selected again.
+ * Legendary. The new buddy starts at Egg with the avatar's built-in name;
+ * collected buddies cannot be selected again.
  */
 export async function selectBuddy(
   db: D1Database,
@@ -1284,7 +1180,7 @@ export async function selectBuddy(
     db.prepare(INSERT_BUDDY).bind(oid, avatarId, now),
     db
       .prepare(SWITCH_BUDDY_PROFILE)
-      .bind(avatarId, now, oid, profile.avatar),
+      .bind(avatarId, oid, profile.avatar),
   ])
 
   return readMe(db, oid)
@@ -1338,13 +1234,6 @@ ON CONFLICT(user_id, word_id) DO UPDATE SET
 const UPDATE_IMPORT_PROFILE = `UPDATE profiles SET
   xp = MAX(xp, ?),
   last_practice_at = MAX(last_practice_at, ?),
-  last_wake_at = CASE
-    WHEN ? IS NULL THEN last_wake_at
-    WHEN last_wake_at IS NULL THEN ?
-    ELSE MAX(last_wake_at, ?) END,
-  frozen_days = MAX(frozen_days, ?),
-  care_tokens = MAX(care_tokens, ?),
-  sessions_since_last_token = MAX(sessions_since_last_token, ?),
   completed_sessions = MAX(completed_sessions, ?),
   last_monthly_review_at = CASE
     WHEN ? IS NULL THEN last_monthly_review_at
@@ -1434,12 +1323,6 @@ export async function importLegacyData(
       .bind(
         profile.xp,
         profile.lastPracticeAt,
-        profile.lastWakeAt,
-        profile.lastWakeAt,
-        profile.lastWakeAt,
-        profile.frozenDays,
-        profile.careTokens,
-        profile.sessionsSinceLastToken,
         profile.completedSessions,
         profile.lastMonthlyReviewAt,
         profile.lastMonthlyReviewAt,

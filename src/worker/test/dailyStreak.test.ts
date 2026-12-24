@@ -10,8 +10,8 @@ import { TEST_ENV, createTestKey, mintToken, type TestKey } from "./tokens"
 
 /**
  * Host tier for feature 60: the real Worker and local D1 advance the
- * daily-task streak when the third task of a UTC+8 day is saved, expose the
- * effective streak through `/v1/me`, and keep Care Token freezes off it.
+ * daily-task streak when the third task of a UTC+8 day is saved and expose the
+ * effective streak through `/v1/me`.
  */
 
 vi.setConfig({ testTimeout: 90_000 })
@@ -33,7 +33,6 @@ interface SeedProfile {
   count?: number
   best?: number
   lastDate?: string | null
-  careTokens?: number
   lastPracticeAt?: number
 }
 
@@ -50,14 +49,6 @@ const PROFILES: SeedProfile[] = [
   { oid: "st-history" },
   { oid: "st-failed" },
   { oid: "st-free", topicId: "sf-t1" },
-  {
-    oid: "st-care",
-    count: 4,
-    best: 9,
-    lastDate: YESTERDAY,
-    careTokens: 1,
-    lastPracticeAt: NOW - 3 * DAY,
-  },
   { oid: "st-reject" },
 ]
 
@@ -71,8 +62,8 @@ function profileSeedSql(profile: SeedProfile): string {
   const lastPractice = profile.lastPracticeAt ?? NOW
 
   return `INSERT INTO users (oid, created_at, last_seen_at) VALUES ('${profile.oid}', 0, 0);
-INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale)
-VALUES ('${profile.oid}', 'Hero', 'alex', '${topic}', 0, ${NOW - 10 * DAY}, ${lastPractice}, NULL, 0, ${profile.careTokens ?? 0}, 0, 0, ${count}, ${best}, ${last}, NULL, 'en');
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale)
+VALUES ('${profile.oid}', 'Hero', 'alex', '${topic}', 0, ${NOW - 10 * DAY}, ${lastPractice}, 0, ${count}, ${best}, ${last}, NULL, 'en');
 INSERT INTO progress (user_id, word_id, status, strength, next_review_at, correct_count, wrong_count, first_seen_at, last_seen_at, mastery_xp_awarded)
 VALUES ('${profile.oid}', 's-w1', 'learning', 0.4, 0, 1, 0, 0, 0, 0);`
 }
@@ -175,9 +166,6 @@ function commitProfile() {
   return {
     xp: 0,
     lastPracticeAt: NOW,
-    frozenDays: 0,
-    careTokens: 0,
-    sessionsSinceLastToken: 0,
     completedSessions: 0,
     lastMonthlyReviewAt: null,
   }
@@ -466,23 +454,13 @@ describe("advancing on the third task", () => {
   })
 })
 
-describe("Care Token freeze and removed commit fields", () => {
-  it("freezes dormancy only and leaves the daily-task streak untouched", async () => {
+describe("removed commit fields", () => {
+  it("no longer accepts the retired care route", async () => {
     const response = await call("st-care", "/v1/me/care", {
       method: "POST",
       body: { action: "freeze", eventId: "st-care-1" },
     })
-    const body = (await response.json()) as {
-      profile: MeResponse["profile"]
-    }
-
-    expect(response.status).toBe(200)
-    expect(body.profile).toMatchObject({
-      careTokens: 0,
-      frozenDays: 1,
-      streakCount: 4,
-      bestStreak: 9,
-    })
+    expect(response.status).toBe(404)
   })
 
   it("rejects a session commit that still carries streak fields", async () => {

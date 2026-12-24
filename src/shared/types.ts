@@ -109,10 +109,6 @@ export interface Profile {
   coins: number
   createdAt: number
   lastPracticeAt: number
-  lastWakeAt: number | null
-  frozenDays: number
-  careTokens: number
-  sessionsSinceLastToken: number
   completedSessions: number
   /** Feature 60: effective current daily-task streak from the server. */
   streakCount: number
@@ -158,16 +154,6 @@ export interface Metric {
 export interface Device {
   key: string
   value: unknown
-}
-
-export type CharacterCondition = "awake" | "sleepy" | "sleeping"
-
-/** PRD §7.2. Derived on every render; never stored. */
-export interface CharacterState {
-  effectiveDaysIdle: number
-  vitality: number
-  state: CharacterCondition
-  stage: StageId
 }
 
 export type SessionKind = "daily" | "monthly" | "free" | "challenge"

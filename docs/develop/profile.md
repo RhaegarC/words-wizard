@@ -73,10 +73,6 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 | `xp` | `INTEGER` | The child's unspent XP wallet (feature 57); the buddy's stage derives from `buddies.fed_xp` |
 | `created_at` | `INTEGER` | Profile creation |
 | `last_practice_at` | `INTEGER` | Seeded with `created_at`; moved by a session commit |
-| `last_wake_at` | `INTEGER NULL` | Last quick wake |
-| `frozen_days` | `INTEGER` | Days bought with Care Tokens |
-| `care_tokens` | `INTEGER` | Held tokens, 0–3 |
-| `sessions_since_last_token` | `INTEGER` | 0–5; one token per five completed sessions |
 | `completed_sessions` | `INTEGER` | Lifetime count |
 | `daily_streak_count` | `INTEGER` | Consecutive complete daily-task days (feature 60; default 0) |
 | `daily_best_streak` | `INTEGER` | Longest daily-task streak ever (default 0, monotonic) |
@@ -99,9 +95,10 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
   returns it as `profile.nickname` and mirrors it in `profile.name`; `PATCH /v1/me/profile`
   accepts it only for the token owner, validated trimmed 1–16 code points without controls/line
   breaks. It has no unique constraint.
-- `masteryXpAwarded` lives on `progress`, not here. `vitality` and `characterStage` are derived on
-  every render. The buddy's stage derives from the current buddy row's `fed_xp`; `profile.xp` is
-  the wallet.
+- `masteryXpAwarded` lives on `progress`, not here. `characterStage` is derived on every render
+  from the current buddy row's `fed_xp`; `profile.xp` is the wallet. Feature 78 removed dormancy,
+  vitality and the four care columns via migration `0014_remove_care_tokens`; existing rows keep
+  every surviving column (including `last_practice_at`, coins, nickname, streak and role).
 - **Daily-task streak (feature 60, migration `0008_daily_task_streak`):** the old `streak_count`,
   `best_streak` and `last_streak_date` columns are dropped with their data; the three `daily_*`
   columns start at 0/0/null for every profile with no backfill. The Worker advances them atomically
@@ -216,19 +213,20 @@ API rejects an unknown name, and the legacy import skips and counts one.
 
 ## `metric_events`
 
-One row per processed client event, used as the idempotency marker for metric and care writes.
+One row per processed client event, used as the idempotency marker for metric writes (old care
+markers remain historical).
 
 | Column | Type | Notes |
 |---|---|---|
 | `user_id` | `TEXT` | FK `users.oid`, cascade |
 | `event_id` | `TEXT` | Client-generated id, at most 64 characters |
-| `name` | `TEXT` | Metric name, or a care marker |
+| `name` | `TEXT` | Metric name (or historical care marker) |
 | `delta` | `REAL` | Amount applied once |
 | `created_at` | `INTEGER` | First processing |
 
-Primary key `(user_id, event_id)`. A care action stores `care.freeze` or `care.quickWake` here; a
-freeze leaves no other trace, while a quick wake also increments `revival.quickWake`. An event id is
-idempotent for its user; another user may reuse the same string.
+Primary key `(user_id, event_id)`. An event id is idempotent for its user; another user may reuse
+the same string. Feature 78 removed new care writes (`care.freeze`/`care.quickWake`); historical
+rows are left in place.
 
 ## `topic_exam_progress`
 

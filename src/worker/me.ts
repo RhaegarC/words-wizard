@@ -57,7 +57,6 @@ import {
   setUserAvatar,
   topicExists,
   writeMetric,
-  applyCare,
 } from "./db/queries"
 import {
   ClockOutOfRangeError,
@@ -67,7 +66,6 @@ import {
 } from "./errors"
 import {
   parseBuddySelect,
-  parseCareEvent,
   parseCreateProfile,
   parseMetricEvent,
   parseProfilePatch,
@@ -339,26 +337,6 @@ export function registerMeRoutes(
 
     await ensureUser(db, principal.oid, principal, now)
     return c.json(await importLegacyData(db, principal.oid, parsed.value))
-  })
-
-  app.post("/v1/me/care", async (c) => {
-    const parsed = parseCareEvent(await readBody(c))
-    if (!parsed.ok) throw new ValidationFailedError(describe(parsed.issues))
-
-    const db = requireDb(c.env)
-    const principal = c.get("principal")
-    const oid = principal.oid
-    const now = Date.now()
-
-    await ensureUser(db, oid, principal, now)
-    const profile = await applyCare(
-      db,
-      oid,
-      parsed.value.action,
-      parsed.value.eventId,
-      now,
-    )
-    return c.json({ profile })
   })
 
   app.post("/v1/me/dictations", async (c) => {

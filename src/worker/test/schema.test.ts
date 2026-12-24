@@ -326,10 +326,6 @@ describe("user model", () => {
       "xp",
       "created_at",
       "last_practice_at",
-      "last_wake_at",
-      "frozen_days",
-      "care_tokens",
-      "sessions_since_last_token",
       "completed_sessions",
       "daily_streak_count",
       "daily_best_streak",
@@ -775,6 +771,37 @@ describe("committed migrations", () => {
     expect(migration).toContain("PRIMARY KEY NOT NULL")
     expect(migration).toContain("badge_content_copy_complete")
     expect(migration).toContain("image_url")
+  })
+
+  it("writes the care-token removal migration without the care columns", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0014_remove_care_tokens.sql"),
+      "utf8",
+    )
+    const table = /CREATE TABLE `__new_profiles` \(([\s\S]*?)\n\);/.exec(
+      migration,
+    )?.[1] ?? ""
+
+    for (const column of [
+      "last_wake_at",
+      "frozen_days",
+      "care_tokens",
+      "sessions_since_last_token",
+    ]) {
+      expect(table).not.toContain(`\`${column}\``)
+    }
+    for (const column of [
+      "last_practice_at",
+      "coins",
+      "nickname",
+      "daily_streak_count",
+      "user_avatar_key",
+    ]) {
+      expect(table).toContain(`\`${column}\``)
+    }
+    expect(migration).toMatch(/INSERT INTO `__new_profiles`/)
+    expect(migration).toMatch(/DROP TABLE `profiles`/)
+    expect(migration).toMatch(/ALTER TABLE `__new_profiles` RENAME TO `profiles`/)
   })
 
   it("writes the nickname migration with a non-empty check and backfill", () => {

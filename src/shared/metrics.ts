@@ -20,8 +20,6 @@ export const METRIC_NAMES = {
   monthlyReviewCompleted: "monthlyReview.completed",
   /** Signed average: a review that finds decay adds a negative delta. */
   reviewStrengthDelta: "monthlyReview.strengthDelta",
-  revivalSession: "revival.session",
-  revivalQuickWake: "revival.quickWake",
   examPartPassed: "exam.partPassed",
   examPartFailed: "exam.partFailed",
   examTopicCompleted: "exam.topicCompleted",

@@ -38,9 +38,9 @@ INSERT INTO users (oid, created_at, last_seen_at, email) VALUES
   ('u-other', 0, 0, NULL),
   ('u-page', 0, 0, NULL);
 
-INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role, user_avatar_key) VALUES
-  ('u-owner', 'Nova', 'alex', 'r-t1', 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user', NULL),
-  ('u-other', 'Orion', 'alex', 'r-t1', 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user', NULL);
+INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale, role, user_avatar_key) VALUES
+  ('u-owner', 'Nova', 'alex', 'r-t1', 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user', NULL),
+  ('u-other', 'Orion', 'alex', 'r-t1', 0, 0, 0, 0, 0, 0, NULL, NULL, 'en', 'user', NULL);
 
 INSERT INTO progress (user_id, word_id, status, strength, next_review_at, correct_count, wrong_count, first_seen_at, last_seen_at, mastery_xp_awarded) VALUES
   ('u-owner', 'r-w1', 'learning', 0.5, 0, 1, 0, 0, 0, 0),

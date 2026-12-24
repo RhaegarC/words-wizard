@@ -281,10 +281,6 @@ describe("collection and selection", () => {
     const oid = "b-select-ok"
     const created = await createBuddyProfile(oid)
     setBuddyFed(oid, "alex", 2_000, NOW)
-    worker.query(
-      `UPDATE profiles SET frozen_days = 3, last_wake_at = NULL WHERE user_id = '${oid}'`,
-    )
-
     const response = await select(oid, { avatarId: "cody" })
     expect(response.status).toBe(200)
     const me = (await response.json()) as MeResponse
@@ -294,9 +290,7 @@ describe("collection and selection", () => {
       characterName: "Hero",
       xp: 0,
       buddyFedXp: 0,
-      frozenDays: 0,
     })
-    expect(me.profile?.lastWakeAt).toEqual(expect.any(Number))
     expect(me.profile?.buddies.map((row) => row.avatarId)).toEqual([
       "alex",
       "cody",

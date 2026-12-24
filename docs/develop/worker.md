@@ -259,9 +259,8 @@ input to stage/progress) and `buddies` (all rows); `profiles.avatar` is the curr
 - `POST /v1/me/buddy/select` — body `{ avatarId }` only. Requires the current buddy to be
   Legendary, an existing avatar id from `avatars`, and no existing buddy row for that avatar
   (422 otherwise). Inserts the new row (`fed_xp = 0`, `name = NULL`, `created_at = now`), switches
-  `profiles.avatar` and `character_name` to the built-in avatar name, clears `frozen_days` and sets
-  `last_wake_at = now` so the new buddy starts awake with a fresh dormancy clock, and returns the
-  updated `/v1/me` shape.
+  `profiles.avatar` to the built-in avatar name (feature 78 removed the old frozen-day/wake
+  updates), and returns the updated `/v1/me` shape.
 - `PATCH /v1/me/profile` accepts only `currentTopicId`, `locale` and (feature 76) `nickname`;
   `characterName`/`avatar` are unknown fields. Initial profile creation still sets the first buddy
   and also inserts its `buddies` row; deleting the user cascades the buddy rows.
@@ -423,8 +422,11 @@ day.
   server profile commit; the server validator refuses them (`profile-value-invalid`) if a stale
   client sends them. The client `ProfileCommit` no longer constructs them. The server is the only
   writer of the streak columns.
-- **Care Tokens:** `spendOnFreeze` changes `frozenDays` and the token counters only; it no longer
-  touches the streak. Quick wake is unchanged.
+- **Care Tokens (feature 78):** removed together with freeze/quick-wake, `/v1/me/care`, dormancy
+  and the four care profile columns; migration `0014_remove_care_tokens` rebuilds `profiles`
+  without `last_wake_at`, `frozen_days`, `care_tokens` and `sessions_since_last_token` while
+  preserving all other columns/data. Session commits now reject stale care fields alongside the
+  removed streak fields. Legacy import still accepts old care/wake fields and ignores them.
 - **Badges:** `MEDAL_DEFINITIONS` has 18 medals; the streak category uses six ordered tiers
   (`week1`/`week2`/`month1`/`month3`/`month6`/`year1`) at 7/14/30/90/180/365 best-streak days, and
   the old three streak medals/copy are removed.

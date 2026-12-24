@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import { METRIC_NAMES } from "../../shared/metrics"
 import {
   MAX_BODY_BYTES,
-  parseCareEvent,
   parseCreateProfile,
   parseJsonBody,
   parseMetricEvent,
@@ -12,7 +11,7 @@ import {
 } from "../profileInput"
 
 /**
- * Unit tier: the request body rules the profile, metric, and care routes
+ * Unit tier: the request body rules the profile and metric routes
  * apply before any database call. Every boundary is asserted at the value and
  * one step past it, and an unknown field is a rejection rather than a silent
  * ignore, because a body carrying `oid` must never look accepted.
@@ -387,36 +386,6 @@ describe("parseMetricEvent", () => {
         eventId: "evt-1",
         userId: "someone-else",
       }),
-    ).toMatchObject({ ok: false, issues: ["unknown-field"] })
-  })
-})
-
-describe("parseCareEvent", () => {
-  it("accepts the two care actions", () => {
-    for (const action of ["freeze", "quickWake"]) {
-      expect(parseCareEvent({ action, eventId: "evt-1" })).toEqual({
-        ok: true,
-        value: { action, eventId: "evt-1" },
-      })
-    }
-  })
-
-  it("rejects any other action", () => {
-    for (const action of ["wake", "", 42, null]) {
-      expect(parseCareEvent({ action, eventId: "evt-1" })).toMatchObject({
-        ok: false,
-        issues: ["care-action-invalid"],
-      })
-    }
-  })
-
-  it("requires an event id and rejects an extra field", () => {
-    expect(parseCareEvent({ action: "freeze" })).toMatchObject({
-      ok: false,
-      issues: ["event-id-invalid"],
-    })
-    expect(
-      parseCareEvent({ action: "freeze", eventId: "evt-1", oid: "other" }),
     ).toMatchObject({ ok: false, issues: ["unknown-field"] })
   })
 })
