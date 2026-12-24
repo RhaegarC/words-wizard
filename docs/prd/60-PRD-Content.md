@@ -143,10 +143,17 @@ Pack {
   stale cache detectable, and a content correction needs no app rebuild.
 - **Authoring:** teachers and admins author and review content through the admin portal against
   the Cambridge allowlist; reviewed rows are stored in D1. Feature 61 adds bulk word import on
-  **New topic**: a pasted list is parsed into up to 200 new headwords, saved with empty fillable
-  fields in a **draft** topic and split into packs of the chosen size (5–20, default 5). When the
-  paste contains a newline, comma, semicolon or `/`, only those separate headwords and spaces stay
-  inside phrases; with none, words still split on whitespace. Typed casing is preserved. The admin
+  **New topic**: a pasted list is parsed into up to 200 accepted headwords (new and existing,
+  deduplicated in first-appearance order) and split into packs of the chosen size (5–20, default
+  5) in a **draft** topic. When the paste contains a newline, comma, semicolon or `/`, only those
+  separate headwords and spaces stay inside phrases; with none, words still split on whitespace.
+  Typed casing is preserved and matching is case/space-insensitive. Feature 82 changes the
+  existing-headword rule: headwords already in the library (live, archived or draft) are no longer
+  skipped. They are included in the new topic by reusing their shared `words` row and adding only
+  their `pack_words` membership in the new packs, with no duplicate row and no change to their
+  content or other topics; new headwords create empty draft rows (`level = 1`, fillable fields
+  `NULL`). Input duplicates and invalid tokens remain excluded, and the 200-headword cap counts
+  all accepted imported headwords, new and existing. The admin
   downloads a statements-only `UPDATE words` SQL script with only the missing fields (no comments
   or blank lines; empty when every word is complete), fills it and runs it directly against D1,
   then presses **Active** in

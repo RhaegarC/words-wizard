@@ -32,9 +32,10 @@ export interface ImportPackPreview {
 }
 
 export interface WordImportPreview {
-  /** New headwords in first-appearance order, capped at 200. */
+  /** All accepted headwords (new and existing) in first-appearance order, capped at 200. */
   words: string[]
-  skippedExisting: string[]
+  /** Accepted headwords that already exist in the library and will be reused. */
+  linkedExisting: string[]
   duplicateInput: string[]
   invalidTokens: string[]
   overflow: string[]
@@ -80,7 +81,7 @@ function previewFromTokens(
   const existing = normaliseExisting(existingHeadwords)
   const seen = new Set<string>()
   const words: string[] = []
-  const skippedExisting: string[] = []
+  const linkedExisting: string[] = []
   const duplicateInput: string[] = []
   const invalidTokens: string[] = []
   const overflow: string[] = []
@@ -104,22 +105,18 @@ function previewFromTokens(
 
     seen.add(key)
 
-    if (existing.has(key)) {
-      skippedExisting.push(token)
-      continue
-    }
-
     if (words.length >= WORD_IMPORT_MAX_WORDS) {
       overflow.push(token)
       continue
     }
 
     words.push(token)
+    if (existing.has(key)) linkedExisting.push(token)
   }
 
   return {
     words,
-    skippedExisting,
+    linkedExisting,
     duplicateInput,
     invalidTokens,
     overflow,
@@ -270,6 +267,10 @@ export interface DraftActivationInput {
   topicId: string
   packs: readonly { id: string; wordIds: readonly string[] }[]
   words: readonly ImportWordFields[]
+  /** Reused existing words already complete under live content rules. */
+  exemptWordIds?: ReadonlySet<string>
+  /** Archived shared words cannot be activated into a live topic. */
+  archivedWordIds?: ReadonlySet<string>
 }
 
 function parseExamples(
@@ -389,6 +390,18 @@ export function activationIssues(input: DraftActivationInput): ContentIssue[] {
   }
 
   for (const word of input.words) {
+    if (input.archivedWordIds?.has(word.id)) {
+      add(
+        "word-archived",
+        "words",
+        word.id,
+        `Word "${word.id}" is archived and cannot be activated in a topic.`,
+      )
+      continue
+    }
+
+    if (input.exemptWordIds?.has(word.id)) continue
+
     for (const field of [
       ["text", word.text],
       ["phonetic", word.phonetic],

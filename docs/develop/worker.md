@@ -546,9 +546,15 @@ workflow.
   block active saves.
 - **Admin draft routes:** `POST /v1/admin/topics` creates a draft topic and accepts optional
   `words` headwords plus optional `packSize` (integer 5–20, default 5; invalid values reject with
-  `422`) — parse/dedupe rules, up to 200 new headwords, packs in the chosen size (5–20) with
-  numbered titles, empty draft words and ordered membership — in one batch without bumping
-  `content_version`. Existing topic, pack, word,
+  `422`) — parse/dedupe rules, up to 200 accepted headwords (new + existing; invalid tokens or
+  overflow reject with `422`, duplicate input tokens are skipped), packs in the chosen size
+  (5–20) with numbered titles and ordered membership — in one batch without bumping
+  `content_version`. For each imported headword the Worker resolves `headwordKey` against all
+  `words` rows: an existing headword (live, archived or draft) reuses its word id and inserts only
+  the new `pack_words` membership, leaving the shared word row and its other topics untouched;
+  a new headword creates an empty draft `words` row (level 1, fillable fields NULL). The response
+  keeps the creation shape: `words` lists newly created draft rows and `skipped` lists duplicate
+  input tokens. Existing topic, pack, word,
   membership and ordering routes operate on draft rows too; edits to draft topics skip full live
   validation and the version bump. `GET /v1/admin/content` includes drafts with `status`; the
   portal filters draft-only words out of the Words library. Feature 61 adds
@@ -556,9 +562,10 @@ workflow.
   non-empty pack; 422 per-word/field issues on failure; 409 if active; on success sets status
   `active` and bumps `content_version` once in one batch),
   `POST /v1/admin/topics/:id/discard` (deletes the draft topic/packs/membership and draft-only
-  words, keeps shared words, no version bump), and `GET /v1/admin/topics/:id/words-update.sql`
+  words, keeps shared/reused existing and archived words and their other memberships, no version
+  bump), and `GET /v1/admin/topics/:id/words-update.sql`
   (authenticated `application/sql` attachment, no-store).
-- **UPDATE script:** one `UPDATE words SET <missing fillable columns>, updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = '<wordId>';` per incomplete draft word, statements only — no comments, labels or blank lines; an empty file when every draft word is complete. Text/emoji missing values are `''`, `examples`/`tags` are `'[]'` (valid JSON for the CHECK constraints), `level` is omitted (default 1); complete columns/words are omitted and no status/version is changed.
+- **UPDATE script:** one `UPDATE words SET <missing fillable columns>, updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = '<wordId>';` per incomplete draft word created by the draft, statements only — no comments, labels or blank lines; an empty file when every draft word is complete. Reused existing/archived words are never scripted, and reused existing words are exempt from the draft-only completeness checks at activation (archived reused words reject with `word-archived`). Text/emoji missing values are `''`, `examples`/`tags` are `'[]'` (valid JSON for the CHECK constraints), `level` is omitted (default 1); complete columns/words are omitted and no status/version is changed.
 - **Active validation:** requires non-empty text fields, at least one example with non-empty
   `en`/`zh`, one non-empty `emoji`, level 1–3, valid tags JSON array (empty allowed), `image`
   optional, at least one pack and every pack non-empty. Editorial warnings are returned but do not
@@ -583,7 +590,7 @@ The role comes from the **verified token's** `roles` claim (`admin` > `teacher` 
 |---|---|---|
 | `GET /v1/admin/access` | teacher, admin | `{ role }` for the signed-in caller |
 | `GET /v1/admin/content` | teacher, admin | one content snapshot (see below) |
-| `POST /v1/admin/topics` | teacher, admin | create a **draft** topic (optional imported `words`, optional `packSize` 5–20 default 5; max 200 new headwords); the id is derived (`201`) |
+| `POST /v1/admin/topics` | teacher, admin | create a **draft** topic (optional imported `words`, optional `packSize` 5–20 default 5; max 200 accepted headwords, existing reused by shared row); the id is derived (`201`) |
 | `PATCH /v1/admin/topics/:id` | teacher, admin | edit bilingual title, icon, descriptions (draft edits skip the version bump) |
 | `POST /v1/admin/topics/:id/archive` · `/restore` | teacher, admin | flip `archived_at` (active topics only) |
 | `GET /v1/admin/topics/:id/words-update.sql` | teacher, admin | download the statements-only draft UPDATE script (`application/sql`, attachment, no-store) |

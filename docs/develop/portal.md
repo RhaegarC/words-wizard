@@ -146,14 +146,17 @@ archived` means the row must be restored first. A `422` lists the validator's fi
 form and keeps the entered values. A successful save refetches the snapshot, so counts and order
 are never stale; editorial warnings are mentioned in the success notice.
 
-**Draft topics (features 61/63).** New topic always creates a draft (`topics.status = 'draft'`):
+**Draft topics (features 61/63/82).** New topic always creates a draft (`topics.status = 'draft'`):
 the form shows the optional Import words textarea plus a **Words per pack** number input (default
 5, whole numbers 5–20; invalid values show an inline error and block Create while import words
-are entered; not persisted), parses on paste into a preview (new headwords in order with Remove,
-skipped existing/duplicate words, invalid tokens, 200-word cap overflow, and packs split by the
-chosen size with numbered bilingual titles), and on confirm sends optional `words` and `packSize`
-to create the draft topic, packs in that size, empty draft word rows (level 1, fillable fields
-NULL) and ordered membership atomically without a content-version change. Draft topics appear in
+are entered; not persisted), parses on paste into a preview (all accepted new and existing
+headwords in order with Remove and existing/shared labels, repeated input tokens, invalid tokens,
+200-word cap overflow counting all accepted words, and packs split by the chosen size with
+numbered bilingual titles), and on confirm sends optional `words` and `packSize` to create the
+draft topic, packs in that size, empty draft word rows for new headwords (level 1, fillable
+fields NULL) and ordered membership for every accepted word — existing headwords reuse their
+shared word row and receive membership only — atomically without a content-version change. Draft
+topics appear in
 `GET /v1/admin/content` with `status: 'draft'` and a Draft chip; the snapshot's words include draft
 rows, but the portal filters draft-only words out of the Words library/counts and edits them
 through the draft topic's packs and Word editor. Draft saves use the same forms/API but skip

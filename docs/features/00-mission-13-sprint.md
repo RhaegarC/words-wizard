@@ -103,7 +103,7 @@ imports include existing shared words in the new topic.
       Use effects with the agreed week/egg/streak rules, active-boost display on Home and
       Shop/Warehouse, duplicate buddy instances and grouped My Buddy counts with the old free
       picker removed.
-- [ ] New-topic import includes existing headwords by reusing shared word rows and adding new
+- [x] New-topic import includes existing headwords by reusing shared word rows and adding new
       topic pack memberships (no duplicate rows/content edits), with the 200-headword total cap,
       pack preview/lifecycle preservation and a 100-word/20-existing example producing 20 packs.
 - [ ] Each feature has tests in its tier, migrations apply cleanly on fresh and existing
@@ -121,7 +121,7 @@ Mission 12 ends at feature 76, so Mission 13 claims **77 onwards**.
 | 79 | [Coin Cent](79-coin-cent.md) — integer-cent storage with decimal coin API/UI and migration ×100 | Specced | 59–60, 72 |
 | 80 | [Shop inventory](80-shop-inventory.md) — show remaining stock on child Shop cards | Specced | 72, 79 |
 | 81 | [System Items](81-system-items.md) — Double XP, Double Coins, per-buddy eggs, Streak Freeze; admin config, Use effects, duplicate buddy instances | Specced | 10, 14, 40, 50, 57, 59–60, 72–73, 76, 78–80 |
-| 82 | [Import existing words](82-import-existing-words.md) — include existing headwords in new-topic import by reusing shared word rows and pack memberships | Specced | 30–31, 61, 63, 68 |
+| 82 | [Import existing words](82-import-existing-words.md) — include existing headwords in new-topic import by reusing shared word rows and pack memberships | In review | 30–31, 61, 63, 68 |
 
 ## Sequencing caveats
 

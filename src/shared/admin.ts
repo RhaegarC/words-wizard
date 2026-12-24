@@ -22,6 +22,8 @@ export interface AdminTopic {
   status: "draft" | "active"
   /** Server milliseconds, or null while the topic is live. */
   archivedAt: number | null
+  /** Server milliseconds; lets draft-only checks recognize reused existing words. */
+  createdAt?: number
 }
 
 export interface AdminPack {
@@ -40,6 +42,8 @@ export interface AdminPack {
  */
 export interface AdminWord extends Word {
   archivedAt: number | null
+  /** Server milliseconds; lets draft-only checks recognize reused existing words. */
+  createdAt?: number
 }
 
 /** One pack's ordered word ids, `1..N`. An empty pack is an empty array. */
@@ -64,20 +68,31 @@ export interface AdminAccess {
 
 /** Feature 61: words that belong only to draft topics are hidden from Words. */
 export function draftOnlyWordIds(snapshot: AdminSnapshot): Set<string> {
-  const draftTopicIds = new Set(
+  const draftTopicsById = new Map(
     snapshot.topics
       .filter((topic) => topic.status === "draft")
-      .map((topic) => topic.id),
+      .map((topic) => [topic.id, topic]),
   )
+  const draftTopicIds = new Set(draftTopicsById.keys())
   const hidden = new Set<string>()
 
   for (const word of snapshot.words) {
     if (
-      word.topicIds.length > 0 &&
-      word.topicIds.every((topicId) => draftTopicIds.has(topicId))
+      word.archivedAt !== null ||
+      word.topicIds.length === 0 ||
+      !word.topicIds.every((topicId) => draftTopicIds.has(topicId))
     ) {
-      hidden.add(word.id)
+      continue
     }
+
+    const reusedExisting =
+      word.createdAt !== undefined &&
+      word.topicIds.every((topicId) => {
+        const topicCreatedAt = draftTopicsById.get(topicId)?.createdAt
+        return topicCreatedAt !== undefined && topicCreatedAt > word.createdAt!
+      })
+
+    if (!reusedExisting) hidden.add(word.id)
   }
 
   return hidden
