@@ -32,6 +32,18 @@ function word(
   }
 }
 
+function generatedWords(count: number, prefix: string): string[] {
+  return Array.from({ length: count }, (_, index) => {
+    let n = index
+    let suffix = ""
+    do {
+      suffix = String.fromCharCode(97 + (n % 26)) + suffix
+      n = Math.floor(n / 26) - 1
+    } while (n >= 0)
+    return `${prefix}${suffix}`
+  })
+}
+
 describe("previewWordImport", () => {
   it("splits on explicit separators and preserves typed case", () => {
     const preview = previewWordImport(
@@ -42,18 +54,18 @@ describe("previewWordImport", () => {
     expect(preview.words).toEqual(["Apple", "banana", "CHERRY"])
     expect(preview.duplicateInput).toEqual(["apple"])
     expect(preview.invalidTokens).toEqual([])
-    expect(preview.skippedExisting).toEqual([])
+    expect(preview.linkedExisting).toEqual([])
     expect(preview.overflow).toEqual([])
   })
 
-  it("reports invalid tokens and skips existing headwords case-insensitively", () => {
+  it("includes existing headwords case-insensitively and marks them as linked", () => {
     const preview = previewWordImport(
       "apple 123 banana banana? BRAVE pear",
       ["Apple", "brave"],
     )
 
-    expect(preview.words).toEqual(["banana", "pear"])
-    expect(preview.skippedExisting).toEqual(["apple", "BRAVE"])
+    expect(preview.words).toEqual(["apple", "banana", "BRAVE", "pear"])
+    expect(preview.linkedExisting).toEqual(["apple", "BRAVE"])
     expect(preview.invalidTokens).toEqual(["123", "banana?"])
   })
 
@@ -90,8 +102,8 @@ describe("previewWordImport", () => {
       ["New Zealand"],
     )
 
-    expect(preview.words).toEqual([])
-    expect(preview.skippedExisting).toEqual(["new zealand"])
+    expect(preview.words).toEqual(["new zealand"])
+    expect(preview.linkedExisting).toEqual(["new zealand"])
     expect(preview.duplicateInput).toEqual(["New Zealand"])
   })
 
@@ -108,7 +120,7 @@ describe("previewWordImport", () => {
     ])
   })
 
-  it("caps new words at 200 without counting skipped/invalid/duplicate tokens", () => {
+  it("caps accepted words at 200 including existing headwords", () => {
     const letters = Array.from({ length: WORD_IMPORT_MAX_WORDS + 3 }, (_, i) => {
       let n = i
       let s = ""
@@ -124,8 +136,9 @@ describe("previewWordImport", () => {
     const preview = previewWordImport(input, ["existing"])
 
     expect(preview.words).toHaveLength(200)
-    expect(preview.overflow).toEqual(letters.slice(200))
-    expect(preview.skippedExisting).toEqual(["existing"])
+    expect(preview.words[0]).toBe("existing")
+    expect(preview.overflow).toEqual(letters.slice(199))
+    expect(preview.linkedExisting).toEqual(["existing"])
     expect(preview.duplicateInput).toEqual(["existing"])
     expect(preview.invalidTokens).toEqual(["123"])
   })
@@ -136,9 +149,32 @@ describe("previewWordImport", () => {
       ["apple"],
     )
 
-    expect(preview.words).toEqual(["banana", "carrot"])
-    expect(preview.skippedExisting).toEqual(["Apple"])
+    expect(preview.words).toEqual(["Apple", "banana", "carrot"])
+    expect(preview.linkedExisting).toEqual(["Apple"])
     expect(preview.duplicateInput).toEqual(["apple"])
+  })
+
+  it("builds all packs from 100 accepted words including 20 existing ones", () => {
+    const existing = generatedWords(20, "old")
+    const fresh = generatedWords(80, "fresh")
+    const tokens = [...fresh.slice(0, 25), ...existing, ...fresh.slice(25)]
+    const preview = previewWordImportTokens(tokens, existing, 5)
+
+    expect(preview.words).toEqual(tokens)
+    expect(preview.linkedExisting).toEqual(existing)
+    expect(preview.packs).toHaveLength(20)
+    expect(preview.packs.every((pack) => pack.words.length === 5)).toBe(true)
+    expect(preview.packs.flatMap((pack) => pack.words)).toEqual(tokens)
+
+    const wider = previewWordImportTokens(tokens, existing, 10)
+    expect(wider.packs).toHaveLength(10)
+    expect(wider.packs.every((pack) => pack.words.length === 10)).toBe(true)
+
+    const removed = tokens.filter((word) => word !== existing[3])
+    const afterRemove = previewWordImportTokens(removed, existing, 5)
+    expect(afterRemove.words).toEqual(removed)
+    expect(afterRemove.linkedExisting).toHaveLength(19)
+    expect(afterRemove.packs.flatMap((pack) => pack.words)).toEqual(removed)
   })
 
   it("uses the chosen pack size for preview packs", () => {
@@ -326,6 +362,28 @@ describe("activationIssues", () => {
 
     expect(emptyJson).toContain("word-no-examples")
     expect(emptyJson).not.toContain("word-invalid-tags")
+  })
+
+  it("exempts reused complete words and rejects archived words at activation", () => {
+    const completeWithoutEmoji = word({ emoji: null })
+
+    expect(
+      activationIssues({
+        topicId: "t1",
+        packs: [pack],
+        words: [completeWithoutEmoji],
+        exemptWordIds: new Set(["w-apple"]),
+      }),
+    ).toEqual([])
+
+    expect(
+      activationIssues({
+        topicId: "t1",
+        packs: [pack],
+        words: [word()],
+        archivedWordIds: new Set(["w-apple"]),
+      }).map((issue) => issue.code),
+    ).toEqual(["word-archived"])
   })
 
   it("rejects an invalid level and duplicate words within a topic", () => {

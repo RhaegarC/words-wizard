@@ -1,6 +1,6 @@
 # Feature 82 — Import existing words into new topics
 
-> Priority: Medium · Mission 13 · **Status: Specced**
+> Priority: Medium · Mission 13 · **Status: In review**
 > Depends on: 30–31 (word library and pack membership), 61 (draft topics/word import), 63
 > (200-word cap and pack-size preview), 68 (headword/phrase parsing and normalisation).
 > Blocks: none.
@@ -94,22 +94,22 @@ editing an existing word continues to update every topic that uses it.
 
 ## Acceptance criteria
 
-- [ ] New-topic import preview no longer skips existing headwords: all valid unique imported
+- [x] New-topic import preview no longer skips existing headwords: all valid unique imported
       headwords (new and existing, matched case/space-insensitively) appear in `words` and in the
       pack preview; existing ones are marked/countable as reused; input duplicates and invalid
       tokens remain skipped; the 200-word cap counts all accepted imported headwords.
-- [ ] Importing 100 words containing 20 existing headwords at pack size 5 previews **20 packs**
+- [x] Importing 100 words containing 20 existing headwords at pack size 5 previews **20 packs**
       with **100 words**; changing pack size rebuilds packs from all 100 words with the existing
       5–20 range/last-pack rules.
-- [ ] Creating the draft topic stores **20 packs and 100 `pack_words` memberships**: 80 new draft
+- [x] Creating the draft topic stores **20 packs and 100 `pack_words` memberships**: 80 new draft
       word rows are created and 20 existing word ids are reused, with no duplicate `words` rows
       (including the global headword uniqueness and shared-content preservation). The 200-word
       boundary and invalid/overflow rejection still hold.
-- [ ] Existing reused words stay in their library/live/archived state (not draft-only) and are
+- [x] Existing reused words stay in their library/live/archived state (not draft-only) and are
       unchanged; new draft-only words remain hidden from the library until activation. Draft
       editing, update script, **Active** validation and **Discard draft** preserve reused
       existing words and their memberships in other topics.
-- [ ] Each imported headword appears once in the new topic with the existing one-live-pack-per-
+- [x] Each imported headword appears once in the new topic with the existing one-live-pack-per-
       topic/shared-across-topics rules intact; portal preview copy/UI reflects linked existing
       words and docs/tests are updated with no schema migration.
 
@@ -132,6 +132,23 @@ editing an existing word continues to update every topic that uses it.
   words, pack preview counts and labels; `docs/Portal.md`, `docs/develop/portal.md`,
   `docs/develop/worker.md`, PRD 60 and Mission 13 sprint/feature docs updated; existing import
   and activation tests stay green.
+
+## Verification
+
+- `cd src && pnpm typecheck` — passed.
+- `cd src && pnpm exec vitest run shared/test page/test portal/test worker/test/adminWrite.test.ts worker/test/adminContent.test.ts`
+  — 104 files / 1149 tests passed, including preview inclusion/linked labels, 100-word/20-existing
+  20-pack preview, 200-headword cap boundary, existing-word removal rebuild, `draftOnlyWordIds`
+  reused/archived behavior and activation exemptions.
+- `cd src && pnpm exec vitest run worker/test/adminDrafts.test.ts` — 15 host tests passed,
+  including 100 words with 20 existing creating 20 packs / 100 memberships / 80 new rows and
+  reusing 20 ids, 200/201 boundary, no duplicate rows or shared content changes, archived/draft
+  existing reuse, draft membership edit, archived activation rejection, no-pack shared word
+  preservation on discard, emoji-less shared word activation/script exclusion and existing
+  draft lifecycle/auth tests.
+- `cd src && pnpm exec vitest run worker/test/admin.test.ts` — 50 host tests passed
+  (admin content snapshot, membership and existing admin write behavior unchanged).
+- `cd src && pnpm build && pnpm build:portal && pnpm check:dist` — passed.
 
 ## Documentation impact
 
