@@ -7,7 +7,6 @@ import { METRIC_NAMES } from "../metrics"
 import { validateSessionPayload } from "../sessionPayload"
 import {
   applyAttempt,
-  applyCareTokenGrant,
   awardXp,
   buildSessionCommit,
   deriveStage,
@@ -51,10 +50,6 @@ function makeProfile(
     coins: 0,
     createdAt: NOW - 60 * DAY,
     lastPracticeAt: NOW - DAY,
-    lastWakeAt: null,
-    frozenDays: 2,
-    careTokens: 0,
-    sessionsSinceLastToken: 4,
     completedSessions: 7,
     streakCount: 2,
     bestStreak: 5,
@@ -348,71 +343,6 @@ describe("stageProgress", () => {
   })
 })
 
-describe("applyCareTokenGrant", () => {
-  it("counts sessions 1–4 without granting a token", () => {
-    for (let sessions = 0; sessions < 4; sessions += 1) {
-      expect(
-        applyCareTokenGrant({
-          careTokens: 0,
-          sessionsSinceLastToken: sessions,
-        }),
-      ).toEqual({
-        careTokens: 0,
-        sessionsSinceLastToken: sessions + 1,
-      })
-    }
-  })
-
-  it("grants a token on the fifth session and resets the counter", () => {
-    expect(
-      applyCareTokenGrant({ careTokens: 1, sessionsSinceLastToken: 4 }),
-    ).toEqual({ careTokens: 2, sessionsSinceLastToken: 0 })
-  })
-
-  it("holds the counter at five while tokens are capped", () => {
-    expect(
-      applyCareTokenGrant({
-        careTokens: config.careTokens.cap,
-        sessionsSinceLastToken: 4,
-      }),
-    ).toEqual({
-      careTokens: config.careTokens.cap,
-      sessionsSinceLastToken: 5,
-    })
-
-    expect(
-      applyCareTokenGrant({
-        careTokens: config.careTokens.cap,
-        sessionsSinceLastToken: 5,
-      }),
-    ).toEqual({
-      careTokens: config.careTokens.cap,
-      sessionsSinceLastToken: 5,
-    })
-  })
-
-  it("grants on the next session after a token is spent", () => {
-    expect(
-      applyCareTokenGrant({
-        careTokens: config.careTokens.cap - 1,
-        sessionsSinceLastToken: 5,
-      }),
-    ).toEqual({
-      careTokens: config.careTokens.cap,
-      sessionsSinceLastToken: 0,
-    })
-  })
-
-  it("never exceeds the cap", () => {
-    expect(
-      applyCareTokenGrant({
-        careTokens: config.careTokens.cap,
-        sessionsSinceLastToken: 4,
-      }).careTokens,
-    ).toBe(config.careTokens.cap)
-  })
-})
-
 describe("buildSessionCommit", () => {
   it("writes the UTC+8 day on daily session rows and the local day on other kinds", () => {
     const daily = buildSessionCommit(makeResult([], 0, "daily"), makeProfile(), [], NOW)
@@ -460,8 +390,6 @@ describe("buildSessionCommit", () => {
       stageBefore: "egg",
       stageAfter: "egg",
       streakCount: 2,
-      careTokens: 1,
-      sessionsSinceLastToken: 0,
     })
     expect(summary.progress.stage).toBe("egg")
     expect(payload.profile.xp).toBe(52)
@@ -711,7 +639,7 @@ describe("buildSessionCommit", () => {
     expect(payload.metrics[METRIC_NAMES.wordMastered]).toBeUndefined()
   })
 
-  it("patches the profile, care tokens, and metrics, omitting the server-owned streak", () => {
+  it("patches the profile and metrics, omitting server-owned counters", () => {
     const result = makeResult(
       [makeWord("w-bag", [makeAttempt({ xp: 2 })])],
       2,
@@ -726,14 +654,14 @@ describe("buildSessionCommit", () => {
     expect(payload.profile).toMatchObject({
       xp: 52,
       lastPracticeAt: NOW,
-      frozenDays: 0,
       completedSessions: 8,
-      careTokens: 1,
-      sessionsSinceLastToken: 0,
     })
     expect(payload.profile).not.toHaveProperty("streakCount")
     expect(payload.profile).not.toHaveProperty("bestStreak")
     expect(payload.profile).not.toHaveProperty("lastStreakDate")
+    expect(payload.profile).not.toHaveProperty("careTokens")
+    expect(payload.profile).not.toHaveProperty("frozenDays")
+    expect(payload.profile).not.toHaveProperty("sessionsSinceLastToken")
     expect(payload.profile.lastMonthlyReviewAt).toBeUndefined()
     expect(payload.metrics).toMatchObject({
       [METRIC_NAMES.sessionCompleted]: 1,
@@ -771,30 +699,6 @@ describe("buildSessionCommit", () => {
 
     // 280 + 5 = 285: juvenile → juvenile.
     expect(payload.metrics[METRIC_NAMES.stageUp]).toBeUndefined()
-  })
-
-  it("records a revival when a sleeping character completes a session", () => {
-    const result = makeResult([], 0)
-    const { payload } = buildSessionCommit(
-      result,
-      makeProfile({ lastPracticeAt: NOW - 8 * DAY, frozenDays: 0 }),
-      [],
-      NOW,
-    )
-
-    expect(payload.metrics[METRIC_NAMES.revivalSession]).toBe(1)
-  })
-
-  it("records no revival for an awake character", () => {
-    const result = makeResult([], 0)
-    const { payload } = buildSessionCommit(
-      result,
-      makeProfile({ lastPracticeAt: NOW - DAY, frozenDays: 0 }),
-      [],
-      NOW,
-    )
-
-    expect(payload.metrics[METRIC_NAMES.revivalSession]).toBeUndefined()
   })
 
   it("marks a monthly review as completed", () => {
@@ -970,5 +874,49 @@ describe("monthly review commit", () => {
     const { summary } = buildSessionCommit(result, makeProfile(), [], NOW)
 
     expect(summary.review).toBeNull()
+  })
+})
+
+describe("Double XP (feature 81)", () => {
+  it("doubles total XP, wallet, metrics and summary inside the window", () => {
+    const result = makeResult(
+      [makeWord("w-bag", [makeAttempt({ wordId: "w-bag", xp: 2 })])],
+      2,
+      "daily",
+    )
+    const profile = makeProfile({
+      xp: 45,
+      doubleXpFrom: NOW - 1_000,
+      doubleXpUntil: NOW + DAY,
+    })
+    const { payload, summary } = buildSessionCommit(
+      result,
+      profile,
+      [],
+      NOW,
+    )
+
+    // 2 answer + 5 completion = 7, doubled to 14.
+    expect(payload.xpEarned).toBe(14)
+    expect(payload.profile.xp).toBe(59)
+    expect(payload.metrics[METRIC_NAMES.xpEarned]).toBe(14)
+    expect(summary.xpEarned).toBe(14)
+  })
+
+  it("does not double at or after the window end or before its start", () => {
+    const result = makeResult([], 0)
+    for (const profile of [
+      makeProfile({
+        doubleXpFrom: NOW - DAY,
+        doubleXpUntil: NOW,
+      }),
+      makeProfile({
+        doubleXpFrom: NOW + 1,
+        doubleXpUntil: NOW + DAY,
+      }),
+    ]) {
+      const { payload } = buildSessionCommit(result, profile, [], NOW)
+      expect(payload.xpEarned).toBe(5)
+    }
   })
 })

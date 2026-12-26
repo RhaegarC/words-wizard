@@ -196,10 +196,6 @@ export const profiles = sqliteTable(
     xp: integer("xp").notNull(),
     createdAt: integer("created_at").notNull(),
     lastPracticeAt: integer("last_practice_at").notNull(),
-    lastWakeAt: integer("last_wake_at"),
-    frozenDays: integer("frozen_days").notNull(),
-    careTokens: integer("care_tokens").notNull(),
-    sessionsSinceLastToken: integer("sessions_since_last_token").notNull(),
     completedSessions: integer("completed_sessions").notNull(),
     /** Feature 60: current daily-task streak and its UTC+8 complete day. */
     dailyStreakCount: integer("daily_streak_count").notNull().default(0),
@@ -213,24 +209,40 @@ export const profiles = sqliteTable(
       .default("user"),
     /** R2 key of the uploaded photo; null until one exists. */
     userAvatarKey: text("user_avatar_key"),
-    /** Feature 72: separate classroom-reward coins, never the XP wallet. */
-    coins: integer("coins").notNull().default(0),
+    /** Feature 72/79: separate classroom-reward coin balance stored as integer cents. */
+    coinCents: integer("coin_cents").notNull().default(0),
+    /** Feature 81: current buddy instance (duplicates may share an avatar). */
+    currentBuddyId: text("current_buddy_id"),
+    /** Feature 81: active boost windows in UTC epoch ms. */
+    doubleXpFrom: integer("double_xp_from"),
+    doubleXpUntil: integer("double_xp_until"),
+    doubleCoinFrom: integer("double_coin_from"),
+    doubleCoinUntil: integer("double_coin_until"),
+    /** Feature 81: pre-break streak count retained for a same-day freeze. */
+    dailyRepairCount: integer("daily_repair_count"),
+    dailyRepairDay: text("daily_repair_day"),
   },
   (table) => [
     check("profiles_locale", sql`${table.locale} IN ('en', 'zh')`),
     check("profiles_role", sql`${table.role} IN ('user', 'teacher', 'admin')`),
-    check("profiles_coins", sql`${table.coins} >= 0`),
+    check("profiles_coin_cents", sql`${table.coinCents} >= 0`),
     check("profiles_nickname", sql`length(trim(${table.nickname})) > 0`),
+    check(
+      "profiles_daily_repair_count",
+      sql`${table.dailyRepairCount} IS NULL OR ${table.dailyRepairCount} >= 0`,
+    ),
   ],
 )
 
 /**
- * Feature 57: every buddy the child has started. The current buddy is
- * `profiles.avatar`; a null name means the avatar's built-in name.
+ * Feature 57/81: every buddy instance the child has started. The current
+ * instance is `profiles.current_buddy_id`; duplicates of one avatar are
+ * allowed for buddy eggs.
  */
 export const buddies = sqliteTable(
   "buddies",
   {
+    id: text("id").primaryKey(),
     userId: text("user_id")
       .notNull()
       .references(() => users.oid, { onDelete: "cascade" }),
@@ -241,8 +253,8 @@ export const buddies = sqliteTable(
     legendaryAt: integer("legendary_at"),
   },
   (table) => [
-    primaryKey({ columns: [table.userId, table.avatarId] }),
     check("buddies_fed_xp", sql`${table.fedXp} >= 0`),
+    index("buddies_user").on(table.userId),
   ],
 )
 
@@ -495,12 +507,12 @@ export const coinAwards = sqliteTable(
       .notNull()
       .references(() => users.oid, { onDelete: "cascade" }),
     day: text("day").notNull(),
-    amount: integer("amount").notNull().default(1),
+    amountCents: integer("amount_cents").notNull(),
     awardedAt: integer("awarded_at").notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.userId, table.day] }),
-    check("coin_award_amount", sql`${table.amount} = 1`),
+    check("coin_award_amount", sql`${table.amountCents} > 0`),
   ],
 )
 
@@ -508,21 +520,36 @@ export const shopItems = sqliteTable(
   "shop_items",
   {
     id: text("id").primaryKey(),
+    kind: text("kind", {
+      enum: ["card", "double_xp", "double_coin", "streak_freeze", "buddy_egg"],
+    })
+      .notNull()
+      .default("card"),
+    buddyAvatarId: text("buddy_avatar_id"),
     titleEn: text("title_en").notNull(),
     titleZh: text("title_zh").notNull(),
     descriptionEn: text("description_en").notNull(),
     descriptionZh: text("description_zh").notNull(),
     imageUrl: text("image_url"),
-    priceCoins: integer("price_coins").notNull(),
+    priceCents: integer("price_cents").notNull(),
     stock: integer("stock").notNull(),
     active: integer("active").notNull().default(1),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
   (table) => [
-    check("shop_items_price", sql`${table.priceCoins} >= 0`),
+    check("shop_items_price", sql`${table.priceCents} >= 0`),
     check("shop_items_stock", sql`${table.stock} >= 0`),
     check("shop_items_active", sql`${table.active} IN (0, 1)`),
+    check(
+      "shop_items_kind",
+      sql`${table.kind} IN ('card', 'double_xp', 'double_coin', 'streak_freeze', 'buddy_egg')`,
+    ),
+    check(
+      "shop_items_egg_avatar",
+      sql`(${table.kind} = 'buddy_egg' AND ${table.buddyAvatarId} IS NOT NULL) OR (${table.kind} <> 'buddy_egg' AND ${table.buddyAvatarId} IS NULL)`,
+    ),
+    uniqueIndex("shop_items_buddy_avatar").on(table.buddyAvatarId),
   ],
 )
 
@@ -537,17 +564,27 @@ export const ownedCards = sqliteTable(
     itemId: text("item_id")
       .notNull()
       .references(() => shopItems.id),
+    kind: text("kind", {
+      enum: ["card", "double_xp", "double_coin", "streak_freeze", "buddy_egg"],
+    })
+      .notNull()
+      .default("card"),
+    buddyAvatarId: text("buddy_avatar_id"),
     titleEn: text("title_en").notNull(),
     titleZh: text("title_zh").notNull(),
     descriptionEn: text("description_en").notNull(),
     descriptionZh: text("description_zh").notNull(),
     imageUrl: text("image_url"),
-    priceCoins: integer("price_coins").notNull(),
+    priceCents: integer("price_cents").notNull(),
     purchasedAt: integer("purchased_at").notNull(),
     usedAt: integer("used_at"),
   },
   (table) => [
-    check("owned_cards_price", sql`${table.priceCoins} >= 0`),
+    check("owned_cards_price", sql`${table.priceCents} >= 0`),
+    check(
+      "owned_cards_kind",
+      sql`${table.kind} IN ('card', 'double_xp', 'double_coin', 'streak_freeze', 'buddy_egg')`,
+    ),
     index("owned_cards_user").on(table.userId, table.purchasedAt),
   ],
 )

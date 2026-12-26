@@ -43,16 +43,25 @@ describe("shop item input", () => {
     })
   })
 
-  it("accepts zero price and zero stock but rejects non-integers and negatives", () => {
-    expect(
-      parseShopItemCreate({ ...ITEM, priceCoins: 0, stock: 0 }).ok,
-    ).toBe(true)
+  it("accepts decimal coin prices with up to two decimals and integer stock", () => {
+    for (const priceCoins of [0, 0.01, 1.5, 2.75, "1.50"]) {
+      expect(
+        parseShopItemCreate({ ...ITEM, priceCoins, stock: 0 }).ok,
+        String(priceCoins),
+      ).toBe(true)
+    }
 
-    for (const field of ["priceCoins", "stock"]) {
-      for (const bad of [-1, 1.5, "5", NaN, Number.MAX_SAFE_INTEGER]) {
-        const parsed = parseShopItemCreate({ ...ITEM, [field]: bad })
-        expect(parsed.ok, `${field}:${String(bad)}`).toBe(false)
-      }
+    for (const bad of [-1, 1.234, "1.234", NaN, 1_000_000.01, "abc"]) {
+      expect(
+        parseShopItemCreate({ ...ITEM, priceCoins: bad }).ok,
+        `price:${String(bad)}`,
+      ).toBe(false)
+    }
+    for (const bad of [-1, 1.5, "5", NaN]) {
+      expect(
+        parseShopItemCreate({ ...ITEM, stock: bad }).ok,
+        `stock:${String(bad)}`,
+      ).toBe(false)
     }
   })
 
@@ -89,7 +98,12 @@ describe("shop item input", () => {
       ok: false,
       issues: ["empty-patch"],
     })
+    expect(parseShopItemPatch({ priceCoins: 1.5 })).toEqual({
+      ok: true,
+      value: { priceCoins: 1.5 },
+    })
     expect(parseShopItemPatch({ priceCoins: -2 }).ok).toBe(false)
+    expect(parseShopItemPatch({ priceCoins: 1.234 }).ok).toBe(false)
     expect(parseShopItemPatch({ titleEn: " " }).ok).toBe(false)
     expect(parseShopItemPatch({ nope: 1 }).ok).toBe(false)
   })
@@ -125,6 +139,19 @@ describe("shop purchase rules", () => {
       "inactive",
     )
     expect(purchaseBlockReason(base, 9)).toBe("insufficient-coins")
+  })
+
+  it("compares fractional prices and balances in exact cents", () => {
+    const item = { ...base, priceCoins: 1.5 }
+    expect(purchaseBlockReason(item, 1.49)).toBe("insufficient-coins")
+    expect(purchaseBlockReason(item, 1.5)).toBeNull()
+    expect(purchaseBlockReason(item, 2.75)).toBeNull()
+    expect(purchaseBlockReason({ ...item, priceCoins: 0.01 }, 0.01)).toBeNull()
+    expect(purchaseBlockReason({ ...item, priceCoins: 0.01 }, 0)).toBe(
+      "insufficient-coins",
+    )
+    expect(purchaseBlockReason({ ...base, priceCoins: 0.01 }, 1_000_000.01)).toBeNull()
+    expect(purchaseBlockReason(base, 1_000_000.01)).toBeNull()
   })
 
   it("knows whether an owned card can still be used", () => {

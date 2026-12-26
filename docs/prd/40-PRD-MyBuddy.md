@@ -5,31 +5,13 @@
 
 ## 7.2 Virtual Character
 
-**Purpose:** the character grows stronger with word practice; inactivity makes it
-sleep. This is the emotional anchor of the product.
+**Purpose:** the character grows stronger with word practice and is the emotional anchor of the
+product. Feature 78 removed buddy dormancy, sleep/wake states and vitality: the buddy is always
+present and never needs waking.
 
-**Derived state (not stored):**
-
-```js
-// Day counts are local calendar days, matching the streak (§8.5).
-const daysSince = (from, now) => {
-  const a = startOfLocalDay(from);
-  const b = startOfLocalDay(now);
-  return Math.round((b - a) / 86_400_000); // Math.round absorbs DST shifts
-};
-
-const anchor = Math.max(createdAt, lastPracticeAt, lastWakeAt ?? 0);
-const effectiveDaysIdle = Math.max(0, daysSince(anchor, Date.now()) - frozenDays);
-const vitality = clamp(100 - 15 * effectiveDaysIdle, 0, 100);
-const state =
-  effectiveDaysIdle >= 7 ? 'sleeping' :
-  effectiveDaysIdle >= 4 ? 'sleepy'   : 'awake';
-const stage = stageForXp(currentBuddy.fedXp); // thresholds in config (§12)
-```
-
-Using elapsed 24-hour periods instead would make a child who practices at 23:00 and
-returns at 08:00 two days later look one day idle, while the streak counted two. Both
-use local calendar days.
+**Derived state:** the visible progression is the stage from the current buddy's fed XP with the
+unchanged thresholds (`Egg 0 → Hatchling 50 → Juvenile 300 → Adult 900 → Legendary 2000`). There
+is no stored `characterStage` or `vitality`, and no idle/sleep derivation.
 
 **Stored facts on the profile:**
 
@@ -39,10 +21,6 @@ avatar                   // the current buddy's avatar id
 xp                       // the child's unspent wallet
 createdAt
 lastPracticeAt
-lastWakeAt
-frozenDays
-careTokens
-sessionsSinceLastToken   // 0–5
 completedSessions
 dailyStreakCount         // consecutive complete daily-task days
 dailyBestStreak          // longest run ever, never decreases
@@ -55,8 +33,6 @@ locale                   // 'en' | 'zh'
 `buddies` holds one row per buddy the child has started: `(user_id, avatar_id)` key,
 legacy `name` (always null after feature 73; catalogue names are authoritative), `fed_xp`,
 `created_at` and `legendary_at`.
-
-No stored `characterStage` or `vitality`.
 
 **Growth model: XP feeds the buddy; stage is the visible growth.**
 
@@ -94,15 +70,18 @@ No stored `characterStage` or `vitality`.
 
 **Collection and selection (feature 57):**
 
-- Every Legendary buddy joins a view-only **collection** (portrait and catalogue name; archived
-  buddies already owned stay visible).
-- Once the current buddy is Legendary and an uncollected active avatar remains, **Select new
-  buddy** offers only active avatars with no buddy row for the child; archived buddies are never
-  newly selectable. Choosing one starts a fresh awake Egg buddy (`fed_xp = 0`, a new dormancy
-  clock, the catalogue name) and makes it current without changing the user profile name; the
-  previous Legendary buddy stays in the collection.
-- Collected avatars cannot be re-selected. When every active buddy is collected the collection
-  is complete; the last buddy stays current.
+- Feature 81 rebuilds `buddies` with a stable instance `id` primary key so duplicate avatars are
+  allowed, and adds `profiles.current_buddy_id` pointing at the current instance (`profiles.avatar`
+  stays as the current avatar id). Migration `0016_system_items` assigns existing rows ids and
+  points current references; feeding targets the instance by `current_buddy_id`.
+- The free **Select new buddy** picker and `POST /v1/me/buddy/select` are removed. New buddies come
+  from **Buddy Eggs** in the Prop Warehouse: buying is ungated, while **Use** requires the current
+  buddy to be Legendary and switches to a fresh Egg-stage instance (`fed_xp = 0`) of any existing
+  avatar (including archived owned targets); duplicates are allowed and previous buddies stay
+  owned.
+- My Buddy lists all owned instances grouped by avatar in catalogue order with a `×count` badge
+  when more than one is owned, including non-Legendary, current and archived-owned avatars. The
+  list is display-only; only feeding the current instance is writable.
 - Character Creation chooses an active avatar only and asks for no buddy name; Profile no
   longer edits the buddy avatar or name.
 
@@ -119,52 +98,28 @@ No stored `characterStage` or `vitality`.
 Wrong answers cost nothing. Re-mastering a demoted word does not award the +10 again;
 `Progress.masteryXpAwarded` prevents farming.
 
-**Sleep rules (computed on app open, no server job):**
+**Removed care/dormancy layer (feature 78):**
 
-- The dormancy clock is anchored at `createdAt`, `lastPracticeAt`, or `lastWakeAt`,
-  whichever is latest, minus any frozen days.
-- **Activity means completing a session.** Opening the app, browsing, or changing
-  profile changes do not reset `lastPracticeAt` or earn XP.
-- Completing a session resets `lastPracticeAt`, restores vitality, and clears `frozenDays`.
-  The daily-task streak is separate: the Worker advances it when the day's third task is saved
-  (§7.1, feature 60).
-- Day 4–5: the character shows a **sleepy** warning in-app.
-- Day 7+: the character is **asleep / hibernating** (never dead).
-- It can be revived by completing one short practice session (free) or by spending
-  1 Care Token on a quick wake.
-- No notifications; warnings are in-app only.
+- Buddy sleep/sleepy/awake states, vitality, the SleepOverlay, freeze/quick-wake actions and
+  Care Token earning/spending are removed. `POST /v1/me/care`, `config.dormancy`,
+  `config.careTokens`, `lastWakeAt`, `frozenDays`, `careTokens` and `sessionsSinceLastToken`
+  are gone; migration `0014_remove_care_tokens` drops the four profile columns.
+- Completing a session still updates `lastPracticeAt` and session accounting. No notification,
+  sleep or revival state exists.
+- Legacy Mission 1 imports may still include old care/wake fields; they are accepted and ignored.
 
-## 7.5 Care Tokens
+## 7.5 Coins and removed Care Tokens
 
-One token type, one currency, two spend options.
-
-> **Care Tokens.**
->
-> **Earning:** +1 Care Token per **5 completed sessions**. Cap: **3** held at any time.
-> `sessionsSinceLastToken` counts 0–5. If the child is at the cap, the counter holds at
-> 5 and grants the token as soon as one is spent.
->
-> **Spending (two uses, same currency):**
-> 1. **Freeze** — spend 1 while `state === 'awake' || 'sleepy'`. Covers **one day of
->    dormancy only**: `frozenDays += 1`, extending the dormancy clock by one day. It never
->    covers, extends or resets the daily-task streak (feature 60). Not usable while sleeping;
->    that is quick-wake's job.
-> 2. **Quick wake** — spend 1 while sleeping. Sets `lastWakeAt = now` and clears
->    `frozenDays`. It does **not** change `lastPracticeAt`, XP, streak, session count,
->    monthly-review clock, or `completedSessions`.
->
-> **Free revival:** completing one short practice session always revives a sleeping
-> character at no token cost. Quick wake is a convenience, not a requirement.
->
-> **Rationale:** both actions are "caring for the character." One currency, two choices,
-> no double bookkeeping. The child learns a single resource.
+Care Tokens are retired (feature 78); existing balances are discarded with no conversion. The
+classroom-reward **coin** currency, shop and Prop Warehouse are defined in
+[50 Profile](50-PRD-Profile.md#coins-and-shop-feature-72). Home's top-right stat shows coins in the
+slot previously used for Care Tokens.
 
 ## Streaks and customization (from §7.1)
 
 - **Daily-task streak (feature 60):** a streak day is a fixed **UTC+8** calendar day on which
   all three daily tasks of feature 59 are complete (new words or Random Practice, dictation and
-  timed challenge). **Strict:** there is no 7-day grace and a Care Token freeze does not cover a
-  missed streak day.
+  timed challenge). **Strict:** there is no 7-day grace and no freeze covers a missed streak day.
   - **Current streak:** consecutive complete UTC+8 days ending today, or ending yesterday while
     today is still in progress; if the most recent complete day is older, the effective current
     streak is 0. The stored count catches up at the next complete day.

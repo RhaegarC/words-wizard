@@ -61,10 +61,6 @@ function serverProfile(overrides: Partial<ServerProfile> = {}): ServerProfile {
     coins: 0,
     createdAt: NOW,
     lastPracticeAt: NOW,
-    lastWakeAt: null,
-    frozenDays: 0,
-    careTokens: 1,
-    sessionsSinceLastToken: 2,
     completedSessions: 3,
     streakCount: 4,
     bestStreak: 5,
@@ -74,6 +70,11 @@ function serverProfile(overrides: Partial<ServerProfile> = {}): ServerProfile {
     userAvatarKey: null,
     buddyFedXp: 0,
     buddies: [],
+    currentBuddyId: null,
+    doubleXpFrom: null,
+    doubleXpUntil: null,
+    doubleCoinFrom: null,
+    doubleCoinUntil: null,
     ...overrides,
   }
 }
@@ -119,9 +120,6 @@ function commitPayload(): SessionCommitPayload {
       xp: 112,
       completedSessions: 4,
       lastPracticeAt: NOW,
-      frozenDays: 0,
-      careTokens: 1,
-      sessionsSinceLastToken: 3,
     },
     progress: [
       {
@@ -309,6 +307,8 @@ describe("ApiProgressProvider", () => {
   it("reads the shop, buys a card and marks an owned card used", async () => {
     const item = {
       id: "card-gift",
+      kind: "card" as const,
+      buddyAvatarId: null,
       titleEn: "Gift",
       titleZh: "礼物",
       descriptionEn: "A gift.",
@@ -323,6 +323,8 @@ describe("ApiProgressProvider", () => {
     const card = {
       id: "owned-1",
       itemId: "card-gift",
+      kind: "card" as const,
+      buddyAvatarId: null,
       titleEn: "Gift",
       titleZh: "礼物",
       descriptionEn: "A gift.",
@@ -332,15 +334,28 @@ describe("ApiProgressProvider", () => {
       purchasedAt: NOW,
       usedAt: null,
     }
-    const before: ShopState = { coins: 10, items: [item], cards: [] }
-    const bought: ShopState = { coins: 8, items: [{ ...item, stock: 0 }], cards: [card] }
+    const beforeProfile = serverProfile({ coins: 10 })
+    const boughtProfile = serverProfile({ coins: 8 })
+    const before: ShopState = {
+      coins: 10,
+      items: [item],
+      cards: [],
+      profile: beforeProfile,
+    }
+    const bought: ShopState = {
+      coins: 8,
+      items: [{ ...item, stock: 0 }],
+      cards: [card],
+      profile: boughtProfile,
+    }
     const used: ShopState = {
       coins: 8,
       items: [{ ...item, stock: 0 }],
       cards: [{ ...card, usedAt: NOW }],
+      profile: boughtProfile,
     }
     const { client, provider } = makeProvider({
-      "GET /v1/me": () => me({ profile: serverProfile({ coins: 10 }) }),
+      "GET /v1/me": () => me({ profile: beforeProfile }),
       "GET /v1/me/shop": () => before,
       "POST /v1/me/shop/purchase": () => bought,
       "POST /v1/me/shop/cards/owned-1/use": () => used,
@@ -362,6 +377,62 @@ describe("ApiProgressProvider", () => {
       method: "POST",
     })
     await expect(provider.getShop()).resolves.toEqual(before)
+  })
+
+  it("keeps fractional coin balances and prices through the provider", async () => {
+    const item = {
+      id: "card-quarter",
+      kind: "card" as const,
+      buddyAvatarId: null,
+      titleEn: "Quarter Card",
+      titleZh: "四分之一卡片",
+      descriptionEn: "Costs 2.75 coins.",
+      descriptionZh: "需要 2.75 金币。",
+      imageUrl: null,
+      priceCoins: 2.75,
+      stock: 1,
+      active: true,
+      createdAt: NOW,
+      updatedAt: NOW,
+    }
+    const card = {
+      id: "owned-quarter",
+      itemId: "card-quarter",
+      kind: "card" as const,
+      buddyAvatarId: null,
+      titleEn: "Quarter Card",
+      titleZh: "四分之一卡片",
+      descriptionEn: "Costs 2.75 coins.",
+      descriptionZh: "需要 2.75 金币。",
+      imageUrl: null,
+      priceCoins: 2.75,
+      purchasedAt: NOW,
+      usedAt: null,
+    }
+    const before: ShopState = {
+      coins: 3.25,
+      items: [item],
+      cards: [],
+      profile: serverProfile({ coins: 3.25 }),
+    }
+    const bought: ShopState = {
+      coins: 0.5,
+      items: [{ ...item, stock: 0 }],
+      cards: [card],
+      profile: serverProfile({ coins: 0.5 }),
+    }
+    const { provider } = makeProvider({
+      "GET /v1/me": () => me({ profile: serverProfile({ coins: 3.25 }) }),
+      "GET /v1/me/shop": () => before,
+      "POST /v1/me/shop/purchase": () => bought,
+    })
+
+    await expect(provider.getProfile()).resolves.toMatchObject({ coins: 3.25 })
+    await expect(provider.getShop()).resolves.toEqual(before)
+    await expect(provider.purchaseShopItem("card-quarter")).resolves.toEqual(
+      bought,
+    )
+    await expect(provider.getProfile()).resolves.toMatchObject({ coins: 0.5 })
   })
 
   it("returns null before a profile exists", async () => {
@@ -398,10 +469,6 @@ describe("ApiProgressProvider", () => {
       coins: 0,
       createdAt: NOW,
       lastPracticeAt: NOW,
-      lastWakeAt: null,
-      frozenDays: 0,
-      careTokens: 0,
-      sessionsSinceLastToken: 0,
       completedSessions: 0,
       streakCount: 0,
       bestStreak: 0,
@@ -492,9 +559,6 @@ describe("ApiProgressProvider", () => {
       profile: {
         xp: 112,
         lastPracticeAt: NOW,
-        frozenDays: 0,
-        careTokens: 1,
-        sessionsSinceLastToken: 3,
         completedSessions: 4,
       },
       progress: [
@@ -567,25 +631,6 @@ describe("ApiProgressProvider", () => {
     expect(outbox.all()).toEqual([])
   })
 
-  it("applies care through the care route with an event id", async () => {
-    const { client, provider } = makeProvider({
-      "GET /v1/me": () => me(),
-      "POST /v1/me/care": () => ({
-        profile: serverProfile({ frozenDays: 1, careTokens: 0 }),
-      }),
-    })
-
-    await provider.getProfile()
-
-    const profile = await provider.applyCare("freeze")
-
-    expect(profile).toMatchObject({ id: "oid-1", frozenDays: 1 })
-    expect(client.request).toHaveBeenCalledWith("/v1/me/care", {
-      method: "POST",
-      body: { action: "freeze", eventId: expect.any(String) },
-    })
-  })
-
   it("feeds the buddy and replaces the snapshot profile", async () => {
     const { client, provider } = makeProvider({
       "GET /v1/me": () => me(),
@@ -601,25 +646,6 @@ describe("ApiProgressProvider", () => {
     expect(profile).toMatchObject({ id: "oid-1", xp: 600, buddyFedXp: 900 })
     expect(client.request).toHaveBeenCalledWith("/v1/me/buddy/feed", {
       method: "POST",
-    })
-  })
-
-  it("selects a new buddy with only the avatar id", async () => {
-    const { client, provider } = makeProvider({
-      "GET /v1/me": () => me(),
-      "POST /v1/me/buddy/select": () =>
-        me({
-          profile: serverProfile({ avatar: "cody", buddyFedXp: 0 }),
-        }),
-    })
-
-    await provider.getProfile()
-    const profile = await provider.selectBuddy("cody")
-
-    expect(profile).toMatchObject({ id: "oid-1", avatar: "cody", buddyFedXp: 0 })
-    expect(client.request).toHaveBeenCalledWith("/v1/me/buddy/select", {
-      method: "POST",
-      body: { avatarId: "cody" },
     })
   })
 
@@ -738,10 +764,6 @@ describe("ApiProgressProvider", () => {
       profile: {
         xp: 500,
         lastPracticeAt: NOW,
-        lastWakeAt: null,
-        frozenDays: 0,
-        careTokens: 1,
-        sessionsSinceLastToken: 2,
         completedSessions: 20,
         streakCount: 4,
         bestStreak: 5,
@@ -782,10 +804,6 @@ describe("ApiProgressProvider", () => {
         profile: {
           xp: 1,
           lastPracticeAt: NOW,
-          lastWakeAt: null,
-          frozenDays: 0,
-          careTokens: 0,
-          sessionsSinceLastToken: 0,
           completedSessions: 0,
           streakCount: 0,
           bestStreak: 0,
@@ -950,14 +968,17 @@ describe("history cache invalidation", () => {
   })
 
   it("clears the dictation list on a saved dictation", async () => {
-    const { provider } = makeProvider({
-      "POST /v1/me/dictations": () => ({
+    const { provider, client } = makeProvider({
+      "POST /v1/me/dictations": (options) => {
+        expect(options.form?.get("difficulty")).toBe("beginner")
+        return {
         id: "dictation-1",
         topicId: "topic-1",
         createdAt: NOW,
         wordCount: 1,
         photo: { contentType: "image/jpeg", bytes: 3 },
-      }),
+        }
+      },
       "GET /v1/me": () => me(),
     })
 
@@ -967,11 +988,16 @@ describe("history cache invalidation", () => {
       topicId: "topic-1",
       wordIds: ["w-1"],
       photo: new Blob(["abc"], { type: "image/jpeg" }),
+      difficulty: "beginner",
     })
 
     expect(readHistoryCache("dictations", "oid-1")).toBeNull()
     expect(readHistoryCache("challenges", "oid-1")).not.toBeNull()
     expect(readHistoryCache("dictations", "oid-2")).not.toBeNull()
+    expect(client.requestMultipart).toHaveBeenCalledWith(
+      "/v1/me/dictations",
+      expect.any(FormData),
+    )
   })
 
   it("clears the dictation list on a deleted dictation", async () => {
@@ -1160,6 +1186,7 @@ describe("feature 77 memory caches", () => {
       topicId: "topic-1",
       wordIds: ["w-1"],
       photo: new Blob(["abc"], { type: "image/jpeg" }),
+      difficulty: "beginner",
     })
     release()
     await staleRead
@@ -1230,6 +1257,7 @@ describe("feature 77 memory caches", () => {
       topicId: "topic-1",
       wordIds: ["w-1"],
       photo: new Blob(["abc"], { type: "image/jpeg" }),
+      difficulty: "beginner",
     })
     await provider.getDailyTasks()
     expect(requests).toBe(2)

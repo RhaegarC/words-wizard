@@ -61,6 +61,18 @@ outside D1 and is removed by the operator procedure.
 correct/incorrect counts, elapsed duration and start/finish timestamps. It cascades from
 `users.oid` and stores no words or typed answers.
 
+**Coin and shop facts (features 72/79):** `profiles.coin_cents`, `coin_awards.amount_cents`,
+`shop_items.price_cents` and `owned_cards.price_cents` are SQLite `INTEGER` cents (1 coin =
+100 cents); the API and UI expose decimal `coins`/`priceCoins` values with at most two decimal
+places. Migration `0015_coin_cents` converts the original integer columns ×100. The unique
+`(user_id, day)` coin award ledger records 100 cents per completed UTC+8 daily-task day
+(200 while Double Coins is active; feature 81 adds `shop_items.kind`/`buddy_avatar_id`,
+`owned_cards.kind`/`buddy_avatar_id`, profile boost windows `double_xp_from`/`double_xp_until` and
+`double_coin_from`/`double_coin_until`, streak-repair state `daily_repair_count`/`daily_repair_day`,
+`profiles.current_buddy_id`, and rebuilds `buddies` with an instance `id` primary key allowing
+duplicate avatars in migration `0016_system_items`);
+purchases deduct cents atomically and owned snapshots keep their `price_cents`.
+
 `sessions.kind` is `daily`, `monthly`, `free`, or `challenge`. `topic_exam_progress` has one row per
 `(user_id, topic_id)`: `passed_parts`, `part_count`, `content_version`, `attempts`,
 `last_attempt_at`, `completed_at` (sticky) and `updated_at`. `exam_attempts` has one row per
@@ -95,10 +107,6 @@ Profile {
   xp: number
   createdAt: number
   lastPracticeAt: number        // set to createdAt at character creation
-  lastWakeAt: number | null
-  frozenDays: number
-  careTokens: number
-  sessionsSinceLastToken: number
   completedSessions: number
   streakCount: number
   bestStreak: number
@@ -137,11 +145,11 @@ never additive:
 - **Progress** — the row with the higher status rank (`new < learning < mastered`) wins;
   equal rank breaks on higher `strength`, then earlier `nextReviewAt`, then the cloud
   row. The winner is written whole, and `masteryXpAwarded` is `incoming OR cloud`.
-- **Profile counters** — `xp`, session and streak counters, care tokens, and frozen days
-  take the larger value; `lastPracticeAt`, `lastWakeAt`, and `lastMonthlyReviewAt` take
-  the later timestamp; `lastStreakDate` takes the lexicographically later date. Identity
-  fields (`name`, `nickname`, `characterName`, `avatar`, `currentTopicId`, `locale`, `createdAt`,
-  `role`, `userAvatarKey`) are never imported.
+- **Profile counters** — `xp`, session and streak counters take the larger value;
+  `lastPracticeAt` and `lastMonthlyReviewAt` take the later timestamp; `lastStreakDate` takes
+  the lexicographically later date. Old Mission 1 care/wake fields are accepted and ignored
+  (feature 78). Identity fields (`name`, `nickname`, `characterName`, `avatar`,
+  `currentTopicId`, `locale`, `createdAt`, `role`, `userAvatarKey`) are never imported.
 - **Metrics** — `value` takes the larger of the two.
 
 The same payload can therefore be replayed without changing a row. Unknown word ids and

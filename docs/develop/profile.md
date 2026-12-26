@@ -73,10 +73,6 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 | `xp` | `INTEGER` | The child's unspent XP wallet (feature 57); the buddy's stage derives from `buddies.fed_xp` |
 | `created_at` | `INTEGER` | Profile creation |
 | `last_practice_at` | `INTEGER` | Seeded with `created_at`; moved by a session commit |
-| `last_wake_at` | `INTEGER NULL` | Last quick wake |
-| `frozen_days` | `INTEGER` | Days bought with Care Tokens |
-| `care_tokens` | `INTEGER` | Held tokens, 0–3 |
-| `sessions_since_last_token` | `INTEGER` | 0–5; one token per five completed sessions |
 | `completed_sessions` | `INTEGER` | Lifetime count |
 | `daily_streak_count` | `INTEGER` | Consecutive complete daily-task days (feature 60; default 0) |
 | `daily_best_streak` | `INTEGER` | Longest daily-task streak ever (default 0, monotonic) |
@@ -85,6 +81,11 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 | `locale` | `TEXT` | `en` or `zh`; CHECK |
 | `role` | `TEXT` | `user`, `teacher`, or `admin`; CHECK, default `user` |
 | `user_avatar_key` | `TEXT NULL` | R2 key of the uploaded photo |
+| `coin_cents` | `INTEGER` | Classroom-reward coin balance (feature 72/79); integer cents, default 0, CHECK `>= 0`; API exposes decimal `coins` |
+| `current_buddy_id` | `TEXT NULL` | Feature 81: current buddy instance id (`buddies.id`); duplicate avatars may exist |
+| `double_xp_from`, `double_xp_until` | `INTEGER NULL` | Feature 81: Double XP UTC epoch-ms window; expiry is exclusive |
+| `double_coin_from`, `double_coin_until` | `INTEGER NULL` | Feature 81: Double Coins window; daily award is 200 cents inside |
+| `daily_repair_count`, `daily_repair_day` | `INTEGER NULL`, `TEXT NULL` | Feature 81: pre-break streak count/day retained after an exact one-day reset for a same-day Streak Freeze |
 
 - **`role` is identity, not profile data.** The Worker copies it from the verified token on every
   request and authorization reads the token, never this column, so a stale or tampered row cannot
@@ -99,9 +100,16 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
   returns it as `profile.nickname` and mirrors it in `profile.name`; `PATCH /v1/me/profile`
   accepts it only for the token owner, validated trimmed 1–16 code points without controls/line
   breaks. It has no unique constraint.
-- `masteryXpAwarded` lives on `progress`, not here. `vitality` and `characterStage` are derived on
-  every render. The buddy's stage derives from the current buddy row's `fed_xp`; `profile.xp` is
-  the wallet.
+- `masteryXpAwarded` lives on `progress`, not here. `characterStage` is derived on every render
+  from the current buddy row's `fed_xp`; `profile.xp` is the wallet. Feature 78 removed dormancy,
+  vitality and the four care columns via migration `0014_remove_care_tokens`; existing rows keep
+  every surviving column (including `last_practice_at`, `coin_cents`, nickname, streak and role).
+- **Coin cents (feature 79, migration `0015_coin_cents`):** the profile balance is
+  `coin_cents` (existing `coins` values migrate ×100); `coin_awards.amount_cents`,
+  `shop_items.price_cents` and `owned_cards.price_cents` are likewise SQLite INTEGER cents
+  (1 coin = 100 cents). API/UI fields `coins` and `priceCoins` remain decimal numbers up to two
+  decimal places. Daily-task completion awards 100 cents once per UTC+8 day; purchases compare
+  and deduct `coin_cents` atomically.
 - **Daily-task streak (feature 60, migration `0008_daily_task_streak`):** the old `streak_count`,
   `best_streak` and `last_streak_date` columns are dropped with their data; the three `daily_*`
   columns start at 0/0/null for every profile with no backfill. The Worker advances them atomically
@@ -111,22 +119,45 @@ One row per user; creation is idempotent (`INSERT OR IGNORE` on the primary key)
 
 ## `buddies`
 
-One row per buddy the child has started (feature 57, migration `0007_buddy_collection`); the
-current buddy is `profiles.avatar`. Reaching 2,000 fed XP sets `legendary_at` and makes the row
-part of the derived collection; selecting an uncollected avatar inserts a row and moves
-`profiles.avatar`.
+One row per buddy instance the child owns (features 57/81, migration `0016_system_items`); the
+current instance is `profiles.current_buddy_id` (with `profiles.avatar` as the current avatar id).
+Feature 81 rebuilt the table with an instance primary key and no unique `(user_id, avatar_id)`, so
+buddy eggs can create duplicate avatars; migration ids existing rows as
+`buddy:<user_id>:<avatar_id>`. Reaching 2,000 fed XP sets `legendary_at`; feeding targets the
+current instance by id. The old free selection route is removed.
 
 | Column | Type | Notes |
 |---|---|---|
-| `user_id` | `TEXT` | Part of PK; FK `users.oid`, cascade |
-| `avatar_id` | `TEXT` | Part of PK; a bundled avatar id (validated, no D1 FK) |
-| `name` | `TEXT NULL` | Custom name for the first/legacy buddy; null = avatar's built-in name |
-| `fed_xp` | `INTEGER` | XP fed to this buddy, `>= 0` CHECK; stage derives from it |
-| `created_at` | `INTEGER` | When the buddy row was created |
+| `id` | `TEXT` | Primary key; stable buddy instance id (`buddy-<uuid>` for new instances) |
+| `user_id` | `TEXT` | FK `users.oid`, cascade; indexed (`buddies_user`) |
+| `avatar_id` | `TEXT` | A bundled avatar id (validated, no D1 FK); duplicates allowed |
+| `name` | `TEXT NULL` | Legacy custom name; null = avatar's built-in name |
+| `fed_xp` | `INTEGER` | XP fed to this instance, `>= 0` CHECK; stage derives from it |
+| `created_at` | `INTEGER` | When the instance was created |
 | `legendary_at` | `INTEGER NULL` | When it reached 2,000 fed XP |
 
-Migration `0007` backfills one row per existing profile from `avatar`, `character_name` and `xp`
-(setting `legendary_at` when that XP is already ≥ 2,000) and then resets `profiles.xp` to 0.
+Migration `0007` backfilled one row per existing profile from `avatar`, `character_name` and `xp`
+(setting `legendary_at` when that XP is already ≥ 2,000) and then reset `profiles.xp` to 0; 0016
+preserves those rows/values with stable ids and sets `profiles.current_buddy_id` to the matching
+row.
+
+## `shop_items` and `owned_cards` (features 72/79/81)
+
+- **`shop_items`**: `id`, `kind` (`card` default, `double_xp`, `double_coin`, `streak_freeze`,
+  `buddy_egg`; CHECK), nullable `buddy_avatar_id` (unique; required for `buddy_egg`, null otherwise;
+  CHECK `shop_items_egg_avatar`), bilingual title/description, nullable `image_url`,
+  `price_cents >= 0`, `stock >= 0`, `active IN (0, 1)`, timestamps. Migration `0016_system_items`
+  seeds the three global system items (`system-double-xp`, `system-double-coin`,
+  `system-streak-freeze`) and one `egg-<avatarId>` per avatar, all inactive at price 0/stock 0.
+- **`owned_cards`**: one row per purchase snapshot with `item_id` (FK, no delete), `kind` (default
+  `card`, CHECK) and nullable `buddy_avatar_id` copied at purchase so effects/display survive item
+  edits/deactivation, bilingual title/description/image/price snapshot fields, `purchased_at` and
+  nullable `used_at`.
+- **`coin_awards`**: unique `(user_id, day)` ledger; `amount_cents` is 100 normally and 200 when
+  Double Coins is active at the activity timestamp.
+- **System item copy/images** are derived for responses: global kinds use fixed bilingual copy;
+  buddy eggs use the current avatar names and the egg stage file as default image until an admin
+  uploads one. Admin PATCH cannot edit system copy or kind.
 
 ## `progress`
 
@@ -216,19 +247,20 @@ API rejects an unknown name, and the legacy import skips and counts one.
 
 ## `metric_events`
 
-One row per processed client event, used as the idempotency marker for metric and care writes.
+One row per processed client event, used as the idempotency marker for metric writes (old care
+markers remain historical).
 
 | Column | Type | Notes |
 |---|---|---|
 | `user_id` | `TEXT` | FK `users.oid`, cascade |
 | `event_id` | `TEXT` | Client-generated id, at most 64 characters |
-| `name` | `TEXT` | Metric name, or a care marker |
+| `name` | `TEXT` | Metric name (or historical care marker) |
 | `delta` | `REAL` | Amount applied once |
 | `created_at` | `INTEGER` | First processing |
 
-Primary key `(user_id, event_id)`. A care action stores `care.freeze` or `care.quickWake` here; a
-freeze leaves no other trace, while a quick wake also increments `revival.quickWake`. An event id is
-idempotent for its user; another user may reuse the same string.
+Primary key `(user_id, event_id)`. An event id is idempotent for its user; another user may reuse
+the same string. Feature 78 removed new care writes (`care.freeze`/`care.quickWake`); historical
+rows are left in place.
 
 ## `topic_exam_progress`
 

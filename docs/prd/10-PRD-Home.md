@@ -11,7 +11,8 @@ entry point to practice, the buddy, My Words, the topic picker and Profile.
 - **Today's practice:** the one-tap daily Practice button opens the daily session
   ([21 Daily Session](21-PRD-DailySession.md)).
 - **Daily tasks card:** in the top stats row immediately left of **Streak** (row order: Daily
-  tasks, Streak, Care Tokens, Profile link), a compact clickable card shows today's completed
+  tasks, Streak, Coins, Profile link — feature 78 replaces Care Tokens with the child's coin
+  balance), a compact clickable card shows today's completed
   count as `x/3` on the Worker's fixed **UTC+8** day. The card shows a loading state until the
   first read resolves and an error state if the read fails; at `3/3` it gets a completed accent
   while still reading `3/3`. Clicking the card opens an anchored dropdown listing the three tasks
@@ -27,11 +28,13 @@ entry point to practice, the buddy, My Words, the topic picker and Profile.
   (`GET /v1/me/daily-tasks`), with no new table. See
   [24 Random Practice](24-PRD-RandomPractice.md) for task 1's alternative path. The old Daily
   tasks list below the today's-practice area is removed.
-- **The buddy:** the character's derived state (awake, sleepy or asleep), stage/progress from the
-  current buddy's fed XP, and the **daily-task streak** ([40 My Buddy](40-PRD-MyBuddy.md)). The
-  streak stat is the server's effective current streak: consecutive UTC+8 days with all three daily
-  tasks complete, ending today or yesterday, otherwise 0; `bestStreak` is the longest run. The
-  Sleepy / Sleeping overlay appears over Home when the character is not awake (Appendix A.4).
+- **Active boosts (feature 81):** compact **Double XP** and/or **Double Coins** indicators appear
+  near the top stats/hero while their 7-day UTC+8 window is active, showing the expiry UTC+8 day;
+  both may run together and hidden when inactive.
+- **The buddy:** stage/progress from the current buddy's fed XP and the **daily-task streak**
+  ([40 My Buddy](40-PRD-MyBuddy.md)). The buddy has no sleep/wake or vitality state (feature 78).
+  The streak stat is the server's effective current streak: consecutive UTC+8 days with all three
+  daily tasks complete, ending today or yesterday, otherwise 0; `bestStreak` is the longest run.
 - **Monthly Review card:** shown when a review is due
   ([26 Monthly Review](26-PRD-MonthlyReview.md)).
 - **My Words:** the entry to Collection and Word Book

@@ -7,8 +7,11 @@ import {
   type ServerChallengePayload,
 } from "../shared/challenge"
 import {
+  DEFAULT_DICTATION_DIFFICULTY,
   DICTATION_MAX_BYTES,
   DICTATION_WORD_LIMIT,
+  dictationXp,
+  isDictationDifficulty,
   type DictationPhotoType,
   type DictationRecord,
 } from "../shared/dictation"
@@ -47,7 +50,6 @@ import {
   commitSession,
   createProfile,
   feedBuddy,
-  selectBuddy,
   listChallenges,
   ensureUser,
   importLegacyData,
@@ -57,8 +59,8 @@ import {
   setUserAvatar,
   topicExists,
   writeMetric,
-  applyCare,
 } from "./db/queries"
+import { coinAwardCents } from "../shared/boosts"
 import {
   ClockOutOfRangeError,
   NotFoundError,
@@ -66,8 +68,6 @@ import {
   ValidationFailedError,
 } from "./errors"
 import {
-  parseBuddySelect,
-  parseCareEvent,
   parseCreateProfile,
   parseMetricEvent,
   parseProfilePatch,
@@ -170,20 +170,6 @@ export function registerMeRoutes(
 
     await ensureUser(db, principal.oid, principal, now)
     return c.json(await feedBuddy(db, principal.oid, now))
-  })
-
-  app.post("/v1/me/buddy/select", async (c) => {
-    const parsed = parseBuddySelect(await readBody(c))
-    if (!parsed.ok) throw new ValidationFailedError(describe(parsed.issues))
-
-    const db = requireDb(c.env)
-    const principal = c.get("principal")
-    const now = Date.now()
-
-    await ensureUser(db, principal.oid, principal, now)
-    return c.json(
-      await selectBuddy(db, principal.oid, parsed.value.avatarId, now),
-    )
   })
 
   app.post("/v1/me/sessions", async (c) => {
@@ -341,26 +327,6 @@ export function registerMeRoutes(
     return c.json(await importLegacyData(db, principal.oid, parsed.value))
   })
 
-  app.post("/v1/me/care", async (c) => {
-    const parsed = parseCareEvent(await readBody(c))
-    if (!parsed.ok) throw new ValidationFailedError(describe(parsed.issues))
-
-    const db = requireDb(c.env)
-    const principal = c.get("principal")
-    const oid = principal.oid
-    const now = Date.now()
-
-    await ensureUser(db, oid, principal, now)
-    const profile = await applyCare(
-      db,
-      oid,
-      parsed.value.action,
-      parsed.value.eventId,
-      now,
-    )
-    return c.json({ profile })
-  })
-
   app.post("/v1/me/dictations", async (c) => {
     const db = requireDb(c.env)
     const bucket = requireDictationPhotos(c.env)
@@ -407,6 +373,20 @@ export function registerMeRoutes(
     const wordIds = parseDictationWordIds(
       typeof form["words"] === "string" ? form["words"] : "",
     )
+
+    const rawDifficulty = form["difficulty"]
+    let difficulty = DEFAULT_DICTATION_DIFFICULTY
+    if (rawDifficulty !== undefined && rawDifficulty !== "") {
+      if (typeof rawDifficulty !== "string") {
+        throw new ValidationFailedError("Unknown dictation difficulty.")
+      }
+      const trimmed = rawDifficulty.trim()
+      if (!isDictationDifficulty(trimmed)) {
+        throw new ValidationFailedError("Unknown dictation difficulty.")
+      }
+      difficulty = trimmed
+    }
+    const xpEarned = dictationXp(difficulty)
 
     const file = form["file"]
     if (!(file instanceof File)) {
@@ -489,10 +469,17 @@ export function registerMeRoutes(
             },
             row.created_at,
             { dictation: true },
+            coinAwardCents(
+              {
+                doubleCoinFrom: profile.double_coin_from,
+                doubleCoinUntil: profile.double_coin_until,
+              },
+              row.created_at,
+            ),
           )
 
     try {
-      if (await insertDictation(db, row, dailyUpdate)) {
+      if (await insertDictation(db, row, dailyUpdate, xpEarned)) {
         return c.json(toDictationRecord(row), 201)
       }
     } catch (caught) {

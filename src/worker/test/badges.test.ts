@@ -167,9 +167,6 @@ async function commitIntroducedPack(oid: string): Promise<MeResponse> {
       profile: {
         xp: 100,
         lastPracticeAt: NOW,
-        frozenDays: 0,
-        careTokens: 0,
-        sessionsSinceLastToken: 1,
         completedSessions: 2,
         lastMonthlyReviewAt: null,
       },

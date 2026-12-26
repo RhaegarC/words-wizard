@@ -3,16 +3,14 @@ import { describe, expect, it } from "vitest"
 import { METRIC_NAMES } from "../../shared/metrics"
 import {
   MAX_BODY_BYTES,
-  parseCareEvent,
   parseCreateProfile,
   parseJsonBody,
   parseMetricEvent,
-  parseBuddySelect,
   parseProfilePatch,
 } from "../profileInput"
 
 /**
- * Unit tier: the request body rules the profile, metric, and care routes
+ * Unit tier: the request body rules the profile and metric routes
  * apply before any database call. Every boundary is asserted at the value and
  * one step past it, and an unknown field is a rejection rather than a silent
  * ignore, because a body carrying `oid` must never look accepted.
@@ -270,36 +268,6 @@ describe("parseProfilePatch", () => {
   })
 })
 
-describe("parseBuddySelect", () => {
-  it("accepts exactly one non-empty avatarId", () => {
-    expect(parseBuddySelect({ avatarId: "  cody  " })).toEqual({
-      ok: true,
-      value: { avatarId: "cody" },
-    })
-  })
-
-  it("rejects a bad payload or a missing avatar", () => {
-    for (const body of [null, "cody", 42, []]) {
-      expect(parseBuddySelect(body)).toMatchObject({
-        ok: false,
-        issues: ["invalid-payload"],
-      })
-    }
-    for (const avatarId of [undefined, "", "   ", 42]) {
-      expect(parseBuddySelect({ avatarId })).toMatchObject({
-        ok: false,
-        issues: ["avatar-invalid"],
-      })
-    }
-  })
-
-  it("rejects unknown fields", () => {
-    expect(
-      parseBuddySelect({ avatarId: "cody", userId: "other" }),
-    ).toMatchObject({ ok: false, issues: ["unknown-field"] })
-  })
-})
-
 describe("parseMetricEvent", () => {
   it("accepts a known metric and a positive delta", () => {
     expect(
@@ -387,36 +355,6 @@ describe("parseMetricEvent", () => {
         eventId: "evt-1",
         userId: "someone-else",
       }),
-    ).toMatchObject({ ok: false, issues: ["unknown-field"] })
-  })
-})
-
-describe("parseCareEvent", () => {
-  it("accepts the two care actions", () => {
-    for (const action of ["freeze", "quickWake"]) {
-      expect(parseCareEvent({ action, eventId: "evt-1" })).toEqual({
-        ok: true,
-        value: { action, eventId: "evt-1" },
-      })
-    }
-  })
-
-  it("rejects any other action", () => {
-    for (const action of ["wake", "", 42, null]) {
-      expect(parseCareEvent({ action, eventId: "evt-1" })).toMatchObject({
-        ok: false,
-        issues: ["care-action-invalid"],
-      })
-    }
-  })
-
-  it("requires an event id and rejects an extra field", () => {
-    expect(parseCareEvent({ action: "freeze" })).toMatchObject({
-      ok: false,
-      issues: ["event-id-invalid"],
-    })
-    expect(
-      parseCareEvent({ action: "freeze", eventId: "evt-1", oid: "other" }),
     ).toMatchObject({ ok: false, issues: ["unknown-field"] })
   })
 })

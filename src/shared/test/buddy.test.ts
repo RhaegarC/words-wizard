@@ -4,10 +4,10 @@ import {
   buddyFeedAmount,
   buddyGrowth,
   buddyNextStageTarget,
-  canSelectNewBuddy,
   collectionBuddies,
+  findCurrentBuddy,
+  groupOwnedBuddies,
   isBuddyLegendary,
-  uncollectedAvatarIds,
 } from "../buddy"
 import type { BuddyRecord } from "../types"
 
@@ -15,6 +15,7 @@ const AVATARS = ["alex", "cody", "creeper", "malenia", "may", "radahn", "steve",
 
 function buddy(overrides: Partial<BuddyRecord> = {}): BuddyRecord {
   return {
+    id: "buddy-1",
     avatarId: "alex",
     name: "Luma",
     fedXp: 0,
@@ -77,50 +78,39 @@ describe("buddy feeding", () => {
   })
 })
 
-describe("buddy collection and selection", () => {
-  it("keeps only Legendary buddies in the collection", () => {
+describe("buddy collection and grouping", () => {
+  it("keeps only Legendary buddies in the collection helper", () => {
     const rows = [
-      buddy({ avatarId: "alex", fedXp: 2_000, legendaryAt: 5_000 }),
-      buddy({ avatarId: "cody", fedXp: 300 }),
-      buddy({ avatarId: "may", fedXp: 0 }),
+      buddy({ id: "b1", avatarId: "alex", fedXp: 2_000, legendaryAt: 5_000 }),
+      buddy({ id: "b2", avatarId: "cody", fedXp: 300 }),
+      buddy({ id: "b3", avatarId: "may", fedXp: 0 }),
     ]
 
     expect(collectionBuddies(rows).map((row) => row.avatarId)).toEqual(["alex"])
   })
 
-  it("offers only avatars that have no buddy row", () => {
+  it("groups all owned instances by avatar in catalogue order with counts", () => {
     const rows = [
-      buddy({ avatarId: "alex", fedXp: 2_000, legendaryAt: 5_000 }),
-      buddy({ avatarId: "cody", fedXp: 0 }),
+      buddy({ id: "b1", avatarId: "may", fedXp: 0 }),
+      buddy({ id: "b2", avatarId: "alex", fedXp: 2_000 }),
+      buddy({ id: "b3", avatarId: "alex", fedXp: 10 }),
+      buddy({ id: "b4", avatarId: "alex", fedXp: 300 }),
+      buddy({ id: "b5", avatarId: "gone", fedXp: 0 }),
     ]
 
-    expect(uncollectedAvatarIds(AVATARS, rows)).toEqual([
-      "creeper",
-      "malenia",
-      "may",
-      "radahn",
-      "steve",
-      "warden",
+    expect(groupOwnedBuddies(rows, AVATARS)).toEqual([
+      { avatarId: "alex", count: 3 },
+      { avatarId: "may", count: 1 },
+      { avatarId: "gone", count: 1 },
     ])
   })
 
-  it("unlocks selection only when current is Legendary and avatars remain", () => {
-    const current = buddy({ avatarId: "alex", fedXp: 2_000, legendaryAt: 5_000 })
+  it("finds the current instance by id with an avatar fallback", () => {
+    const first = buddy({ id: "b1", avatarId: "alex", fedXp: 0 })
+    const second = buddy({ id: "b2", avatarId: "alex", fedXp: 900 })
 
-    expect(canSelectNewBuddy(current, [current], AVATARS)).toBe(true)
-    expect(
-      canSelectNewBuddy(buddy({ avatarId: "alex", fedXp: 1_999 }), [current], AVATARS),
-    ).toBe(false)
-    expect(canSelectNewBuddy(null, [], AVATARS)).toBe(false)
-  })
-
-  it("reports the collection complete once every avatar has a Legendary row", () => {
-    const rows = AVATARS.map((avatarId, index) =>
-      buddy({ avatarId, fedXp: 2_000, legendaryAt: 5_000 + index }),
-    )
-    const current = rows[0]
-
-    expect(uncollectedAvatarIds(AVATARS, rows)).toEqual([])
-    expect(canSelectNewBuddy(current, rows, AVATARS)).toBe(false)
+    expect(findCurrentBuddy([first, second], "b2", "alex")).toBe(second)
+    expect(findCurrentBuddy([first, second], null, "alex")).toBe(first)
+    expect(findCurrentBuddy([first], null, "cody")).toBeUndefined()
   })
 })

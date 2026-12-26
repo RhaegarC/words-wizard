@@ -54,6 +54,7 @@ export type ContentIssueCode =
   | "example-unpaired"
   | "word-no-emoji"
   | "word-invalid-tags"
+  | "word-archived"
   | "image-url"
   | "avatar-count"
   | "avatar-name"

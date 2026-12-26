@@ -20,8 +20,6 @@ const PRD_15_COUNTERS = [
   "monthlyReview.offered",
   "monthlyReview.completed",
   "monthlyReview.strengthDelta",
-  "revival.session",
-  "revival.quickWake",
   "exam.partPassed",
   "exam.partFailed",
   "exam.topicCompleted",
@@ -30,6 +28,11 @@ const PRD_15_COUNTERS = [
 describe("metric names", () => {
   it("names every PRD §15 counter exactly once", () => {
     expect([...METRIC_NAME_VALUES].sort()).toEqual([...PRD_15_COUNTERS].sort())
+  })
+
+  it("retires the revival metric names", () => {
+    expect(METRIC_NAME_VALUES).not.toContain("revival.session")
+    expect(METRIC_NAME_VALUES).not.toContain("revival.quickWake")
   })
 
   it("has no duplicate values", () => {

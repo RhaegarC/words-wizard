@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest"
 
-import { config } from "../config"
-
-import { deriveCharacterState } from "../character"
 import { buildHomeView, type HomeContent } from "../home"
 import { isMonthlyReviewDue } from "../monthlyReview"
 import { stageProgress } from "../progression"
@@ -29,10 +26,6 @@ function makeProfile(overrides: Partial<Profile> = {}): Profile {
     coins: 0,
     createdAt: NOW - 120 * DAY,
     lastPracticeAt: NOW - DAY,
-    lastWakeAt: null,
-    frozenDays: 0,
-    careTokens: 1,
-    sessionsSinceLastToken: 2,
     completedSessions: 7,
     streakCount: 4,
     bestStreak: 6,
@@ -146,7 +139,6 @@ function build(
     introductions,
     content: CONTENT,
     now: NOW,
-    config,
   })
 }
 
@@ -258,24 +250,19 @@ describe("buildHomeView", () => {
     expect(build(notDueProfile, learned).monthlyReviewDue).toBe(false)
   })
 
-  it("carries streak and Care Token counts straight from the profile", () => {
-    const profile = makeProfile({ streakCount: 9, careTokens: 2 })
+  it("carries streak and coin balance straight from the profile", () => {
+    const profile = makeProfile({ streakCount: 9, coins: 12 })
     const view = build(profile, [])
 
     expect(view.streakCount).toBe(9)
-    expect(view.careTokens).toBe(2)
+    expect(view.coins).toBe(12)
     expect(view.bestStreak).toBe(profile.bestStreak)
   })
 
-  it("derives character and stage exactly as the character screen does", () => {
-    const profile = makeProfile({
-      xp: 0,
-      buddyFedXp: 320,
-      lastPracticeAt: NOW - 6 * DAY,
-    })
+  it("derives the stage progress from the current buddy", () => {
+    const profile = makeProfile({ xp: 0, buddyFedXp: 320 })
     const view = build(profile, [])
 
-    expect(view.character).toEqual(deriveCharacterState(profile, NOW))
     expect(view.stage).toEqual(stageProgress(profile.buddyFedXp))
   })
 
@@ -284,41 +271,24 @@ describe("buildHomeView", () => {
     expect(build(makeProfile({ avatar: "unknown" }), []).avatar).toBeUndefined()
   })
 
-  it("shows a token hint only while a token is close", () => {
-    const close = build(
-      makeProfile({ careTokens: 0, sessionsSinceLastToken: 3 }),
-      [],
-    )
-    const far = build(
-      makeProfile({ careTokens: 0, sessionsSinceLastToken: 2 }),
-      [],
-    )
-    const full = build(
+})
+
+describe("Home boost indicators (feature 81)", () => {
+  it("reports only active boost windows with their expiry timestamp", () => {
+    const active = build(
       makeProfile({
-        careTokens: config.careTokens.cap,
-        sessionsSinceLastToken: 5,
+        doubleXpFrom: NOW - 1_000,
+        doubleXpUntil: NOW + DAY,
+        doubleCoinFrom: NOW - DAY,
+        doubleCoinUntil: NOW,
       }),
       [],
     )
+    expect(active.doubleXpUntil).toBe(NOW + DAY)
+    expect(active.doubleCoinUntil).toBeNull()
 
-    expect(close.tokenProgress.showHint).toBe(true)
-    expect(close.tokenProgress.sessionsToNextToken).toBe(2)
-    expect(far.tokenProgress.showHint).toBe(false)
-    expect(far.tokenProgress.sessionsToNextToken).toBe(3)
-    expect(full.tokenProgress.showHint).toBe(false)
-    expect(full.tokenProgress.sessionsToNextToken).toBeNull()
-  })
-
-  it("stays quiet at the cap even with a partial counter", () => {
-    const view = build(
-      makeProfile({
-        careTokens: config.careTokens.cap,
-        sessionsSinceLastToken: 4,
-      }),
-      [],
-    )
-
-    expect(view.tokenProgress.sessionsToNextToken).toBeNull()
-    expect(view.tokenProgress.showHint).toBe(false)
+    const none = build(makeProfile(), [])
+    expect(none.doubleXpUntil).toBeNull()
+    expect(none.doubleCoinUntil).toBeNull()
   })
 })

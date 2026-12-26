@@ -259,9 +259,8 @@ input to stage/progress) and `buddies` (all rows); `profiles.avatar` is the curr
 - `POST /v1/me/buddy/select` — body `{ avatarId }` only. Requires the current buddy to be
   Legendary, an existing avatar id from `avatars`, and no existing buddy row for that avatar
   (422 otherwise). Inserts the new row (`fed_xp = 0`, `name = NULL`, `created_at = now`), switches
-  `profiles.avatar` and `character_name` to the built-in avatar name, clears `frozen_days` and sets
-  `last_wake_at = now` so the new buddy starts awake with a fresh dormancy clock, and returns the
-  updated `/v1/me` shape.
+  `profiles.avatar` to the built-in avatar name (feature 78 removed the old frozen-day/wake
+  updates), and returns the updated `/v1/me` shape.
 - `PATCH /v1/me/profile` accepts only `currentTopicId`, `locale` and (feature 76) `nickname`;
   `characterName`/`avatar` are unknown fields. Initial profile creation still sets the first buddy
   and also inserts its `buddies` row; deleting the user cascades the buddy rows.
@@ -295,11 +294,11 @@ input to stage/progress) and `buddies` (all rows); `profiles.avatar` is the curr
 | Aspect | Behaviour |
 |---|---|
 | Auth | required; owner is the token's `oid`, never a body field |
-| Body | `multipart/form-data`: `id` (UUID), `topicId`, `words` (JSON array of 1–30 distinct ids), `file` |
+| Body | `multipart/form-data`: `id` (UUID), `topicId`, `words` (JSON array of 1–30 distinct ids), optional `difficulty` (`beginner`/`intermediate`/`expert`, default `beginner`), `file` |
 | Photo | required; JPEG, PNG, or WebP by magic bytes; at most **5 MiB** after client normalisation |
-| Success | `201` `{ id, topicId, createdAt, wordCount, photo: { contentType, bytes } }`; no photo URL; `Cache-Control: no-store` |
+| Success | `201` `{ id, topicId, createdAt, wordCount, photo: { contentType, bytes } }`; no photo URL; `Cache-Control: no-store`; the first save also adds the level's XP to `profiles.xp` (Beginner 20, Intermediate 40, Expert 60) |
 | Replay | the same `id` for the same caller returns the stored record with `200` and writes nothing; another caller's id is `404`, not a conflict |
-| Errors | `401` anonymous; `422 validation_failed` for an unknown topic, a word outside the topic, an unlearned word, a malformed/empty/duplicate list, or a missing, invalid, or oversize photo |
+| Errors | `401` anonymous; `422 validation_failed` for an unknown topic, a word outside the topic, an unlearned word, a malformed/empty/duplicate list, an unknown difficulty, or a missing, invalid, or oversize photo |
 
 The Worker reads the topic titles and each word's `text` from the live content and stores them as
 a frozen snapshot; the client sends ids only. Every word must belong to the topic and have a
@@ -309,8 +308,10 @@ overwrites the same object. The object is written before the row; a duplicate id
 row and returns it, and an insert failure deletes the just-written object. The bucket has no public
 domain: feature 43 streams the photo through the Worker.
 
-The schema is `dictation_sessions` (migration 0005). This route writes no progress, XP, session,
-metric, or badge row.
+The schema is `dictation_sessions` (migration 0005). This route writes no progress, session,
+metric, or badge row; its only profile write is the guarded `xp = xp + ?` update for the fixed
+difficulty reward, placed in the same batch immediately after the dictation insert so a duplicate
+`id` (`changes() = 0`) awards nothing.
 
 ### Timed challenge
 
@@ -423,44 +424,109 @@ day.
   server profile commit; the server validator refuses them (`profile-value-invalid`) if a stale
   client sends them. The client `ProfileCommit` no longer constructs them. The server is the only
   writer of the streak columns.
-- **Care Tokens:** `spendOnFreeze` changes `frozenDays` and the token counters only; it no longer
-  touches the streak. Quick wake is unchanged.
+- **Care Tokens (feature 78):** removed together with freeze/quick-wake, `/v1/me/care`, dormancy
+  and the four care profile columns; migration `0014_remove_care_tokens` rebuilds `profiles`
+  without `last_wake_at`, `frozen_days`, `care_tokens` and `sessions_since_last_token` while
+  preserving all other columns/data. Session commits now reject stale care fields alongside the
+  removed streak fields. Legacy import still accepts old care/wake fields and ignores them.
 - **Badges:** `MEDAL_DEFINITIONS` has 18 medals; the streak category uses six ordered tiers
   (`week1`/`week2`/`month1`/`month3`/`month6`/`year1`) at 7/14/30/90/180/365 best-streak days, and
   the old three streak medals/copy are removed.
 
-### Shop and coins (feature 72)
+### Shop and coins (features 72/79)
 
-- **Schema — migration `0010_shop_coins`:**
-  - `profiles.coins INTEGER NOT NULL DEFAULT 0 CHECK (coins >= 0)`; existing profiles start at 0
-    with no backfill.
-  - `coin_awards(user_id, day)` primary key with `amount = 1` check and cascade to `users`; the
-    unique `(user_id, day)` row is the idempotency guard.
-  - `shop_items` with bilingual title/description, nullable `image_url`, `price_coins >= 0`,
+- **Shared cents rules (`src/shared/coins.ts`):** `COIN_CENTS = 100` and
+  `MAX_COIN_PRICE_COINS = 1_000_000` (100,000,000 cents). `parseCoinCents` parses a decimal
+  coin number or trimmed decimal string (at most two decimal places, non-negative, finite and
+  in range) into exact integer cents using string arithmetic, rejecting negatives, non-finite
+  values, more than two decimal places and over-max prices. `formatCoinCents`/`formatCoins`
+  format trimmed decimals without trailing zeros (`1`, `1.5`, `2.75`, `0`). API contracts
+  keep decimal `coins` and `priceCoins`; Worker and D1 keep integer cents.
+- **Schema — migrations `0010_shop_coins` and `0015_coin_cents`:**
+  - `profiles.coin_cents INTEGER NOT NULL DEFAULT 0 CHECK (coin_cents >= 0)`; migration 0015
+    rebuilds `profiles`, migrating `coins * 100` and preserving every other column, check and
+    foreign key.
+  - `coin_awards(user_id, day)` primary key with `amount_cents > 0` check (`amount * 100`
+    from 0010's `amount = 1`) and cascade to `users`; the unique `(user_id, day)` row is the
+    idempotency guard, and daily awards are 100 cents.
+  - `shop_items` with bilingual title/description, nullable `image_url`, `price_cents >= 0`,
     `stock >= 0`, `active IN (0, 1)` (default 1 at the table level; API creates inactive),
-    timestamps.
+    timestamps. Migration 0015 renames `price_coins` to `price_cents` and multiplies values ×100.
   - `owned_cards` one row per purchase with a snapshot of title/description/image/price, item
-    reference (no delete), user cascade, `purchased_at` and nullable `used_at`.
+    reference (no delete), user cascade, `purchased_at` and nullable `used_at`; migration 0015
+    renames `price_coins` to `price_cents` and multiplies snapshot prices ×100.
 - **Coin award:** the same daily-task completion check as the streak runs on a daily/Random
   Practice session commit, a dictation save, and a challenge commit with answers. When the day is
-  complete, `INSERT OR IGNORE INTO coin_awards` and a guarded `coins = coins + 1` update are
-  appended to the same `db.batch` as the activity write; `changes() = 1` gates both the increment
-  and the dictation/duplicate-insert cases. Re-saving or deleting an activity never awards a
-  second coin or claws one back. `GET /v1/me` exposes `profile.coins`; clients cannot set it.
+  complete, `INSERT OR IGNORE INTO coin_awards (user_id, day, amount_cents, awarded_at)` with
+  `amount_cents = 100` and a guarded `coin_cents = coin_cents + 100` update are appended to the
+  same `db.batch` as the activity write; `changes() = 1` gates both the increment and the
+  dictation/duplicate-insert cases. Re-saving or deleting an activity never awards a second coin
+  or claws one back. `GET /v1/me` exposes decimal `profile.coins` derived from `coin_cents`;
+  clients cannot set it.
 - **Child routes (owner-scoped, no-store):**
-  - `GET /v1/me/shop` → `{ coins, items, cards }`; only active items are listed and cards are the
+  - `GET /v1/me/shop` → `{ coins, items, cards }`; decimal coin/price values are derived from
+    integer cents at the response boundary, only active items are listed and cards are the
     caller's own snapshots.
-  - `POST /v1/me/shop/purchase` body `{ itemId }` → updated `ShopState`. Pre-checks active, stock
-    > 0 and sufficient coins, then one D1 batch deducts coins conditionally, decrements stock
-    guarded by `changes() = 1`, and inserts the owned-card snapshot from the item row. Lost races
-    return `409` with nothing written; repeated purchases create distinct cards.
-  - `POST /v1/me/shop/cards/:id/use` → updated `ShopState`; marks only the caller's available card
-    `used_at` once (`409` if already used, `404` for another owner's card).
+  - `POST /v1/me/shop/purchase` body `{ itemId }` → updated `ShopState`. Pre-checks active,
+    stock > 0 and sufficient `coin_cents` (the item's decimal price is parsed to exact cents),
+    then one D1 batch deducts `coin_cents` conditionally, decrements stock guarded by
+    `changes() = 1`, and inserts the owned-card snapshot copying `price_cents` from the item
+    row. Lost races return `409` with nothing written; repeated purchases create distinct cards.
+  - `POST /v1/me/shop/cards/:id/use` → updated `ShopState`; marks only the caller's available
+    card `used_at` once (`409` if already used, `404` for another owner's card).
 - **Admin routes (staff gate, no-store):** `GET/POST /v1/admin/shop/items`,
   `GET/PATCH /v1/admin/shop/items/:id`, `POST/DELETE /v1/admin/shop/items/:id/image`. Create
   defaults inactive and rejects `active: true` before an image exists; PATCH validates the merged
-  active state against the stored image; no delete route. Shop writes do not bump the content
-  version.
+  active state against the stored image; no delete route. Create/PATCH accept decimal
+  `priceCoins` (0–1,000,000 coins, at most two decimal places) and store exact integer
+  `price_cents`; negative, non-finite, >2-decimal and over-max prices return `422`
+  (`invalid-price`). Shop writes do not bump the content version.
+
+### System items (feature 81)
+
+- **Schema — migration `0016_system_items`:** adds `shop_items.kind` (`card`, `double_xp`,
+  `double_coin`, `streak_freeze`, `buddy_egg`, default `card`) and nullable `buddy_avatar_id`
+  (unique), plus `owned_cards.kind`/`buddy_avatar_id`. It seeds `system-double-xp`,
+  `system-double-coin`, `system-streak-freeze` and one `egg-<avatarId>` per existing avatar,
+  all inactive at price 0/stock 0. Profiles gain `current_buddy_id`, `double_xp_from/_until`,
+  `double_coin_from/_until`, `daily_repair_count` and `daily_repair_day`; `buddies` is rebuilt
+  with a stable `id` primary key (no unique `(user_id, avatar_id)`), existing rows get
+  `buddy:<user_id>:<avatar_id>` ids and `current_buddy_id` points at the current avatar row.
+- **Copy/image resolution:** `src/shared/systemItems.ts` owns stable ids, kinds, emoji fallbacks
+  and bilingual copy. Global system items always return their fixed copy; buddy eggs derive
+  `"<name> Egg"` / `"<nameZh> 蛋"` and descriptions from the current avatar row, with the egg
+  stage art (`assetSrc`) as default image until an admin uploads one. Admin Shop/API responses
+  expose the effective `kind`, `buddyAvatarId`, bilingual title/description and `imageUrl`.
+  Admin PATCH rejects title/description/kind edits on system items and ignores those columns when
+  updating; only price, stock, active and image change. System items do not require an uploaded
+  image to activate; an egg whose buddy is archived cannot activate. Admin buddy create inserts
+  its egg row in the same batch; archive deactivates the egg (restore leaves it inactive).
+- **Purchase/Use (`POST /v1/me/shop/purchase`, `POST /v1/me/shop/cards/:id/use`):** purchases copy
+  `kind`/`buddy_avatar_id` into the owned snapshot as before. `ShopState` is
+  `{ coins, items, cards, profile }`; GET and purchase/Use return the updated profile snapshot.
+  Use validates the card kind first, then runs one guarded D1 batch (mark `used_at` plus effect)
+  and returns the refreshed state; rejection writes nothing and leaves the card Available.
+  - `double_xp` / `double_coin`: reject while `now < *_until`; otherwise set `*_from = now` and
+    `*_until = utc8DayRange(now).end + 6 days` (seven UTC+8 calendar days including today).
+    `src/shared/boosts.ts` owns window/doubling helpers; `buildSessionCommit` doubles total
+    answer + completion + mastery XP for sessions whose `completedAt` is in the Double XP window
+    (summary, payload XP, wallet and metrics), while the Worker doubles the daily coin award to
+    200 cents when the activity timestamp is in the Double Coin window.
+  - `buddy_egg`: requires the current buddy (`current_buddy_id`) to be Legendary and the snapshot
+    avatar to exist (archived owned targets allowed); inserts a fresh `buddies` row (id
+    `buddy-<uuid>`, `fed_xp = 0`) and moves `profiles.avatar` and `current_buddy_id` to it.
+    Duplicate avatars are allowed.
+  - `streak_freeze`: `repairDailyStreak` (shared) accepts exactly one missed yesterday. Before
+    today's completion it moves `daily_last_complete_date` from D-2 to D-1 while keeping count and
+    best. An exact one-day reset on today's completion stores `daily_repair_count`/`daily_repair_day`;
+    using the card that day restores `count = repairCount + 1` and `best = max(best, count)`, then
+    clears the repair fields. Longer gaps, no prior streak or stale repair day reject with 409.
+- **Buddy routes:** `POST /v1/me/buddy/feed` targets the current instance by `current_buddy_id`;
+  `POST /v1/me/buddy/select` and its parser/provider method are removed. `/v1/me` returns buddy
+  instances with ids, `currentBuddyId`, and the four boost window fields.
+- **Daily completion:** `dailyCompletionForActivity` takes the award cents computed with
+  `coinAwardCents(profile, activityAt)` (100 or 200 cents); the chosen amount is written to
+  `coin_awards.amount_cents` and added to `profiles.coin_cents` in the same atomic batch.
 
 ### Buddy catalogue (feature 73)
 
@@ -528,9 +594,15 @@ workflow.
   block active saves.
 - **Admin draft routes:** `POST /v1/admin/topics` creates a draft topic and accepts optional
   `words` headwords plus optional `packSize` (integer 5–20, default 5; invalid values reject with
-  `422`) — parse/dedupe rules, up to 200 new headwords, packs in the chosen size (5–20) with
-  numbered titles, empty draft words and ordered membership — in one batch without bumping
-  `content_version`. Existing topic, pack, word,
+  `422`) — parse/dedupe rules, up to 200 accepted headwords (new + existing; invalid tokens or
+  overflow reject with `422`, duplicate input tokens are skipped), packs in the chosen size
+  (5–20) with numbered titles and ordered membership — in one batch without bumping
+  `content_version`. For each imported headword the Worker resolves `headwordKey` against all
+  `words` rows: an existing headword (live, archived or draft) reuses its word id and inserts only
+  the new `pack_words` membership, leaving the shared word row and its other topics untouched;
+  a new headword creates an empty draft `words` row (level 1, fillable fields NULL). The response
+  keeps the creation shape: `words` lists newly created draft rows and `skipped` lists duplicate
+  input tokens. Existing topic, pack, word,
   membership and ordering routes operate on draft rows too; edits to draft topics skip full live
   validation and the version bump. `GET /v1/admin/content` includes drafts with `status`; the
   portal filters draft-only words out of the Words library. Feature 61 adds
@@ -538,9 +610,10 @@ workflow.
   non-empty pack; 422 per-word/field issues on failure; 409 if active; on success sets status
   `active` and bumps `content_version` once in one batch),
   `POST /v1/admin/topics/:id/discard` (deletes the draft topic/packs/membership and draft-only
-  words, keeps shared words, no version bump), and `GET /v1/admin/topics/:id/words-update.sql`
+  words, keeps shared/reused existing and archived words and their other memberships, no version
+  bump), and `GET /v1/admin/topics/:id/words-update.sql`
   (authenticated `application/sql` attachment, no-store).
-- **UPDATE script:** one `UPDATE words SET <missing fillable columns>, updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = '<wordId>';` per incomplete draft word, statements only — no comments, labels or blank lines; an empty file when every draft word is complete. Text/emoji missing values are `''`, `examples`/`tags` are `'[]'` (valid JSON for the CHECK constraints), `level` is omitted (default 1); complete columns/words are omitted and no status/version is changed.
+- **UPDATE script:** one `UPDATE words SET <missing fillable columns>, updated_at = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = '<wordId>';` per incomplete draft word created by the draft, statements only — no comments, labels or blank lines; an empty file when every draft word is complete. Reused existing/archived words are never scripted, and reused existing words are exempt from the draft-only completeness checks at activation (archived reused words reject with `word-archived`). Text/emoji missing values are `''`, `examples`/`tags` are `'[]'` (valid JSON for the CHECK constraints), `level` is omitted (default 1); complete columns/words are omitted and no status/version is changed.
 - **Active validation:** requires non-empty text fields, at least one example with non-empty
   `en`/`zh`, one non-empty `emoji`, level 1–3, valid tags JSON array (empty allowed), `image`
   optional, at least one pack and every pack non-empty. Editorial warnings are returned but do not
@@ -565,7 +638,7 @@ The role comes from the **verified token's** `roles` claim (`admin` > `teacher` 
 |---|---|---|
 | `GET /v1/admin/access` | teacher, admin | `{ role }` for the signed-in caller |
 | `GET /v1/admin/content` | teacher, admin | one content snapshot (see below) |
-| `POST /v1/admin/topics` | teacher, admin | create a **draft** topic (optional imported `words`, optional `packSize` 5–20 default 5; max 200 new headwords); the id is derived (`201`) |
+| `POST /v1/admin/topics` | teacher, admin | create a **draft** topic (optional imported `words`, optional `packSize` 5–20 default 5; max 200 accepted headwords, existing reused by shared row); the id is derived (`201`) |
 | `PATCH /v1/admin/topics/:id` | teacher, admin | edit bilingual title, icon, descriptions (draft edits skip the version bump) |
 | `POST /v1/admin/topics/:id/archive` · `/restore` | teacher, admin | flip `archived_at` (active topics only) |
 | `GET /v1/admin/topics/:id/words-update.sql` | teacher, admin | download the statements-only draft UPDATE script (`application/sql`, attachment, no-store) |
@@ -878,3 +951,11 @@ empty vocabulary. That is expected, not a deployment failure.
 
 **Workers & Pages → words-wizard-api → Deployments** → previous deployment → **Rollback**.
 Migrations are not rolled back; write a forward migration instead.
+
+## Database restore from remote prd
+
+  **Execute in /src folder**
+  ```bash
+  pnpm exec wrangler d1 export words-wizard-prd --remote --output=-file=../docs/develop/content/backup/backup.sql
+  pnpm exec wrangler d1 execute words-wizard-prd --local --file=../docs/develop/content/backup/backup.sql
+  ```

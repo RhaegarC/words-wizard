@@ -150,7 +150,7 @@ export interface TopicCreatePayload {
   icon: string
   description: string
   descriptionZh: string
-  /** Feature 61: confirmed new headwords; omitted/empty creates an empty draft. */
+  /** Feature 61/82: confirmed imported headwords (new and existing); omitted/empty creates an empty draft. */
   words?: string[]
   /** Feature 63: words per imported pack (5–20, default 5). */
   packSize?: number

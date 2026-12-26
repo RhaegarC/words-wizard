@@ -1,4 +1,5 @@
 import { config } from "./config"
+import { doubleXpAmount } from "./boosts"
 import { METRIC_NAMES, type MetricName } from "./metrics"
 import type {
   IntroductionWrite,
@@ -7,7 +8,6 @@ import type {
   SessionProgressWrite,
 } from "./provider"
 
-import { deriveCondition, deriveEffectiveDaysIdle } from "./dormancy"
 import { utc8DayKey } from "./dailyTasks"
 import { localDateKey } from "./time"
 import type {
@@ -60,8 +60,6 @@ export interface SessionSummary {
   progress: StageProgress
   streakCount: number
   bestStreak: number
-  careTokens: number
-  sessionsSinceLastToken: number
   /** Present only for a monthly review. */
   review: ReviewSummary | null
 }
@@ -183,34 +181,6 @@ export function stageProgress(xp: number): StageProgress {
 }
 
 /**
- * One token per five completed sessions, capped at three. At the cap the
- * counter holds at five so the next session after a spend grants immediately.
- */
-export function applyCareTokenGrant(
-  profile: Pick<Profile, "careTokens" | "sessionsSinceLastToken">,
-): Pick<Profile, "careTokens" | "sessionsSinceLastToken"> {
-  const sessions = Math.min(
-    profile.sessionsSinceLastToken + 1,
-    config.careTokens.sessionsPerToken,
-  )
-
-  if (
-    sessions >= config.careTokens.sessionsPerToken &&
-    profile.careTokens < config.careTokens.cap
-  ) {
-    return {
-      careTokens: profile.careTokens + 1,
-      sessionsSinceLastToken: 0,
-    }
-  }
-
-  return {
-    careTokens: profile.careTokens,
-    sessionsSinceLastToken: sessions,
-  }
-}
-
-/**
  * Turn one completed session into the single payload feature 05 commits.
  * Every planned word with at least one attempt gets a row — including a word
  * whose answer was revealed.
@@ -305,7 +275,9 @@ export function buildSessionCommit(
   }
 
   const xp = awardXp(result, mastered)
-  const care = applyCareTokenGrant(profile)
+  // Feature 81: Double XP doubles the total answer + completion + mastery XP
+  // for a session completed inside the active UTC+8 boost window.
+  const totalXp = doubleXpAmount(xp.total, profile, result.completedAt)
   // Feature 57: session XP goes to the wallet; the buddy's stage only moves
   // when that XP is fed, so the summary keeps showing the current buddy stage.
   const stageBefore = deriveStage(profile.buddyFedXp)
@@ -313,7 +285,7 @@ export function buildSessionCommit(
 
   const metrics: Partial<Record<MetricName, number>> = {
     [METRIC_NAMES.sessionCompleted]: 1,
-    [METRIC_NAMES.xpEarned]: xp.total,
+    [METRIC_NAMES.xpEarned]: totalXp,
   }
 
   if (learned > 0) {
@@ -324,21 +296,10 @@ export function buildSessionCommit(
     metrics[METRIC_NAMES.wordMastered] = mastered
   }
 
-  // Completing a session is the free revival path (PRD §7.5): the character
-  // was asleep before this commit moved `lastPracticeAt`.
-  if (
-    deriveCondition(deriveEffectiveDaysIdle(profile, now)) === "sleeping"
-  ) {
-    metrics[METRIC_NAMES.revivalSession] = 1
-  }
-
   const profilePatch: ProfilePatch = {
-    xp: profile.xp + xp.total,
+    xp: profile.xp + totalXp,
     lastPracticeAt: now,
-    frozenDays: 0,
     completedSessions: profile.completedSessions + 1,
-    careTokens: care.careTokens,
-    sessionsSinceLastToken: care.sessionsSinceLastToken,
   }
 
   if (result.kind === "monthly") {
@@ -362,7 +323,7 @@ export function buildSessionCommit(
         contentVersion: options.contentVersion ?? "",
         finishedAt: result.completedAt,
       },
-      xpEarned: xp.total,
+      xpEarned: totalXp,
       profile: profilePatch,
       progress,
       introductions: options.introductions ?? [],
@@ -371,14 +332,12 @@ export function buildSessionCommit(
     summary: {
       wordsPracticed: result.words.length,
       wordsMastered: mastered,
-      xpEarned: xp.total,
+      xpEarned: totalXp,
       stageBefore,
       stageAfter,
       progress: stageProgress(profile.buddyFedXp),
       streakCount: profile.streakCount,
       bestStreak: profile.bestStreak,
-      careTokens: care.careTokens,
-      sessionsSinceLastToken: care.sessionsSinceLastToken,
       review:
         result.kind === "monthly"
           ? { reviewed, strong, needsVisit: reviewed - strong }
