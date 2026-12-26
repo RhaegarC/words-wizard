@@ -876,3 +876,47 @@ describe("monthly review commit", () => {
     expect(summary.review).toBeNull()
   })
 })
+
+describe("Double XP (feature 81)", () => {
+  it("doubles total XP, wallet, metrics and summary inside the window", () => {
+    const result = makeResult(
+      [makeWord("w-bag", [makeAttempt({ wordId: "w-bag", xp: 2 })])],
+      2,
+      "daily",
+    )
+    const profile = makeProfile({
+      xp: 45,
+      doubleXpFrom: NOW - 1_000,
+      doubleXpUntil: NOW + DAY,
+    })
+    const { payload, summary } = buildSessionCommit(
+      result,
+      profile,
+      [],
+      NOW,
+    )
+
+    // 2 answer + 5 completion = 7, doubled to 14.
+    expect(payload.xpEarned).toBe(14)
+    expect(payload.profile.xp).toBe(59)
+    expect(payload.metrics[METRIC_NAMES.xpEarned]).toBe(14)
+    expect(summary.xpEarned).toBe(14)
+  })
+
+  it("does not double at or after the window end or before its start", () => {
+    const result = makeResult([], 0)
+    for (const profile of [
+      makeProfile({
+        doubleXpFrom: NOW - DAY,
+        doubleXpUntil: NOW,
+      }),
+      makeProfile({
+        doubleXpFrom: NOW + 1,
+        doubleXpUntil: NOW + DAY,
+      }),
+    ]) {
+      const { payload } = buildSessionCommit(result, profile, [], NOW)
+      expect(payload.xpEarned).toBe(5)
+    }
+  })
+})

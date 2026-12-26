@@ -6,7 +6,6 @@ import {
   parseCreateProfile,
   parseJsonBody,
   parseMetricEvent,
-  parseBuddySelect,
   parseProfilePatch,
 } from "../profileInput"
 
@@ -266,36 +265,6 @@ describe("parseProfilePatch", () => {
     expect(
       parseProfilePatch({ currentTopicId: "  ", locale: "fr" }),
     ).toMatchObject({ ok: false, issues: ["topic-invalid", "locale-invalid"] })
-  })
-})
-
-describe("parseBuddySelect", () => {
-  it("accepts exactly one non-empty avatarId", () => {
-    expect(parseBuddySelect({ avatarId: "  cody  " })).toEqual({
-      ok: true,
-      value: { avatarId: "cody" },
-    })
-  })
-
-  it("rejects a bad payload or a missing avatar", () => {
-    for (const body of [null, "cody", 42, []]) {
-      expect(parseBuddySelect(body)).toMatchObject({
-        ok: false,
-        issues: ["invalid-payload"],
-      })
-    }
-    for (const avatarId of [undefined, "", "   ", 42]) {
-      expect(parseBuddySelect({ avatarId })).toMatchObject({
-        ok: false,
-        issues: ["avatar-invalid"],
-      })
-    }
-  })
-
-  it("rejects unknown fields", () => {
-    expect(
-      parseBuddySelect({ avatarId: "cody", userId: "other" }),
-    ).toMatchObject({ ok: false, issues: ["unknown-field"] })
   })
 })
 

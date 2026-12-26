@@ -23,6 +23,7 @@ const PROFILE: Profile = {
   buddyFedXp: 120,
   buddies: [
     {
+      id: "buddy-1",
       avatarId: "luma",
       name: "Luma",
       fedXp: 120,

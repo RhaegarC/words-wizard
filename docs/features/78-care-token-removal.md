@@ -1,6 +1,6 @@
 # Feature 78 — Care Token removal
 
-> Priority: Medium · Mission 13 · **Status: In review**
+> Priority: Medium · Mission 13 · **Status: Done — merged in [PR #231](https://github.com/RhaegarC/words-wizard/pull/231)**
 > Depends on: 09 (session accounting), 14 and 26 (Profile/account), 23 (`/v1/me` routes),
 > 57 (buddy collection), 59–60 (daily tasks and streak), 72 (coins/shop).
 > Blocks: coordinates with 81 on Home stats, profile/streak state and system items.

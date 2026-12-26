@@ -67,6 +67,30 @@
   snapshots ×100 into those integer-cents columns while preserving all other profile/shop data,
   checks, indexes and foreign keys; migration `0010_shop_coins` introduced the original integer
   coin columns.
+- **System items (feature 81, migration `0016_system_items`):** `shop_items.kind` is `card`,
+  `double_xp`, `double_coin`, `streak_freeze` or `buddy_egg` (existing rows default `card`), with
+  nullable `buddy_avatar_id` for eggs. Three global items (Double XP / 双倍经验, Double Coins /
+  双倍金币, Streak Freeze / 连胜冻结) and one egg item per buddy catalogue avatar are seeded
+  inactive at price 0/stock 0. System item copy, kind and effect are fixed/derived (egg name and
+  description come from the catalogue avatar; default art is its egg stage); admins can edit only
+  price, stock, active and image, cannot delete, and archiving a buddy deactivates its egg until
+  restored while creating a buddy creates its egg. Purchases snapshot `kind` and `buddy_avatar_id`
+  on `owned_cards`.
+- **System item effects:** **Double XP** activates for seven UTC+8 calendar days including today
+  (`profiles.double_xp_from`/`double_xp_until`, no stacking) and doubles answer + completion +
+  mastery XP for sessions completed inside the window (summary, session/history, wallet and
+  `xp.earned` metric); **Double Coins** uses the same window (`double_coin_from`/`double_coin_until`)
+  and doubles the 100-cent daily-task award to 200 cents for awards recorded inside it. Both may
+  run together and are shown with expiry on Home, Shop and Prop Warehouse; an active boost blocks
+  using another card of that kind. **Use Buddy Egg** requires the current buddy to be Legendary and
+  switches to a fresh Egg-stage instance of the target avatar (`profiles.current_buddy_id`,
+  duplicate `buddies` rows with a stable instance `id`; old free buddy selection is removed).
+  **Use Streak Freeze** repairs exactly one missed yesterday when the previous complete day was the
+  day before yesterday, before or after today's completion (restoring the pre-break count after an
+  exact one-day reset), with `profiles.daily_repair_count`/`daily_repair_day` capturing that reset;
+  longer gaps or no prior streak reject without consuming the card. Use validates first, applies
+  the effect and marks `used_at` in one atomic batch, and returns updated `ShopState` including the
+  profile snapshot.
 
 ## Profile screen (from §8.3)
 

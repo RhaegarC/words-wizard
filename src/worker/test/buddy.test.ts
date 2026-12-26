@@ -15,8 +15,6 @@ import { TEST_ENV, createTestKey, mintToken, type TestKey } from "./tokens"
 
 vi.setConfig({ testTimeout: 90_000 })
 
-const NOW = Date.now()
-
 interface JwksServer {
   readonly url: string
   close(): Promise<void>
@@ -117,10 +115,6 @@ async function feed(oid: string): Promise<MeResponse> {
   return response.json() as Promise<MeResponse>
 }
 
-async function select(oid: string, body: unknown): Promise<Response> {
-  return call(oid, "/v1/me/buddy/select", { method: "POST", body })
-}
-
 beforeAll(async () => {
   key = await createTestKey()
   jwks = await startJwksServer(key.jwk)
@@ -154,6 +148,7 @@ describe("buddy creation and reading", () => {
     })
     expect(me.profile?.buddies).toEqual([
       {
+        id: expect.any(String),
         avatarId: "alex",
         name: null,
         fedXp: 0,
@@ -161,6 +156,7 @@ describe("buddy creation and reading", () => {
         legendaryAt: null,
       },
     ])
+    expect(me.profile?.currentBuddyId).toBe(me.profile?.buddies[0]?.id)
   })
 
   it("rejects buddy changes through the profile patch", async () => {
@@ -265,58 +261,17 @@ describe("feeding", () => {
   })
 })
 
-describe("collection and selection", () => {
-  it("refuses selection before Legendary and for unknown avatars", async () => {
-    const oid = "b-select-locked"
-    await createBuddyProfile(oid)
-    setBuddyFed(oid, "alex", 1_999)
-
-    expect((await select(oid, { avatarId: "cody" })).status).toBe(422)
-    expect((await select(oid, { avatarId: "nobody" })).status).toBe(422)
-    expect((await select(oid, {})).status).toBe(422)
-    expect((await select(oid, { avatarId: "cody", extra: 1 })).status).toBe(422)
-  })
-
-  it("selects an uncollected avatar after Legendary with its built-in name and a fresh clock", async () => {
-    const oid = "b-select-ok"
-    const created = await createBuddyProfile(oid)
-    setBuddyFed(oid, "alex", 2_000, NOW)
-    const response = await select(oid, { avatarId: "cody" })
-    expect(response.status).toBe(200)
-    const me = (await response.json()) as MeResponse
-
-    expect(me.profile).toMatchObject({
-      avatar: "cody",
-      characterName: "Hero",
-      xp: 0,
-      buddyFedXp: 0,
-    })
-    expect(me.profile?.buddies.map((row) => row.avatarId)).toEqual([
-      "alex",
-      "cody",
-    ])
-    expect(
-      me.profile?.buddies.find((row) => row.avatarId === "cody"),
-    ).toMatchObject({ name: null, fedXp: 0, legendaryAt: null })
-
-    // A collected Legendary avatar cannot be selected again.
-    setBuddyFed(oid, "cody", 2_000, NOW)
-    expect((await select(oid, { avatarId: "alex" })).status).toBe(422)
-    // An avatar already in the collection cannot be selected again either.
-    expect((await select(oid, { avatarId: "cody" })).status).toBe(422)
-    // The previous buddy row is unchanged.
-    expect(
-      worker.query<{ fed_xp: number; legendary_at: number | null }>(
-        `SELECT fed_xp, legendary_at FROM buddies WHERE user_id = '${oid}' AND avatar_id = 'alex'`,
-      )[0],
-    ).toMatchObject({ fed_xp: 2_000, legendary_at: expect.any(Number) })
-    expect(created.profile?.avatar).toBe("alex")
-  })
-
-  it("returns 401 for anonymous buddy actions", async () => {
+describe("buddy selection route removed", () => {
+  it("returns 401 for anonymous buddy actions and no longer exposes select", async () => {
     const response = await fetch(`${worker.baseUrl}/v1/me/buddy/feed`, {
       method: "POST",
     })
     expect(response.status).toBe(401)
+
+    const selected = await call("b-select-gone", "/v1/me/buddy/select", {
+      method: "POST",
+      body: { avatarId: "cody" },
+    })
+    expect(selected.status).toBe(404)
   })
 })

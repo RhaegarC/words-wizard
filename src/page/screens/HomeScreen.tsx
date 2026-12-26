@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 
 import { AvatarStage } from "../components/AvatarStage"
 import { formatCoins } from "@shared/coins"
+import { boostExpiryDay } from "@shared/boosts"
 import { DailyTasksCard } from "../components/DailyTasksCard"
 import { Icon } from "../components/Icon"
 import { InstallPromptSlot } from "../components/InstallPromptSlot"
@@ -131,6 +132,27 @@ export function HomeScreen({ profile }: { profile: Profile }) {
           <ProfileLink profile={profile} />
         </div>
       </header>
+
+      {view.doubleXpUntil === null && view.doubleCoinUntil === null ? null : (
+        <div className="home-boosts" role="status">
+          {view.doubleXpUntil === null ? null : (
+            <span className="home-boost-chip">
+              {t("home.boostStatus", {
+                boost: t("home.boostDoubleXp"),
+                day: boostExpiryDay(view.doubleXpUntil),
+              })}
+            </span>
+          )}
+          {view.doubleCoinUntil === null ? null : (
+            <span className="home-boost-chip">
+              {t("home.boostStatus", {
+                boost: t("home.boostDoubleCoin"),
+                day: boostExpiryDay(view.doubleCoinUntil),
+              })}
+            </span>
+          )}
+        </div>
+      )}
 
       <section className="hero" aria-labelledby="home-buddy-name">
         <div className="hero-pet">

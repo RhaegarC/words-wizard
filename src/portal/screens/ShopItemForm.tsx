@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 
 import { formatCoins } from "../../shared/coins"
-import type { ShopItem, ShopItemInput } from "../../shared/shop"
+import type { ShopItem, ShopItemInput, ShopItemPatch } from "../../shared/shop"
+import { shopItemKindLabel, systemItemEmoji } from "../../shared/systemItems"
 import {
   FormField,
   INPUT_CLASS,
@@ -102,9 +103,20 @@ export function ShopItemForm({ route, api, navigate, notify, report }: ScreenPro
         return
       }
 
-      const result = await api.updateShopItem(itemId, payload())
+      const result =
+        item !== null && item.kind !== "card"
+          ? await api.updateShopItem(itemId, {
+              priceCoins: Number(values.priceCoins),
+              stock: Number(values.stock),
+              active: values.active,
+            } satisfies ShopItemPatch)
+          : await api.updateShopItem(itemId, payload())
       setItem(result.item)
-      notify("Shop card saved.")
+      notify(
+        item !== null && item.kind !== "card"
+          ? "System item saved."
+          : "Shop card saved.",
+      )
       navigate({ screen: "shop" })
     } catch (caught) {
       setIssues(issueMessages(caught))
@@ -146,75 +158,114 @@ export function ShopItemForm({ route, api, navigate, notify, report }: ScreenPro
     }
   }
 
+  const isSystem = item !== null && item.kind !== "card"
+  const hasUploadedImage =
+    item?.imageUrl != null && /^https?:\/\//i.test(item.imageUrl)
+
   return (
     <>
       <PageHeading
-        title={itemId === null ? "New shop card" : "Edit shop card"}
-        description="Reward card content, coin price, stock and image."
+        title={
+          itemId === null
+            ? "New shop card"
+            : isSystem
+              ? "Edit system item"
+              : "Edit shop card"
+        }
+        description={
+          isSystem
+            ? "Built-in item: price, stock, active state and image are editable."
+            : "Reward card content, coin price, stock and image."
+        }
       />
 
       <IssueList issues={issues} />
 
       <form onSubmit={(event) => void save(event)} className="grid gap-5">
         <Panel>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="English title">
-              <input
-                className={INPUT_CLASS}
-                required
-                value={values.titleEn}
-                onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    titleEn: event.target.value,
-                  }))
-                }
-                placeholder="No Homework Today"
-              />
-            </FormField>
-            <FormField label="Chinese title">
-              <input
-                className={INPUT_CLASS}
-                required
-                value={values.titleZh}
-                onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    titleZh: event.target.value,
-                  }))
-                }
-                placeholder="今天免作业"
-              />
-            </FormField>
-          </div>
+          {isSystem ? (
+            <div className="mb-4 rounded-xl border border-[var(--admin-line)] bg-[var(--admin-canvas)] p-4">
+              <span className="text-[10px] font-black uppercase tracking-wider text-[var(--admin-purple)]">
+                {shopItemKindLabel(item.kind)}
+              </span>
+              <p className="mt-1 text-sm font-extrabold">
+                {item.titleEn} · {item.titleZh}
+              </p>
+              <p className="mt-1 text-xs text-[var(--admin-muted)]">
+                {item.descriptionEn}
+              </p>
+              <p className="text-xs text-[var(--admin-muted)]">
+                {item.descriptionZh}
+              </p>
+              <p className="mt-2 text-[11px] font-semibold text-[var(--admin-muted)]">
+                Built-in copy and effect are fixed.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="English title">
+                  <input
+                    className={INPUT_CLASS}
+                    required
+                    value={values.titleEn}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        titleEn: event.target.value,
+                      }))
+                    }
+                    placeholder="No Homework Today"
+                  />
+                </FormField>
+                <FormField label="Chinese title">
+                  <input
+                    className={INPUT_CLASS}
+                    required
+                    value={values.titleZh}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        titleZh: event.target.value,
+                      }))
+                    }
+                    placeholder="今天免作业"
+                  />
+                </FormField>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <FormField label="English description">
+                  <input
+                    className={INPUT_CLASS}
+                    required
+                    value={values.descriptionEn}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        descriptionEn: event.target.value,
+                      }))
+                    }
+                  />
+                </FormField>
+                <FormField label="Chinese description">
+                  <input
+                    className={INPUT_CLASS}
+                    required
+                    value={values.descriptionZh}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        descriptionZh: event.target.value,
+                      }))
+                    }
+                  />
+                </FormField>
+              </div>
+            </>
+          )}
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <FormField label="English description">
-              <input
-                className={INPUT_CLASS}
-                required
-                value={values.descriptionEn}
-                onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    descriptionEn: event.target.value,
-                  }))
-                }
-              />
-            </FormField>
-            <FormField label="Chinese description">
-              <input
-                className={INPUT_CLASS}
-                required
-                value={values.descriptionZh}
-                onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    descriptionZh: event.target.value,
-                  }))
-                }
-              />
-            </FormField>
             <FormField label="Price (coins)">
               <input
                 className={INPUT_CLASS}
@@ -272,20 +323,24 @@ export function ShopItemForm({ route, api, navigate, notify, report }: ScreenPro
 
         {itemId === null ? null : (
           <Panel>
-            <h2 className="text-sm font-extrabold">Card image</h2>
+            <h2 className="text-sm font-extrabold">
+              {isSystem ? "Item image" : "Card image"}
+            </h2>
             <p className="mt-1 text-xs text-[var(--admin-muted)]">
-              JPEG, PNG or WebP, up to 2 MB. Active cards require an image.
+              {isSystem
+                ? "Optional image overrides the built-in default. JPEG, PNG or WebP, up to 2 MB."
+                : "JPEG, PNG or WebP, up to 2 MB. Active cards require an image."}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-4">
-              {item?.imageUrl ? (
+              {hasUploadedImage ? (
                 <img
-                  src={item.imageUrl}
+                  src={item!.imageUrl!}
                   alt=""
                   className="h-28 w-28 rounded-xl border border-[var(--admin-line)] object-cover"
                 />
               ) : (
                 <span className="grid h-28 w-28 place-items-center rounded-xl border border-dashed border-[var(--admin-line)] bg-[var(--admin-canvas)] text-3xl">
-                  🎁
+                  {systemItemEmoji(item?.kind ?? "card")}
                 </span>
               )}
               <div className="flex flex-wrap gap-2">
@@ -309,15 +364,15 @@ export function ShopItemForm({ route, api, navigate, notify, report }: ScreenPro
                 >
                   {imageBusy
                     ? "Uploading…"
-                    : item?.imageUrl
+                    : hasUploadedImage
                       ? "Replace image"
                       : "Upload image"}
                 </button>
-                {item?.imageUrl ? (
+                {hasUploadedImage ? (
                   <button
                     type="button"
                     className={SECONDARY_BUTTON}
-                    disabled={imageBusy || item.active}
+                    disabled={imageBusy || item!.active}
                     onClick={() => void removeImage()}
                   >
                     Remove image

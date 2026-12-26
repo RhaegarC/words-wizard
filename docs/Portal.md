@@ -414,19 +414,30 @@ exist; that interim scope and its privacy review are recorded in
 
 ### 5.12 Shop
 
-Sidebar item **Shop** lists the classroom reward cards for teachers and administrators. The list
-shows each card's image (or a gift placeholder), English and Chinese titles, formatted coin price
-(trimmed decimals such as `1.5` or `2.75`), stock and whether it is active; inactive cards remain
-visible and marked, and **New shop card** opens the form.
+Sidebar item **Shop** lists the classroom reward cards and built-in **system items** for teachers
+and administrators. The list shows each item's image (or kind emoji/placeholder), kind label,
+English and Chinese titles, formatted coin price (trimmed decimals such as `1.5` or `2.75`), stock
+and whether it is active; inactive items remain visible and marked, and **New shop card** opens the
+form for custom cards.
 
-The create/edit form holds the required English and Chinese titles and short descriptions, coin
-price (decimal coins, non-negative, up to 2 decimal places, max 1,000,000; number input with
-`min=0` and `step=0.01`), stock (non-negative whole number), an image upload/replace/remove
-control, and the active checkbox. JPEG, PNG or WebP up to 2 MiB is accepted. A new card is created
-inactive; an active card requires an image, so the form creates the card first, then the image is
-uploaded and the card can be activated. Removing an image is refused while the card is active.
-Saving is immediate and has no content-version check; there is no delete action — deactivate a card
-to hide it from children, while already-owned cards keep their purchased snapshot.
+System items are seeded inactive at price 0/stock 0: **Double XP**, **Double Coins**, **Streak
+Freeze** and one **Buddy Egg** per buddy catalogue avatar (new buddies create their egg
+automatically; archiving a buddy deactivates its egg until restored). Their names/descriptions and
+effects are fixed/derived and read-only; the edit form shows them read-only and allows editing only
+price, stock, active state and an optional image override. System items cannot be deleted or have
+kind/copy changed, and they may be activated without an uploaded image; an egg for an archived
+buddy cannot be activated. A new buddy starts archived so its egg stays inactive until the buddy is
+restored.
+
+The create/edit form for custom cards holds the required English and Chinese titles and short
+descriptions, coin price (decimal coins, non-negative, up to 2 decimal places, max 1,000,000;
+number input with `min=0` and `step=0.01`), stock (non-negative whole number), an image
+upload/replace/remove control, and the active checkbox. JPEG, PNG or WebP up to 2 MiB is accepted.
+A new card is created inactive; an active card requires an image, so the form creates the card
+first, then the image is uploaded and the card can be activated. Removing an image is refused while
+the card is active. Saving is immediate and has no content-version check; there is no delete action
+— deactivate a card to hide it from children, while already-owned cards keep their purchased
+snapshot.
 
 ### 5.13 Buddies
 

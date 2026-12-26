@@ -1,6 +1,6 @@
 # Feature 82 — Import existing words into new topics
 
-> Priority: Medium · Mission 13 · **Status: In review**
+> Priority: Medium · Mission 13 · **Status: Done — merged in [PR #235](https://github.com/RhaegarC/words-wizard/pull/235)**
 > Depends on: 30–31 (word library and pack membership), 61 (draft topics/word import), 63
 > (200-word cap and pack-size preview), 68 (headword/phrase parsing and normalisation).
 > Blocks: none.

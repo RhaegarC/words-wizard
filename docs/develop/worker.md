@@ -482,6 +482,52 @@ day.
   `price_cents`; negative, non-finite, >2-decimal and over-max prices return `422`
   (`invalid-price`). Shop writes do not bump the content version.
 
+### System items (feature 81)
+
+- **Schema — migration `0016_system_items`:** adds `shop_items.kind` (`card`, `double_xp`,
+  `double_coin`, `streak_freeze`, `buddy_egg`, default `card`) and nullable `buddy_avatar_id`
+  (unique), plus `owned_cards.kind`/`buddy_avatar_id`. It seeds `system-double-xp`,
+  `system-double-coin`, `system-streak-freeze` and one `egg-<avatarId>` per existing avatar,
+  all inactive at price 0/stock 0. Profiles gain `current_buddy_id`, `double_xp_from/_until`,
+  `double_coin_from/_until`, `daily_repair_count` and `daily_repair_day`; `buddies` is rebuilt
+  with a stable `id` primary key (no unique `(user_id, avatar_id)`), existing rows get
+  `buddy:<user_id>:<avatar_id>` ids and `current_buddy_id` points at the current avatar row.
+- **Copy/image resolution:** `src/shared/systemItems.ts` owns stable ids, kinds, emoji fallbacks
+  and bilingual copy. Global system items always return their fixed copy; buddy eggs derive
+  `"<name> Egg"` / `"<nameZh> 蛋"` and descriptions from the current avatar row, with the egg
+  stage art (`assetSrc`) as default image until an admin uploads one. Admin Shop/API responses
+  expose the effective `kind`, `buddyAvatarId`, bilingual title/description and `imageUrl`.
+  Admin PATCH rejects title/description/kind edits on system items and ignores those columns when
+  updating; only price, stock, active and image change. System items do not require an uploaded
+  image to activate; an egg whose buddy is archived cannot activate. Admin buddy create inserts
+  its egg row in the same batch; archive deactivates the egg (restore leaves it inactive).
+- **Purchase/Use (`POST /v1/me/shop/purchase`, `POST /v1/me/shop/cards/:id/use`):** purchases copy
+  `kind`/`buddy_avatar_id` into the owned snapshot as before. `ShopState` is
+  `{ coins, items, cards, profile }`; GET and purchase/Use return the updated profile snapshot.
+  Use validates the card kind first, then runs one guarded D1 batch (mark `used_at` plus effect)
+  and returns the refreshed state; rejection writes nothing and leaves the card Available.
+  - `double_xp` / `double_coin`: reject while `now < *_until`; otherwise set `*_from = now` and
+    `*_until = utc8DayRange(now).end + 6 days` (seven UTC+8 calendar days including today).
+    `src/shared/boosts.ts` owns window/doubling helpers; `buildSessionCommit` doubles total
+    answer + completion + mastery XP for sessions whose `completedAt` is in the Double XP window
+    (summary, payload XP, wallet and metrics), while the Worker doubles the daily coin award to
+    200 cents when the activity timestamp is in the Double Coin window.
+  - `buddy_egg`: requires the current buddy (`current_buddy_id`) to be Legendary and the snapshot
+    avatar to exist (archived owned targets allowed); inserts a fresh `buddies` row (id
+    `buddy-<uuid>`, `fed_xp = 0`) and moves `profiles.avatar` and `current_buddy_id` to it.
+    Duplicate avatars are allowed.
+  - `streak_freeze`: `repairDailyStreak` (shared) accepts exactly one missed yesterday. Before
+    today's completion it moves `daily_last_complete_date` from D-2 to D-1 while keeping count and
+    best. An exact one-day reset on today's completion stores `daily_repair_count`/`daily_repair_day`;
+    using the card that day restores `count = repairCount + 1` and `best = max(best, count)`, then
+    clears the repair fields. Longer gaps, no prior streak or stale repair day reject with 409.
+- **Buddy routes:** `POST /v1/me/buddy/feed` targets the current instance by `current_buddy_id`;
+  `POST /v1/me/buddy/select` and its parser/provider method are removed. `/v1/me` returns buddy
+  instances with ids, `currentBuddyId`, and the four boost window fields.
+- **Daily completion:** `dailyCompletionForActivity` takes the award cents computed with
+  `coinAwardCents(profile, activityAt)` (100 or 200 cents); the chosen amount is written to
+  `coin_awards.amount_cents` and added to `profiles.coin_cents` in the same atomic batch.
+
 ### Buddy catalogue (feature 73)
 
 - **Schema — migration `0011_buddy_catalogue`:** adds nullable `avatars.archived_at` (null = active

@@ -4,14 +4,13 @@ import { AvatarPortrait } from "../components/AvatarPortrait"
 import { AvatarStage } from "../components/AvatarStage"
 import { Icon } from "../components/Icon"
 import { progressProvider } from "../api/provider"
-import { getActiveAvatars, getAvatarSet } from "../content"
+import { getAvatarSet } from "../content"
 import { buddyDisplayName } from "@shared/buddies"
 import {
   buddyFeedAmount,
   buddyGrowth,
-  canSelectNewBuddy,
-  collectionBuddies,
-  uncollectedAvatarIds,
+  findCurrentBuddy,
+  groupOwnedBuddies,
 } from "@shared/buddy"
 import { stageProgress } from "@shared/progression"
 import type { Profile } from "@shared/types"
@@ -19,9 +18,10 @@ import { useLocale } from "../i18n/LocaleProvider"
 import { stageMessageKey } from "../i18n/stages"
 
 /**
- * PRD §7.1–§7.5 and feature 57. Everything on this screen is derived from the
- * profile at render time; the writes are feeding the current buddy and
- * selecting a new buddy after Legendary.
+ * PRD §7.1–§7.5, feature 57 and feature 81. Everything on this screen is
+ * derived from the profile at render time; the only write is feeding the
+ * current buddy. Owned buddy instances are grouped by avatar (display-only);
+ * new buddies come from Buddy Eggs in the Prop Warehouse.
  */
 export function CharacterScreen({
   profile,
@@ -32,21 +32,16 @@ export function CharacterScreen({
 }) {
   const { locale, t } = useLocale()
   const avatars = getAvatarSet()
-  const activeAvatars = getActiveAvatars()
   const [feedPending, setFeedPending] = useState(false)
   const [feedFailed, setFeedFailed] = useState(false)
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const [selectPending, setSelectPending] = useState(false)
-  const [selectFailed, setSelectFailed] = useState(false)
   const feedBusy = useRef(false)
-  const selectBusy = useRef(false)
 
   const avatar = avatars.find((entry) => entry.id === profile.avatar)
   const builtInName = avatar
     ? buddyDisplayName(avatar, locale)
     : profile.characterName
   const currentBuddy =
-    profile.buddies.find((buddy) => buddy.avatarId === profile.avatar) ??
+    findCurrentBuddy(profile.buddies, profile.currentBuddyId, profile.avatar) ??
     null
   const feedXp = currentBuddy?.fedXp ?? profile.buddyFedXp
   const growth = buddyGrowth(feedXp)
@@ -57,10 +52,10 @@ export function CharacterScreen({
   const percent = Math.round(
     Math.min(1, Math.max(0, feedXp) / growth.target) * 100,
   )
-  const collection = collectionBuddies(profile.buddies)
-  const avatarIds = activeAvatars.map((entry) => entry.id)
-  const uncollected = uncollectedAvatarIds(avatarIds, profile.buddies)
-  const showSelect = canSelectNewBuddy(currentBuddy, profile.buddies, avatarIds)
+  const grouped = groupOwnedBuddies(
+    profile.buddies,
+    avatars.map((entry) => entry.id),
+  )
   const stageName = t(stageMessageKey(progress.stage))
   const stageStatus =
     progress.nextStage === null
@@ -90,29 +85,6 @@ export function CharacterScreen({
       .finally(() => {
         feedBusy.current = false
         setFeedPending(false)
-      })
-  }
-
-  function chooseBuddy(avatarId: string) {
-    if (selectBusy.current) return
-
-    selectBusy.current = true
-    setSelectPending(true)
-    setSelectFailed(false)
-
-    void progressProvider
-      .selectBuddy(avatarId)
-      .then((updated) => {
-        onProfileUpdated(updated)
-        setPickerOpen(false)
-      })
-      .catch((reason: unknown) => {
-        console.error("[character] Could not select the buddy", reason)
-        setSelectFailed(true)
-      })
-      .finally(() => {
-        selectBusy.current = false
-        setSelectPending(false)
       })
   }
 
@@ -189,78 +161,39 @@ export function CharacterScreen({
             <span>{t("character.collection")}</span>
             <b>
               {t("character.collectionCount", {
-                count: collection.length,
-                total: activeAvatars.length,
+                count: grouped.length,
+                total: avatars.length,
               })}
             </b>
           </header>
-          {collection.length === 0 ? (
+          {grouped.length === 0 ? (
             <small>{t("character.collectionEmpty")}</small>
           ) : (
             <ul className="buddy-collection-list">
-              {collection.map((buddy) => {
+              {grouped.map(({ avatarId, count }) => {
                 const entry = avatars.find(
-                  (candidate) => candidate.id === buddy.avatarId,
+                  (candidate) => candidate.id === avatarId,
                 )
                 const name = entry
                   ? buddyDisplayName(entry, locale)
-                  : buddy.avatarId
+                  : avatarId
 
                 return (
-                  <li key={buddy.avatarId}>
+                  <li key={avatarId}>
                     {entry ? <AvatarPortrait avatar={entry} /> : null}
                     <span>{name}</span>
+                    {count > 1 ? (
+                      <b className="buddy-count" aria-label={`×${count}`}>
+                        ×{count}
+                      </b>
+                    ) : null}
                   </li>
                 )
               })}
             </ul>
           )}
-          {collection.length >= activeAvatars.length ? (
+          {grouped.length >= avatars.length ? (
             <small>{t("character.collectionComplete")}</small>
-          ) : null}
-          {showSelect ? (
-            <button
-              type="button"
-              className="button secondary"
-              disabled={selectPending}
-              onClick={() => setPickerOpen((open) => !open)}
-            >
-              {t("character.selectNewBuddy")}
-            </button>
-          ) : null}
-          {pickerOpen && showSelect ? (
-            <div
-              className="buddy-picker"
-              role="group"
-              aria-label={t("character.chooseBuddy")}
-            >
-              {uncollected.map((avatarId) => {
-                const entry = avatars.find(
-                  (candidate) => candidate.id === avatarId,
-                )
-
-                if (entry === undefined) return null
-
-                return (
-                  <button
-                    key={avatarId}
-                    type="button"
-                    className="buddy-picker-option"
-                    disabled={selectPending}
-                    onClick={() => chooseBuddy(avatarId)}
-                  >
-                    <AvatarPortrait avatar={entry} />
-                    <span>{buddyDisplayName(entry, locale)}</span>
-                  </button>
-                )
-              })}
-            </div>
-          ) : null}
-          {selectPending ? <small>{t("character.working")}</small> : null}
-          {selectFailed ? (
-            <p className="character-error" role="alert">
-              {t("character.actionFailed")}
-            </p>
           ) : null}
         </article>
       </div>

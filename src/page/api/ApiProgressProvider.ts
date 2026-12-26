@@ -266,7 +266,9 @@ export class ApiProgressProvider implements ProgressProvider {
   async getShop(): Promise<ShopState> {
     this.requireIdentity()
 
-    return this.client.request<ShopState>("/v1/me/shop")
+    const state = await this.client.request<ShopState>("/v1/me/shop")
+    this.applyShopProfile(state.profile)
+    return state
   }
 
   async purchaseShopItem(itemId: string): Promise<ShopState> {
@@ -276,7 +278,7 @@ export class ApiProgressProvider implements ProgressProvider {
       "/v1/me/shop/purchase",
       { method: "POST", body: { itemId } },
     )
-    this.applyCoins(state.coins)
+    this.applyShopProfile(state.profile)
     return state
   }
 
@@ -287,16 +289,13 @@ export class ApiProgressProvider implements ProgressProvider {
       `/v1/me/shop/cards/${encodeURIComponent(cardId)}/use`,
       { method: "POST" },
     )
-    this.applyCoins(state.coins)
+    this.applyShopProfile(state.profile)
     return state
   }
 
-  private applyCoins(coins: number): void {
+  private applyShopProfile(profile: ServerProfile): void {
     if (this.snapshot?.profile) {
-      this.snapshot = {
-        ...this.snapshot,
-        profile: { ...this.snapshot.profile, coins },
-      }
+      this.snapshot = { ...this.snapshot, profile }
     }
   }
 
@@ -421,21 +420,6 @@ export class ApiProgressProvider implements ProgressProvider {
     const response = await this.client.request<MeResponse>(
       "/v1/me/buddy/feed",
       { method: "POST" },
-    )
-
-    this.snapshot = response
-    if (response.profile === null) {
-      throw new Error("No profile exists for this identity")
-    }
-
-    return mapProfile(response.profile, oid)
-  }
-
-  async selectBuddy(avatarId: string): Promise<Profile> {
-    const oid = this.requireIdentity()
-    const response = await this.client.request<MeResponse>(
-      "/v1/me/buddy/select",
-      { method: "POST", body: { avatarId } },
     )
 
     this.snapshot = response

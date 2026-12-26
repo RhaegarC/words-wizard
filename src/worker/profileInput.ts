@@ -236,35 +236,6 @@ export function parseProfilePatch(body: unknown): Parsed<ProfilePatchInput> {
   return { ok: true, value }
 }
 
-export type BuddySelectIssue =
-  | "invalid-payload"
-  | "unknown-field"
-  | "avatar-invalid"
-
-export type ParsedBuddySelect =
-  | { readonly ok: true; readonly value: { readonly avatarId: string } }
-  | { readonly ok: false; readonly issues: readonly BuddySelectIssue[] }
-
-/** `POST /v1/me/buddy/select`: exactly one non-empty `avatarId` field. */
-export function parseBuddySelect(body: unknown): ParsedBuddySelect {
-  if (!isRecord(body)) return { ok: false, issues: ["invalid-payload"] }
-
-  const issues: BuddySelectIssue[] = []
-
-  for (const key of Object.keys(body)) {
-    if (key !== "avatarId") issues.push("unknown-field")
-  }
-
-  const avatarId = body.avatarId
-  if (typeof avatarId !== "string" || avatarId.trim() === "") {
-    issues.push("avatar-invalid")
-  }
-
-  if (issues.length > 0) return { ok: false, issues }
-
-  return { ok: true, value: { avatarId: (avatarId as string).trim() } }
-}
-
 export type EventInputIssue =
   | "invalid-payload"
   | "unknown-field"
