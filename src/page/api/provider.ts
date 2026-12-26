@@ -62,7 +62,6 @@ export const progressProvider: ProgressProvider = {
   getExam: (topicId) => requireProvider().getExam(topicId),
   submitExam: (submission) => requireProvider().submitExam(submission),
   feedBuddy: () => requireProvider().feedBuddy(),
-  selectBuddy: (avatarId) => requireProvider().selectBuddy(avatarId),
   saveDictation: (input) => requireProvider().saveDictation(input),
   listDictations: (before) => requireProvider().listDictations(before),
   getDictation: (id) => requireProvider().getDictation(id),

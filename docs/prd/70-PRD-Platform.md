@@ -65,7 +65,12 @@ correct/incorrect counts, elapsed duration and start/finish timestamps. It casca
 `shop_items.price_cents` and `owned_cards.price_cents` are SQLite `INTEGER` cents (1 coin =
 100 cents); the API and UI expose decimal `coins`/`priceCoins` values with at most two decimal
 places. Migration `0015_coin_cents` converts the original integer columns ×100. The unique
-`(user_id, day)` coin award ledger records 100 cents per completed UTC+8 daily-task day;
+`(user_id, day)` coin award ledger records 100 cents per completed UTC+8 daily-task day
+(200 while Double Coins is active; feature 81 adds `shop_items.kind`/`buddy_avatar_id`,
+`owned_cards.kind`/`buddy_avatar_id`, profile boost windows `double_xp_from`/`double_xp_until` and
+`double_coin_from`/`double_coin_until`, streak-repair state `daily_repair_count`/`daily_repair_day`,
+`profiles.current_buddy_id`, and rebuilds `buddies` with an instance `id` primary key allowing
+duplicate avatars in migration `0016_system_items`);
 purchases deduct cents atomically and owned snapshots keep their `price_cents`.
 
 `sessions.kind` is `daily`, `monthly`, `free`, or `challenge`. `topic_exam_progress` has one row per

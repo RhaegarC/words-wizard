@@ -67,24 +67,50 @@ export function collectionBuddies(
   )
 }
 
-/** Avatars with no buddy row yet, in the bundled avatar order. */
-export function uncollectedAvatarIds(
-  avatarIds: readonly string[],
-  buddies: readonly Pick<BuddyRecord, "avatarId">[],
-): string[] {
-  const taken = new Set(buddies.map((buddy) => buddy.avatarId))
-
-  return avatarIds.filter((id) => !taken.has(id))
+/** Feature 81: the current buddy instance, with an avatar fallback for old data. */
+export function findCurrentBuddy<T extends Pick<BuddyRecord, "id" | "avatarId">>(
+  buddies: readonly T[],
+  currentBuddyId: string | null | undefined,
+  avatarId: string,
+): T | undefined {
+  return (
+    buddies.find((buddy) => buddy.id === currentBuddyId) ??
+    buddies.find((buddy) => buddy.avatarId === avatarId)
+  )
 }
 
-/** Selecting a new buddy requires a Legendary current buddy and an unused avatar. */
-export function canSelectNewBuddy(
-  current: Pick<BuddyRecord, "fedXp"> | null | undefined,
+export interface OwnedBuddyGroup {
+  readonly avatarId: string
+  readonly count: number
+}
+
+/**
+ * Feature 81: all owned buddy instances grouped by avatar in catalogue order,
+ * including non-Legendary, current and archived-owned avatars.
+ */
+export function groupOwnedBuddies(
   buddies: readonly Pick<BuddyRecord, "avatarId">[],
   avatarIds: readonly string[],
-): boolean {
-  if (current === null || current === undefined) return false
-  if (!isBuddyLegendary(current.fedXp)) return false
+): OwnedBuddyGroup[] {
+  const counts = new Map<string, number>()
 
-  return uncollectedAvatarIds(avatarIds, buddies).length > 0
+  for (const buddy of buddies) {
+    counts.set(buddy.avatarId, (counts.get(buddy.avatarId) ?? 0) + 1)
+  }
+
+  const groups: OwnedBuddyGroup[] = []
+
+  for (const avatarId of avatarIds) {
+    const count = counts.get(avatarId)
+    if (count !== undefined && count > 0) {
+      groups.push({ avatarId, count })
+      counts.delete(avatarId)
+    }
+  }
+
+  for (const avatarId of [...counts.keys()].sort()) {
+    groups.push({ avatarId, count: counts.get(avatarId)! })
+  }
+
+  return groups
 }

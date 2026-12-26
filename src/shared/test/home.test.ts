@@ -272,3 +272,23 @@ describe("buildHomeView", () => {
   })
 
 })
+
+describe("Home boost indicators (feature 81)", () => {
+  it("reports only active boost windows with their expiry timestamp", () => {
+    const active = build(
+      makeProfile({
+        doubleXpFrom: NOW - 1_000,
+        doubleXpUntil: NOW + DAY,
+        doubleCoinFrom: NOW - DAY,
+        doubleCoinUntil: NOW,
+      }),
+      [],
+    )
+    expect(active.doubleXpUntil).toBe(NOW + DAY)
+    expect(active.doubleCoinUntil).toBeNull()
+
+    const none = build(makeProfile(), [])
+    expect(none.doubleXpUntil).toBeNull()
+    expect(none.doubleCoinUntil).toBeNull()
+  })
+})

@@ -1,4 +1,5 @@
 import { config } from "./config"
+import { doubleXpAmount } from "./boosts"
 import { METRIC_NAMES, type MetricName } from "./metrics"
 import type {
   IntroductionWrite,
@@ -274,6 +275,9 @@ export function buildSessionCommit(
   }
 
   const xp = awardXp(result, mastered)
+  // Feature 81: Double XP doubles the total answer + completion + mastery XP
+  // for a session completed inside the active UTC+8 boost window.
+  const totalXp = doubleXpAmount(xp.total, profile, result.completedAt)
   // Feature 57: session XP goes to the wallet; the buddy's stage only moves
   // when that XP is fed, so the summary keeps showing the current buddy stage.
   const stageBefore = deriveStage(profile.buddyFedXp)
@@ -281,7 +285,7 @@ export function buildSessionCommit(
 
   const metrics: Partial<Record<MetricName, number>> = {
     [METRIC_NAMES.sessionCompleted]: 1,
-    [METRIC_NAMES.xpEarned]: xp.total,
+    [METRIC_NAMES.xpEarned]: totalXp,
   }
 
   if (learned > 0) {
@@ -293,7 +297,7 @@ export function buildSessionCommit(
   }
 
   const profilePatch: ProfilePatch = {
-    xp: profile.xp + xp.total,
+    xp: profile.xp + totalXp,
     lastPracticeAt: now,
     completedSessions: profile.completedSessions + 1,
   }
@@ -319,7 +323,7 @@ export function buildSessionCommit(
         contentVersion: options.contentVersion ?? "",
         finishedAt: result.completedAt,
       },
-      xpEarned: xp.total,
+      xpEarned: totalXp,
       profile: profilePatch,
       progress,
       introductions: options.introductions ?? [],
@@ -328,7 +332,7 @@ export function buildSessionCommit(
     summary: {
       wordsPracticed: result.words.length,
       wordsMastered: mastered,
-      xpEarned: xp.total,
+      xpEarned: totalXp,
       stageBefore,
       stageAfter,
       progress: stageProgress(profile.buddyFedXp),

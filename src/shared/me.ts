@@ -37,6 +37,13 @@ export interface ServerProfile {
   /** Feature 57: current buddy's fed XP and all buddy rows. */
   buddyFedXp: number
   buddies: BuddyRecord[]
+  /** Feature 81: current buddy instance id (duplicates may share avatarId). */
+  currentBuddyId: string | null
+  /** Feature 81: boost windows (UTC epoch ms), null when never activated. */
+  doubleXpFrom: number | null
+  doubleXpUntil: number | null
+  doubleCoinFrom: number | null
+  doubleCoinUntil: number | null
 }
 
 export interface ServerProgress {

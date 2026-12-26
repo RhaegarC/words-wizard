@@ -597,37 +597,6 @@ describe("profile patch", () => {
     ).toBe(1)
   })
 
-  it("keeps the nickname when selecting a new buddy", async () => {
-    const oid = "user-nickname-buddy"
-    await createProfile(oid, { nickname: "Mia", locale: "en" })
-    worker.query(
-      `UPDATE buddies SET fed_xp = 2000, legendary_at = 1000 WHERE user_id = '${oid}'`,
-    )
-
-    const response = await call("/v1/me/buddy/select", {
-      token: await token(oid),
-      method: "POST",
-      body: { avatarId: "cody" },
-    })
-    const me = await json<MeResponse>(response)
-
-    expect(response.status).toBe(200)
-    expect(me.profile).toMatchObject({
-      name: "Mia",
-      nickname: "Mia",
-      avatar: "cody",
-    })
-    expect(
-      count("buddies", `user_id = '${oid}' AND avatar_id = 'cody' AND name IS NULL`),
-    ).toBe(1)
-    expect(
-      count(
-        "profiles",
-        `user_id = '${oid}' AND nickname = 'Mia' AND character_name = 'Hero'`,
-      ),
-    ).toBe(1)
-  })
-
   it("does not let a nickname patch touch another user's profile", async () => {
     await createProfile("user-nickname-owner", {
       nickname: "Owner",

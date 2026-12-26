@@ -70,15 +70,18 @@ legacy `name` (always null after feature 73; catalogue names are authoritative),
 
 **Collection and selection (feature 57):**
 
-- Every Legendary buddy joins a view-only **collection** (portrait and catalogue name; archived
-  buddies already owned stay visible).
-- Once the current buddy is Legendary and an uncollected active avatar remains, **Select new
-  buddy** offers only active avatars with no buddy row for the child; archived buddies are never
-  newly selectable. Choosing one starts a fresh Egg buddy (`fed_xp = 0`, the catalogue name) and
-  makes it current without changing the user profile name; the previous Legendary buddy stays in
-  the collection.
-- Collected avatars cannot be re-selected. When every active buddy is collected the collection
-  is complete; the last buddy stays current.
+- Feature 81 rebuilds `buddies` with a stable instance `id` primary key so duplicate avatars are
+  allowed, and adds `profiles.current_buddy_id` pointing at the current instance (`profiles.avatar`
+  stays as the current avatar id). Migration `0016_system_items` assigns existing rows ids and
+  points current references; feeding targets the instance by `current_buddy_id`.
+- The free **Select new buddy** picker and `POST /v1/me/buddy/select` are removed. New buddies come
+  from **Buddy Eggs** in the Prop Warehouse: buying is ungated, while **Use** requires the current
+  buddy to be Legendary and switches to a fresh Egg-stage instance (`fed_xp = 0`) of any existing
+  avatar (including archived owned targets); duplicates are allowed and previous buddies stay
+  owned.
+- My Buddy lists all owned instances grouped by avatar in catalogue order with a `×count` badge
+  when more than one is owned, including non-Legendary, current and archived-owned avatars. The
+  list is display-only; only feeding the current instance is writable.
 - Character Creation chooses an active avatar only and asks for no buddy name; Profile no
   longer edits the buddy avatar or name.
 

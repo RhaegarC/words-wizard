@@ -1,8 +1,8 @@
 import { centsToCoins } from "../../shared/coins"
+import { coinAwardCents } from "../../shared/boosts"
 import {
   BUDDY_LEGENDARY_XP,
   buddyFeedAmount,
-  isBuddyLegendary,
 } from "../../shared/buddy"
 import { effectiveDailyStreak } from "../../shared/dailyStreak"
 import { utc8DayKey } from "../../shared/dailyTasks"
@@ -43,7 +43,6 @@ import {
   ProfileNotFoundError,
   UnknownPackWordError,
   UnknownWordError,
-  ValidationFailedError,
 } from "../errors"
 
 import type { D1Database, D1PreparedStatement } from "./d1"
@@ -88,9 +87,17 @@ export interface ProfileRow {
   locale: string
   role: string
   user_avatar_key: string | null
+  current_buddy_id: string | null
+  double_xp_from: number | null
+  double_xp_until: number | null
+  double_coin_from: number | null
+  double_coin_until: number | null
+  daily_repair_count: number | null
+  daily_repair_day: string | null
 }
 
 export interface BuddyRow {
+  id: string
   user_id: string
   avatar_id: string
   name: string | null
@@ -128,6 +135,7 @@ export interface IntroductionRow {
 
 function toBuddyRecord(row: BuddyRow): BuddyRecord {
   return {
+    id: row.id,
     avatarId: row.avatar_id,
     name: row.name,
     fedXp: row.fed_xp,
@@ -142,7 +150,9 @@ export function toServerProfile(
   buddies: readonly BuddyRow[] = [],
   now = Date.now(),
 ): ServerProfile {
-  const current = buddies.find((buddy) => buddy.avatar_id === row.avatar)
+  const current =
+    buddies.find((buddy) => buddy.id === row.current_buddy_id) ??
+    buddies.find((buddy) => buddy.avatar_id === row.avatar)
   const nickname =
     row.nickname.trim() === "" ? row.character_name : row.nickname
   const streak = effectiveDailyStreak(
@@ -173,6 +183,11 @@ export function toServerProfile(
     userAvatarKey: row.user_avatar_key,
     buddyFedXp: current?.fed_xp ?? 0,
     buddies: buddies.map(toBuddyRecord),
+    currentBuddyId: current?.id ?? row.current_buddy_id ?? null,
+    doubleXpFrom: row.double_xp_from ?? null,
+    doubleXpUntil: row.double_xp_until ?? null,
+    doubleCoinFrom: row.double_coin_from ?? null,
+    doubleCoinUntil: row.double_coin_until ?? null,
   }
 }
 
@@ -233,8 +248,11 @@ const INSERT_PROFILE = `INSERT OR IGNORE INTO profiles (
 ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, 0, 0, 0, NULL, NULL, ?, ?)`
 
 const INSERT_FIRST_BUDDY = `INSERT OR IGNORE INTO buddies (
-  user_id, avatar_id, name, fed_xp, created_at, legendary_at
-) VALUES (?, ?, NULL, 0, ?, NULL)`
+  id, user_id, avatar_id, name, fed_xp, created_at, legendary_at
+) VALUES (?, ?, ?, NULL, 0, ?, NULL)`
+
+const SET_CURRENT_BUDDY = `UPDATE profiles SET current_buddy_id = ?
+WHERE user_id = ? AND current_buddy_id IS NULL`
 
 const SET_AVATAR_KEY = `UPDATE profiles SET user_avatar_key = ? WHERE user_id = ?`
 
@@ -304,7 +322,9 @@ export async function readProfile(
       `SELECT user_id, character_name, nickname, avatar, current_topic_id, xp, coin_cents,
               created_at, last_practice_at, completed_sessions, daily_streak_count,
               daily_best_streak, daily_last_complete_date, last_monthly_review_at,
-              locale, role, user_avatar_key
+              locale, role, user_avatar_key, current_buddy_id, double_xp_from,
+              double_xp_until, double_coin_from, double_coin_until,
+              daily_repair_count, daily_repair_day
          FROM profiles WHERE user_id = ?`,
     )
     .bind(oid)
@@ -317,26 +337,14 @@ export async function readBuddies(
 ): Promise<BuddyRow[]> {
   const result = await db
     .prepare(
-      `SELECT user_id, avatar_id, name, fed_xp, created_at, legendary_at
+      `SELECT id, user_id, avatar_id, name, fed_xp, created_at, legendary_at
          FROM buddies WHERE user_id = ?
-        ORDER BY created_at, avatar_id`,
+        ORDER BY created_at, id`,
     )
     .bind(oid)
     .all<BuddyRow>()
 
   return result.results
-}
-
-async function readAvatarRow(
-  db: D1Database,
-  avatarId: string,
-): Promise<{ id: string; name: string; nameZh: string } | null> {
-  return db
-    .prepare(
-      "SELECT id, name, name_zh FROM avatars WHERE id = ? AND archived_at IS NULL",
-    )
-    .bind(avatarId)
-    .first<{ id: string; name: string; nameZh: string }>()
 }
 
 export async function readUser(
@@ -358,9 +366,9 @@ export async function readMe(db: D1Database, oid: string, now = Date.now()) {
       readProfile(db, oid),
       db
         .prepare(
-          `SELECT user_id, avatar_id, name, fed_xp, created_at, legendary_at
+          `SELECT id, user_id, avatar_id, name, fed_xp, created_at, legendary_at
              FROM buddies WHERE user_id = ?
-            ORDER BY created_at, avatar_id`,
+            ORDER BY created_at, id`,
         )
         .bind(oid)
         .all<BuddyRow>(),
@@ -464,10 +472,12 @@ export async function createProfile(
   const created = (result.meta?.changes ?? 0) === 1
 
   if (created) {
+    const buddyId = `buddy-${crypto.randomUUID()}`
     await db.batch([
       db
         .prepare(INSERT_FIRST_BUDDY)
-        .bind(oid, input.avatar, now),
+        .bind(buddyId, oid, input.avatar, now),
+      db.prepare(SET_CURRENT_BUDDY).bind(buddyId, oid),
       ...METRIC_NAME_VALUES.map((name) =>
         db.prepare(ENSURE_METRIC).bind(oid, name, now),
       ),
@@ -741,6 +751,13 @@ export async function commitSession(
             daily: payload.session.kind === "daily",
             free: payload.session.kind === "free",
           },
+          coinAwardCents(
+            {
+              doubleCoinFrom: profile.double_coin_from,
+              doubleCoinUntil: profile.double_coin_until,
+            },
+            payload.session.finishedAt,
+          ),
         )
       : null
   const statements: D1PreparedStatement[] = [
@@ -884,6 +901,13 @@ export async function commitChallenge(
         },
         payload.session.finishedAt,
         { challenge: true },
+        coinAwardCents(
+          {
+            doubleCoinFrom: profile.double_coin_from,
+            doubleCoinUntil: profile.double_coin_until,
+          },
+          payload.session.finishedAt,
+        ),
       )
     : null
   const statements: D1PreparedStatement[] = [
@@ -1066,7 +1090,7 @@ WHERE user_id = ? AND xp = ?`
 
 const ADD_BUDDY_FED = `UPDATE buddies SET fed_xp = fed_xp + ?,
   legendary_at = CASE WHEN ? >= ? THEN COALESCE(legendary_at, ?) ELSE legendary_at END
-WHERE user_id = ? AND avatar_id = ? AND fed_xp = ? AND changes() = 1`
+WHERE user_id = ? AND id = ? AND fed_xp = ? AND changes() = 1`
 
 const INSERT_BUDDY_STAGE_EVENT = `INSERT OR IGNORE INTO metric_events
   (user_id, event_id, name, delta, created_at)
@@ -1092,7 +1116,9 @@ export async function feedBuddy(
   if (profile === null) throw new ProfileNotFoundError()
 
   const buddies = await readBuddies(db, oid)
-  const current = buddies.find((buddy) => buddy.avatar_id === profile.avatar)
+  const current =
+    buddies.find((buddy) => buddy.id === profile.current_buddy_id) ??
+    buddies.find((buddy) => buddy.avatar_id === profile.avatar)
   if (current === undefined) return readMe(db, oid)
 
   const amount = buddyFeedAmount(current.fed_xp, profile.xp)
@@ -1111,13 +1137,13 @@ export async function feedBuddy(
         BUDDY_LEGENDARY_XP,
         now,
         oid,
-        current.avatar_id,
+        current.id,
         current.fed_xp,
       ),
   ]
 
   if (stageAfter !== stageBefore) {
-    const eventId = `buddy-stage:${oid}:${current.avatar_id}:${stageAfter}`
+    const eventId = `buddy-stage:${oid}:${current.id}:${stageAfter}`
     statements.push(
       db.prepare(INSERT_BUDDY_STAGE_EVENT).bind(
         oid,
@@ -1140,52 +1166,6 @@ export async function feedBuddy(
   return readMe(db, oid)
 }
 
-const INSERT_BUDDY = `INSERT OR IGNORE INTO buddies
-  (user_id, avatar_id, name, fed_xp, created_at, legendary_at)
-VALUES (?, ?, NULL, 0, ?, NULL)`
-
-const SWITCH_BUDDY_PROFILE = `UPDATE profiles
-SET avatar = ?
-WHERE user_id = ? AND avatar = ? AND changes() = 1`
-
-/**
- * Feature 57: select an uncollected avatar once the current buddy is
- * Legendary. The new buddy starts at Egg with the avatar's built-in name;
- * collected buddies cannot be selected again.
- */
-export async function selectBuddy(
-  db: D1Database,
-  oid: string,
-  avatarId: string,
-  now: number,
-): Promise<MeResponse> {
-  const profile = await readProfile(db, oid)
-  if (profile === null) throw new ProfileNotFoundError()
-
-  const buddies = await readBuddies(db, oid)
-  const current = buddies.find((buddy) => buddy.avatar_id === profile.avatar)
-
-  if (current === undefined || !isBuddyLegendary(current.fed_xp)) {
-    throw new ValidationFailedError(
-      "The current buddy must be Legendary before selecting another.",
-    )
-  }
-  if (buddies.some((buddy) => buddy.avatar_id === avatarId)) {
-    throw new ValidationFailedError("That buddy is already in the collection.")
-  }
-
-  const avatar = await readAvatarRow(db, avatarId)
-  if (avatar === null) throw new ValidationFailedError("Unknown avatar.")
-
-  await db.batch([
-    db.prepare(INSERT_BUDDY).bind(oid, avatarId, now),
-    db
-      .prepare(SWITCH_BUDDY_PROFILE)
-      .bind(avatarId, oid, profile.avatar),
-  ])
-
-  return readMe(db, oid)
-}
 
 /**
  * D1 caps bound parameters per statement at 100, and a full Mission 1 history
