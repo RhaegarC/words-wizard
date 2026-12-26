@@ -33,7 +33,7 @@ in
 [docs/features/archive/mission-12/00-mission-12-sprint.md](docs/features/archive/mission-12/00-mission-12-sprint.md).
 Mission 13 is **in progress** — feature 77 (Caching) is done; features 78–82 (Care Token
 removal, Coin Cent, Shop stock display, System Items and importing existing words into new
-topics) are specced, in
+topics) are in review or implemented; feature 83 (Dictation level rewards) is implemented, in
 [docs/features/00-mission-13-sprint.md](docs/features/00-mission-13-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make

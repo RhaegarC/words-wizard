@@ -454,6 +454,7 @@ export class ApiProgressProvider implements ProgressProvider {
     form.append("id", input.id)
     form.append("topicId", input.topicId)
     form.append("words", JSON.stringify(input.wordIds))
+    form.append("difficulty", input.difficulty)
     form.append("file", input.photo, "paper.jpg")
 
     const record = await this.client.requestMultipart<DictationRecord>(

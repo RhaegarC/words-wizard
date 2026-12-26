@@ -11,8 +11,8 @@ import {
 import {
   DEFAULT_DICTATION_DIFFICULTY,
   DICTATION_WORD_LIMIT,
-  DICTATION_WRITING_WINDOW_MS,
   dictationPool,
+  dictationWritingWindowMs,
   selectDictationWords,
   type DictationDifficulty,
   type DictationWord,
@@ -203,8 +203,8 @@ export function DictationProvider({
     advancing.current = false
   }, [index, phase])
 
-  // Three readings, a short pause between them, then the 10-second window.
-  // The abort stops the speech and the pauses when the screen leaves.
+  // Three readings, a short pause between them, then the level's writing
+  // window. The abort stops the speech and the pauses when the screen leaves.
   useEffect(() => {
     if (phase !== "reading") return
 
@@ -241,8 +241,9 @@ export function DictationProvider({
 
       if (cancelled) return
 
-      deadline.current = Date.now() + DICTATION_WRITING_WINDOW_MS
-      setSecondsLeft(Math.ceil(DICTATION_WRITING_WINDOW_MS / 1000))
+      const writingWindowMs = dictationWritingWindowMs(runDifficulty)
+      deadline.current = Date.now() + writingWindowMs
+      setSecondsLeft(Math.ceil(writingWindowMs / 1000))
       setPhase((current) => (current === "reading" ? "writing" : current))
     }
 
@@ -252,7 +253,7 @@ export function DictationProvider({
       cancelled = true
       controller.abort()
     }
-  }, [attempt, index, phase, selected])
+  }, [attempt, index, phase, runDifficulty, selected])
 
   // Wall-clock countdown: a throttled tab resumes at the real remaining time.
   useEffect(() => {
@@ -321,6 +322,7 @@ export function DictationProvider({
         topicId,
         wordIds: selected.map((word) => word.id),
         photo,
+        difficulty: runDifficulty,
       })
       setPhase("saved")
 
@@ -341,7 +343,16 @@ export function DictationProvider({
     } finally {
       setSaving(false)
     }
-  }, [onProfileLost, onProfileUpdated, photo, recordId, saving, selected, topicId])
+  }, [
+    onProfileLost,
+    onProfileUpdated,
+    photo,
+    recordId,
+    runDifficulty,
+    saving,
+    selected,
+    topicId,
+  ])
 
   // A run in progress or an unsaved summary is one confirm away from being
   // discarded; the forward move to the summary never asks.

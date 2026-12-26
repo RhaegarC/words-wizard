@@ -45,6 +45,9 @@ INSERT INTO progress (user_id, word_id, status, strength, next_review_at, correc
   ('d-user', 'd-w2', 'learning', 0.5, 0, 1, 0, 0, 0, 0),
   ('d-user', 'd-w3', 'learning', 0.5, 0, 1, 0, 0, 0, 0),
   ('d-user', 'd-w-other', 'learning', 0.5, 0, 1, 0, 0, 0, 0);
+
+INSERT INTO profiles (user_id, character_name, nickname, avatar, current_topic_id, xp, created_at, last_practice_at, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale)
+VALUES ('d-user', 'Hero', 'Hero', 'alex', 'd-t1', 0, 0, 0, 0, 0, 0, NULL, NULL, 'en');
 ` +
   Array.from({ length: 27 }, (_, index) => index + 4)
     .map(
@@ -235,6 +238,59 @@ describe("dictation records", () => {
     expect(second.status).toBe(200)
     expect(secondBody.createdAt).toBe(firstBody.createdAt)
     expect(rows(id)).toHaveLength(1)
+  })
+
+  it("awards the level's fixed XP per saved dictation, once per record", async () => {
+    const xp = () =>
+      worker.query<{ xp: number }>(
+        `SELECT xp FROM profiles WHERE user_id = 'd-user'`,
+      )[0]?.xp ?? 0
+
+    const start = xp()
+    expect((await post(photoForm(nextId()))).status).toBe(201)
+    expect(xp()).toBe(start + 20)
+
+    const withDifficulty = async (difficulty: string, expected: number) => {
+      const before = xp()
+      const response = await post(
+        photoForm(nextId(), { extra: { difficulty } }),
+      )
+      expect(response.status).toBe(201)
+      expect(xp()).toBe(before + expected)
+    }
+
+    await withDifficulty("beginner", 20)
+    await withDifficulty("intermediate", 40)
+    await withDifficulty("expert", 60)
+
+    const expertId = nextId()
+    const beforeRepeat = xp()
+    expect(
+      (
+        await post(
+          photoForm(expertId, { extra: { difficulty: "expert" } }),
+        )
+      ).status,
+    ).toBe(201)
+    expect(xp()).toBe(beforeRepeat + 60)
+    expect(
+      (
+        await post(
+          photoForm(expertId, { extra: { difficulty: "expert" } }),
+        )
+      ).status,
+    ).toBe(200)
+    expect(xp()).toBe(beforeRepeat + 60)
+
+    const beforeInvalid = xp()
+    expect(
+      (
+        await post(
+          photoForm(nextId(), { extra: { difficulty: "export" } }),
+        )
+      ).status,
+    ).toBe(422)
+    expect(xp()).toBe(beforeInvalid)
   })
 
   it("answers 404 for an id owned by another caller", async () => {

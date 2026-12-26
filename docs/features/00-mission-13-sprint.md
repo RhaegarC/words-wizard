@@ -1,8 +1,9 @@
 # Mission 13 — Sprint Goal: "Faster images, decimal coins and a richer shop"
 
-> Status: **Mission 13 is in progress — feature 77 is done; features 78–82 are specced and ready
-> for implementation.** Each feature moves to In review when its implementation PR opens, then
-> to Done when that PR merges and is archived under `archive/mission-13/`.
+> Status: **Mission 13 is in progress — feature 77 is done; features 78–82 are in review or
+> implemented; feature 83 (Dictation level rewards) is implemented.** Each feature moves to In
+> review when its implementation PR opens, then to Done when that PR merges and is archived under
+> `archive/mission-13/`.
 > Depends on: Mission 12 (features 72–76) complete; the store/shop and owned cards (72), buddy
 > catalogue and collection/feeding (57, 73), Profile and user identity (14, 26, 38, 76), daily
 > tasks and streak (59–60), the Workbox PWA shell (15, 16) and the counts/coins surfaces (59,
@@ -122,6 +123,7 @@ Mission 12 ends at feature 76, so Mission 13 claims **77 onwards**.
 | 80 | [Shop inventory](80-shop-inventory.md) — show remaining stock on child Shop cards | Specced | 72, 79 |
 | 81 | [System Items](81-system-items.md) — Double XP, Double Coins, per-buddy eggs, Streak Freeze; admin config, Use effects, duplicate buddy instances | Specced | 10, 14, 40, 50, 57, 59–60, 72–73, 76, 78–80 |
 | 82 | [Import existing words](82-import-existing-words.md) — include existing headwords in new-topic import by reusing shared word rows and pack memberships | In review | 30–31, 61, 63, 68 |
+| 83 | [Dictation level rewards](83-dictation-level-rewards.md) — per-difficulty writing windows (15/10/5s per word) and fixed XP (20/40/60) per saved dictation | Implemented | 42, 51–52, 59–60, 79 |
 
 ## Sequencing caveats
 

@@ -7,8 +7,11 @@ import {
   type ServerChallengePayload,
 } from "../shared/challenge"
 import {
+  DEFAULT_DICTATION_DIFFICULTY,
   DICTATION_MAX_BYTES,
   DICTATION_WORD_LIMIT,
+  dictationXp,
+  isDictationDifficulty,
   type DictationPhotoType,
   type DictationRecord,
 } from "../shared/dictation"
@@ -386,6 +389,20 @@ export function registerMeRoutes(
       typeof form["words"] === "string" ? form["words"] : "",
     )
 
+    const rawDifficulty = form["difficulty"]
+    let difficulty = DEFAULT_DICTATION_DIFFICULTY
+    if (rawDifficulty !== undefined && rawDifficulty !== "") {
+      if (typeof rawDifficulty !== "string") {
+        throw new ValidationFailedError("Unknown dictation difficulty.")
+      }
+      const trimmed = rawDifficulty.trim()
+      if (!isDictationDifficulty(trimmed)) {
+        throw new ValidationFailedError("Unknown dictation difficulty.")
+      }
+      difficulty = trimmed
+    }
+    const xpEarned = dictationXp(difficulty)
+
     const file = form["file"]
     if (!(file instanceof File)) {
       throw new ValidationFailedError("Attach exactly one `file` field.")
@@ -470,7 +487,7 @@ export function registerMeRoutes(
           )
 
     try {
-      if (await insertDictation(db, row, dailyUpdate)) {
+      if (await insertDictation(db, row, dailyUpdate, xpEarned)) {
         return c.json(toDictationRecord(row), 201)
       }
     } catch (caught) {
