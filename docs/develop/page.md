@@ -331,7 +331,7 @@ Feature 42 adds an assessment-only dictation exercise under the session family:
 | Hash | Screen |
 |---|---|
 | `#/session/dictation` | Instructions, clue level and Start |
-| `#/session/dictation/run` | Three readings, a 5-second countdown, Next |
+| `#/session/dictation/run` | Three readings, difficulty countdown (15/10/5s per word), Next |
 | `#/session/dictation/summary` | Completion and the required photo |
 
 `parentOf` sends run and summary to the landing, and the landing to `#/session/hub`. The Practice
@@ -341,9 +341,13 @@ no English voice.
 `DictationProvider` (`src/page/dictation/`) is mounted for the three routes, keyed by the current
 topic, like `SessionProvider`. It loads `getAllProgress` and the topic's words, builds the pool
 (words with a progress row), selects up to 30 distinct words (`DICTATION_WORD_LIMIT`), and owns the
-run: the reading and writing phases, the 5-second wall-clock countdown
-(`DICTATION_WRITING_WINDOW_MS`), the retry after a speech failure, the record id, the photo and the
-save. Both constants live in `src/shared/dictation.ts`. It writes no progress or metric. The leave
+run: the reading and writing phases, the difficulty's wall-clock writing window
+(`dictationWritingWindowMs(runDifficulty)` — Beginner 15s, Intermediate 10s, Expert 5s per word),
+the retry after a speech failure, the record id, the photo and the save. `DICTATION_DIFFICULTY_RULES`
+in `src/shared/dictation.ts` also owns the fixed XP per saved run (20/40/60); the provider sends
+the captured `runDifficulty` with the save, the Worker credits that XP once per record, and the
+summary/saved screens show `dictationXp(runDifficulty)` via `dictation.xpReward`. It writes no
+progress or metric. The leave
 guard and a `beforeunload` prompt cover a run in progress or a summary before save.
 
 The landing shows a three-option radio group for the clue level. `difficulty` is the live landing
@@ -352,7 +356,8 @@ selection (default `DEFAULT_DICTATION_DIFFICULTY`, Beginner); `start()` copies i
 cannot alter that run. `reset()` returns both to Beginner. `dictationClue(difficulty)` in
 `src/shared/dictation.ts` is the visibility matrix: Beginner `{ image: true, meaning: true }`,
 Intermediate `{ image: true, meaning: false }`, Expert both false. The run omits the clue block
-entirely at Expert; the speech-retry state uses the same captured level. The three level cards sit
+entirely at Expert; the speech-retry state uses the same captured level. Each level card's copy
+states its per-word time and fixed XP reward. The three level cards sit
 in one equal-width row (`.dictation-difficulty-options`) whose centred text wraps inside each card,
 and
 Start dictation and Back to practice share one no-wrap `.dictation-landing-actions` row; both fit a

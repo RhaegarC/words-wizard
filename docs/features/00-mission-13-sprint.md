@@ -1,6 +1,6 @@
 # Mission 13 — Sprint Goal: "Faster images, decimal coins and a richer shop"
 
-> Status: **Mission 13 is in progress — features 77–80 and 82 are merged; feature 81 is implemented.** Each feature moves to In review when its implementation PR opens, then to Done when that PR merges and is archived under `archive/mission-13/`.
+> Status: **Mission 13 is in progress — features 77–81 are merged; feature 83 (Dictation level rewards) is implemented.** Each feature moves to In review when its implementation PR opens, then to Done when that PR merges and is archived under `archive/mission-13/`.
 > Depends on: Mission 12 (features 72–76) complete; the store/shop and owned cards (72), buddy
 > catalogue and collection/feeding (57, 73), Profile and user identity (14, 26, 38, 76), daily
 > tasks and streak (59–60), the Workbox PWA shell (15, 16) and the counts/coins surfaces (59,
@@ -118,8 +118,9 @@ Mission 12 ends at feature 76, so Mission 13 claims **77 onwards**.
 | 78 | [Care Token removal](78-care-token-removal.md) — remove Care Tokens, freeze/wake, sleep/vitality, care columns; Home coin stat | Done — [PR #231](https://github.com/RhaegarC/words-wizard/pull/231) merged | 09, 14, 23, 26, 57, 59–60, 72 |
 | 79 | [Coin Cent](79-coin-cent.md) — integer-cent storage with decimal coin API/UI and migration ×100 | Done — [PR #233](https://github.com/RhaegarC/words-wizard/pull/233) merged | 59–60, 72 |
 | 80 | [Shop inventory](80-shop-inventory.md) — show remaining stock on child Shop cards | Done — [PR #234](https://github.com/RhaegarC/words-wizard/pull/234) merged | 72, 79 |
-| 81 | [System Items](81-system-items.md) — Double XP, Double Coins, per-buddy eggs, Streak Freeze; admin config, Use effects, duplicate buddy instances | Implemented | 10, 14, 40, 50, 57, 59–60, 72–73, 76, 78–80 |
+| 81 | [System Items](81-system-items.md) — Double XP, Double Coins, per-buddy eggs, Streak Freeze; admin config, Use effects, duplicate buddy instances | Done — [PR #236](https://github.com/RhaegarC/words-wizard/pull/236) merged | 10, 14, 40, 50, 57, 59–60, 72–73, 76, 78–80 |
 | 82 | [Import existing words](82-import-existing-words.md) — include existing headwords in new-topic import by reusing shared word rows and pack memberships | Done — [PR #235](https://github.com/RhaegarC/words-wizard/pull/235) merged | 30–31, 61, 63, 68 |
+| 83 | [Dictation level rewards](83-dictation-level-rewards.md) — per-difficulty writing windows (15/10/5s per word) and fixed XP (20/40/60) per saved dictation | Implemented | 42, 51–52, 59–60, 79 |
 
 ## Sequencing caveats
 

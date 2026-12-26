@@ -37,6 +37,7 @@ export async function insertDictation(
   db: D1Database,
   row: DictationRow,
   completion: DailyCompletion | null = null,
+  xpEarned = 0,
 ): Promise<boolean> {
   const insert = db
     .prepare(
@@ -57,18 +58,34 @@ export async function insertDictation(
       row.created_at,
     )
 
-  if (completion === null) {
+  const statements = [insert]
+
+  if (xpEarned > 0) {
+    // First statement after the insert: changes() is 1 only for a new record,
+    // so a retry of the same id never credits the reward twice.
+    statements.push(
+      db
+        .prepare(
+          "UPDATE profiles SET xp = xp + ? WHERE user_id = ? AND changes() = 1",
+        )
+        .bind(xpEarned, row.user_id),
+    )
+  }
+
+  if (completion !== null) {
+    statements.push(
+      ...dailyUpdateStatements(db, row.user_id, completion, row.created_at, {
+        requirePreviousChange: true,
+      }),
+    )
+  }
+
+  if (statements.length === 1) {
     const result = await insert.run()
     return (result.meta?.changes ?? 0) === 1
   }
 
-  const results = await db.batch([
-    insert,
-    ...dailyUpdateStatements(db, row.user_id, completion, row.created_at, {
-      requirePreviousChange: true,
-    }),
-  ])
-
+  const results = await db.batch(statements)
   return (results[0]?.meta?.changes ?? 0) === 1
 }
 

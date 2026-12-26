@@ -968,14 +968,17 @@ describe("history cache invalidation", () => {
   })
 
   it("clears the dictation list on a saved dictation", async () => {
-    const { provider } = makeProvider({
-      "POST /v1/me/dictations": () => ({
+    const { provider, client } = makeProvider({
+      "POST /v1/me/dictations": (options) => {
+        expect(options.form?.get("difficulty")).toBe("beginner")
+        return {
         id: "dictation-1",
         topicId: "topic-1",
         createdAt: NOW,
         wordCount: 1,
         photo: { contentType: "image/jpeg", bytes: 3 },
-      }),
+        }
+      },
       "GET /v1/me": () => me(),
     })
 
@@ -985,11 +988,16 @@ describe("history cache invalidation", () => {
       topicId: "topic-1",
       wordIds: ["w-1"],
       photo: new Blob(["abc"], { type: "image/jpeg" }),
+      difficulty: "beginner",
     })
 
     expect(readHistoryCache("dictations", "oid-1")).toBeNull()
     expect(readHistoryCache("challenges", "oid-1")).not.toBeNull()
     expect(readHistoryCache("dictations", "oid-2")).not.toBeNull()
+    expect(client.requestMultipart).toHaveBeenCalledWith(
+      "/v1/me/dictations",
+      expect.any(FormData),
+    )
   })
 
   it("clears the dictation list on a deleted dictation", async () => {
@@ -1178,6 +1186,7 @@ describe("feature 77 memory caches", () => {
       topicId: "topic-1",
       wordIds: ["w-1"],
       photo: new Blob(["abc"], { type: "image/jpeg" }),
+      difficulty: "beginner",
     })
     release()
     await staleRead
@@ -1248,6 +1257,7 @@ describe("feature 77 memory caches", () => {
       topicId: "topic-1",
       wordIds: ["w-1"],
       photo: new Blob(["abc"], { type: "image/jpeg" }),
+      difficulty: "beginner",
     })
     await provider.getDailyTasks()
     expect(requests).toBe(2)

@@ -18,6 +18,7 @@ const COPY_KEYS = [
   "dictation.intermediateBody",
   "dictation.expert",
   "dictation.expertBody",
+  "dictation.xpReward",
 ] as const
 
 describe("dictation difficulty copy", () => {
@@ -30,4 +31,41 @@ describe("dictation difficulty copy", () => {
       }
     })
   }
+
+  it("states the per-word time and fixed XP for every level in the level copy", () => {
+    const en = readLocale("en")
+    const zh = readLocale("zh")
+
+    expect(en["dictation.beginnerBody"]).toContain("15")
+    expect(en["dictation.beginnerBody"]).toContain("20")
+    expect(en["dictation.intermediateBody"]).toContain("10")
+    expect(en["dictation.intermediateBody"]).toContain("40")
+    expect(en["dictation.expertBody"]).toContain("5")
+    expect(en["dictation.expertBody"]).toContain("60")
+    expect(zh["dictation.beginnerBody"]).toContain("15")
+    expect(zh["dictation.beginnerBody"]).toContain("20")
+    expect(zh["dictation.intermediateBody"]).toContain("10")
+    expect(zh["dictation.intermediateBody"]).toContain("40")
+    expect(zh["dictation.expertBody"]).toContain("5")
+    expect(zh["dictation.expertBody"]).toContain("60")
+  })
+})
+
+describe("dictation level timing and rewards wiring", () => {
+  it("uses the run difficulty rules for the countdown and summary XP", () => {
+    const provider = readFileSync(
+      new URL("../../dictation/DictationProvider.tsx", import.meta.url),
+      "utf8",
+    )
+    const summary = readFileSync(
+      new URL("../../screens/DictationSummaryScreen.tsx", import.meta.url),
+      "utf8",
+    )
+
+    expect(provider).toContain("dictationWritingWindowMs(runDifficulty)")
+    expect(provider).not.toContain("DICTATION_WRITING_WINDOW_MS")
+    expect(provider).toContain("difficulty: runDifficulty")
+    expect(summary).toContain("dictationXp(runDifficulty)")
+    expect(summary).toContain('t("dictation.xpReward"')
+  })
 })

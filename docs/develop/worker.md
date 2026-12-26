@@ -294,11 +294,11 @@ input to stage/progress) and `buddies` (all rows); `profiles.avatar` is the curr
 | Aspect | Behaviour |
 |---|---|
 | Auth | required; owner is the token's `oid`, never a body field |
-| Body | `multipart/form-data`: `id` (UUID), `topicId`, `words` (JSON array of 1–30 distinct ids), `file` |
+| Body | `multipart/form-data`: `id` (UUID), `topicId`, `words` (JSON array of 1–30 distinct ids), optional `difficulty` (`beginner`/`intermediate`/`expert`, default `beginner`), `file` |
 | Photo | required; JPEG, PNG, or WebP by magic bytes; at most **5 MiB** after client normalisation |
-| Success | `201` `{ id, topicId, createdAt, wordCount, photo: { contentType, bytes } }`; no photo URL; `Cache-Control: no-store` |
+| Success | `201` `{ id, topicId, createdAt, wordCount, photo: { contentType, bytes } }`; no photo URL; `Cache-Control: no-store`; the first save also adds the level's XP to `profiles.xp` (Beginner 20, Intermediate 40, Expert 60) |
 | Replay | the same `id` for the same caller returns the stored record with `200` and writes nothing; another caller's id is `404`, not a conflict |
-| Errors | `401` anonymous; `422 validation_failed` for an unknown topic, a word outside the topic, an unlearned word, a malformed/empty/duplicate list, or a missing, invalid, or oversize photo |
+| Errors | `401` anonymous; `422 validation_failed` for an unknown topic, a word outside the topic, an unlearned word, a malformed/empty/duplicate list, an unknown difficulty, or a missing, invalid, or oversize photo |
 
 The Worker reads the topic titles and each word's `text` from the live content and stores them as
 a frozen snapshot; the client sends ids only. Every word must belong to the topic and have a
@@ -308,8 +308,10 @@ overwrites the same object. The object is written before the row; a duplicate id
 row and returns it, and an insert failure deletes the just-written object. The bucket has no public
 domain: feature 43 streams the photo through the Worker.
 
-The schema is `dictation_sessions` (migration 0005). This route writes no progress, XP, session,
-metric, or badge row.
+The schema is `dictation_sessions` (migration 0005). This route writes no progress, session,
+metric, or badge row; its only profile write is the guarded `xp = xp + ?` update for the fixed
+difficulty reward, placed in the same batch immediately after the dictation insert so a duplicate
+`id` (`changes() = 0`) awards nothing.
 
 ### Timed challenge
 
