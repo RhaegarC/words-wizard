@@ -311,9 +311,9 @@ pnpm exec wrangler r2 bucket create words-wizard-buddy-images
 
 No custom domain is needed: the Worker serves the bucket at
 `GET /v1/buddy-images/*`. Objects are written under
-`buddy-images/<avatarId>/<stage>/<uuid>.<png|jpg|webp>` with the stages `egg`,
-`hatchling`, `juvenile`, `adult` and `legendary`, capped at 2 MiB with magic-byte
-type detection; public responses carry
+`buddy-images/<avatarId>/<stage>/<uuid>.<png|jpg|webp|gif>` with the stages `egg`,
+`hatchling`, `juvenile`, `adult` and `legendary`, capped at 5 MiB with magic-byte
+type detection (JPEG/PNG/WebP/GIF); public responses carry
 `Cache-Control: public, max-age=31536000, immutable`. The public route validates
 the key shape before reading R2 and answers `404` for anything the upload route
 could not have written. Active buddies require all five stage images and cannot

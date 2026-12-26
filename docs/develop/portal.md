@@ -138,8 +138,8 @@ Buddy writes send `If-Match` with the content version and bump it on success. Cr
 always starts archived/inactive with no stage images and automatically creates its inactive egg
 shop item; archiving a buddy deactivates its egg item (restoring the buddy leaves the egg inactive
 for an admin to re-activate). An active buddy requires all five stage slots, and stage images
-cannot be removed while active (archive first). A stale version reports `409 conflict` through the
-shell banner.
+cannot be removed while active (archive first). Stage uploads accept JPEG/PNG/WebP/GIF up to
+5 MiB. A stale version reports `409 conflict` through the shell banner.
 
 Badge copy/image writes also send `If-Match` and bump the content version. Saving sends all four
 bilingual copy fields (required together); resetting sends all four empty to clear the copy

@@ -14,7 +14,6 @@ import {
 import { bumpContentVersion } from "../shared/adminWrite"
 import { buddyEggCopy, buddyEggItemId } from "../shared/systemItems"
 import { STAGE_IDS, type StageId } from "../shared/types"
-import { detectImageType } from "./avatar"
 import {
   ContentUnavailableError,
   readContentRows,
@@ -39,6 +38,7 @@ import {
   BUDDY_IMAGE_CACHE_CONTROL,
   buddyImageKey,
   buddyImageUrl,
+  detectBuddyImageType,
   keyFromBuddyImageUrl,
 } from "./buddyImage"
 
@@ -426,7 +426,7 @@ export function registerAdminBuddyRoutes(app: Hono<AppEnv>): void {
         Number.isFinite(size) &&
         size > MAX_BUDDY_IMAGE_BYTES + MULTIPART_OVERHEAD
       ) {
-        throw new ValidationFailedError("The image exceeds 2 MB.")
+        throw new ValidationFailedError("The image exceeds 5 MB.")
       }
     }
 
@@ -444,14 +444,14 @@ export function registerAdminBuddyRoutes(app: Hono<AppEnv>): void {
       throw new ValidationFailedError("Attach exactly one `file` field.")
     }
     if (file.size > MAX_BUDDY_IMAGE_BYTES) {
-      throw new ValidationFailedError("The image exceeds 2 MB.")
+      throw new ValidationFailedError("The image exceeds 5 MB.")
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer())
-    const detected = detectImageType(bytes)
+    const detected = detectBuddyImageType(bytes)
     if (detected === null) {
       throw new ValidationFailedError(
-        "Only JPEG, PNG, and WebP images are accepted.",
+        "Only JPEG, PNG, WebP, and GIF images are accepted.",
       )
     }
 
