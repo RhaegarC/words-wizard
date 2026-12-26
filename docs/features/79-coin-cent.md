@@ -1,6 +1,6 @@
 # Feature 79 — Coin Cent
 
-> Priority: Medium · Mission 13 · **Status: In review**
+> Priority: Medium · Mission 13 · **Status: Done — merged in [PR #233](https://github.com/RhaegarC/words-wizard/pull/233)**
 > Depends on: 59–60 (daily tasks/streak), 72 (coins/shop).
 > Blocks: 80 (formatted coin/price display) and 81 (system item prices and doubled coin
 > awards in cents).

@@ -1,6 +1,6 @@
 # Feature 81 — System Items
 
-> Priority: High · Mission 13 · **Status: Specced**
+> Priority: High · Mission 13 · **Status: Implemented**
 > Depends on: 10 (Home), 14 and 26 (Profile), 40 (My Buddy collection/feeding), 50 (Profile/Shop),
 > 57 (buddy collection), 59–60 (daily tasks/streak), 72 (Shop/Prop Warehouse), 73 (buddy
 > catalogue), 76 (Profile schema), 78 (Care Token removal/Home coin slot), 79 (Coin Cent),
@@ -187,29 +187,29 @@ being able to break their effects.
 
 ## Acceptance criteria
 
-- [ ] `0016_system_items` applies cleanly on fresh/existing databases: seeds the three global
+- [x] `0016_system_items` applies cleanly on fresh/existing databases: seeds the three global
       system items and one egg item per existing avatar inactive with price/stock 0, adds item
       kind/avatar and owned-card snapshot fields, adds boost/streak-repair/current-buddy columns,
       and rebuilds `buddies` for duplicates preserving existing rows/XP/legendary data and
       current buddy references.
-- [ ] Admin Shop lists system items with kind/derived copy read-only; admins can edit price,
+- [x] Admin Shop lists system items with kind/derived copy read-only; admins can edit price,
       stock, active and image only and cannot delete or change kind/effect/copy. Creating a
       buddy automatically creates its egg item; archiving deactivates it; system copy/images
       resolve in both locales and default egg art uses the buddy egg stage.
-- [ ] System items purchase atomically into Prop Warehouse snapshots with kind/avatar and can be
+- [x] System items purchase atomically into Prop Warehouse snapshots with kind/avatar and can be
       bought repeatedly while stock/coins allow; Use validates first, applies the effect and
       marks the card Used in one batch, returns updated state, and rejects without writing on
       invalid use/duplicate boost/other-user cards.
-- [ ] Double XP and Double Coins activate for exactly 7 UTC+8 calendar days including today,
+- [x] Double XP and Double Coins activate for exactly 7 UTC+8 calendar days including today,
       reject a second activation while active, allow both kinds together, show active status and
       expiry on Home and Shop/Warehouse, double all XP-awarding session totals/history while
       active, and award 200 cents for daily-task coin completions within the Double Coin window
       (100 outside).
-- [ ] Buddy egg Use requires a Legendary current buddy and switches to a fresh Egg-stage
+- [x] Buddy egg Use requires a Legendary current buddy and switches to a fresh Egg-stage
       instance of any existing avatar (duplicates allowed, purchase ungated); the free
       Select-new-buddy picker/route is removed; My Buddy shows all owned instances grouped by
       avatar with `×count` including non-Legendary/current/archived and stays display-only.
-- [ ] Streak Freeze repairs exactly one missed yesterday when the prior complete day was the
+- [x] Streak Freeze repairs exactly one missed yesterday when the prior complete day was the
       day before yesterday, works before or after today's completion (restoring the pre-break
       count after a reset), rejects longer gaps/no prior streak, and leaves best streak
       monotonic; rejected uses preserve the card; all copy/tests/docs updated.
@@ -233,6 +233,29 @@ being able to break their effects.
 - **Page/docs** — source/copy tests for admin form read-only copy, child kind rendering, Home
   boost indicators, Shop/Warehouse status and Use blocking, My Buddy ×counts/no picker, locale
   parity; update PRDs/developer/operations/Portal docs and archive-consistent references.
+
+## Verification
+
+2026-12-26 — `pnpm test`: 139 files passed, 1 skipped; 1693 tests passed, 5 skipped (the
+credential-gated remote tier). `pnpm typecheck`, `pnpm build`, `pnpm build:portal` and
+`pnpm check:dist` passed.
+
+New coverage: `shared/test/boosts.test.ts` (7-day UTC+8 windows, boundaries, XP/coin helpers),
+`shared/test/systemItems.test.ts` (kinds, stable ids, bilingual copy, egg derivation, emoji),
+`shared/test/dailyStreak.test.ts` (repair before/after completion and rejections),
+`shared/test/progression.test.ts` (Double XP totals/wallet/metrics and window edges),
+`shared/test/home.test.ts` (active boost indicators), `shared/test/buddy.test.ts` (instance
+selection and grouped counts), `worker/test/schema.test.ts` (0016 schema/checks),
+`worker/test/database.test.ts` (migration 0016 on a scratch database with existing buddies/shop/
+profile data), `worker/test/systemItems.test.ts` (admin restrictions/egg lifecycle, purchases,
+boost windows/no-stack/Double XP/Double Coins, egg hatching/duplicates/archived target, streak
+repair and rejections), and `page/test/scripts/systemItemsUi.test.ts` (locale copy and UI source
+contracts). All existing suites stayed green after updating buddy ids, profile boost fields and
+ShopState snapshots.
+
+**Verification-only:** the page tier has no DOM renderer, so visual layout/interactions for the
+Home/Shop/Warehouse/My Buddy/portal system item surfaces remain manual browser checks; the
+behavioural contracts are covered by the shared/host/database tests and source/copy tests.
 
 ## Documentation impact
 

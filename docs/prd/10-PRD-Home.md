@@ -28,6 +28,9 @@ entry point to practice, the buddy, My Words, the topic picker and Profile.
   (`GET /v1/me/daily-tasks`), with no new table. See
   [24 Random Practice](24-PRD-RandomPractice.md) for task 1's alternative path. The old Daily
   tasks list below the today's-practice area is removed.
+- **Active boosts (feature 81):** compact **Double XP** and/or **Double Coins** indicators appear
+  near the top stats/hero while their 7-day UTC+8 window is active, showing the expiry UTC+8 day;
+  both may run together and hidden when inactive.
 - **The buddy:** stage/progress from the current buddy's fed XP and the **daily-task streak**
   ([40 My Buddy](40-PRD-MyBuddy.md)). The buddy has no sleep/wake or vitality state (feature 78).
   The streak stat is the server's effective current streak: consecutive UTC+8 days with all three

@@ -47,7 +47,6 @@ import {
   commitSession,
   createProfile,
   feedBuddy,
-  selectBuddy,
   listChallenges,
   ensureUser,
   importLegacyData,
@@ -58,6 +57,7 @@ import {
   topicExists,
   writeMetric,
 } from "./db/queries"
+import { coinAwardCents } from "../shared/boosts"
 import {
   ClockOutOfRangeError,
   NotFoundError,
@@ -65,7 +65,6 @@ import {
   ValidationFailedError,
 } from "./errors"
 import {
-  parseBuddySelect,
   parseCreateProfile,
   parseMetricEvent,
   parseProfilePatch,
@@ -168,20 +167,6 @@ export function registerMeRoutes(
 
     await ensureUser(db, principal.oid, principal, now)
     return c.json(await feedBuddy(db, principal.oid, now))
-  })
-
-  app.post("/v1/me/buddy/select", async (c) => {
-    const parsed = parseBuddySelect(await readBody(c))
-    if (!parsed.ok) throw new ValidationFailedError(describe(parsed.issues))
-
-    const db = requireDb(c.env)
-    const principal = c.get("principal")
-    const now = Date.now()
-
-    await ensureUser(db, principal.oid, principal, now)
-    return c.json(
-      await selectBuddy(db, principal.oid, parsed.value.avatarId, now),
-    )
   })
 
   app.post("/v1/me/sessions", async (c) => {
@@ -467,6 +452,13 @@ export function registerMeRoutes(
             },
             row.created_at,
             { dictation: true },
+            coinAwardCents(
+              {
+                doubleCoinFrom: profile.double_coin_from,
+                doubleCoinUntil: profile.double_coin_until,
+              },
+              row.created_at,
+            ),
           )
 
     try {

@@ -279,7 +279,7 @@ describe("user model", () => {
   it("keys every user row by the identity it belongs to", () => {
     expect(primaryKey(users)).toEqual(["oid"])
     expect(primaryKey(profiles)).toEqual(["user_id"])
-    expect(primaryKey(buddies)).toEqual(["user_id", "avatar_id"])
+    expect(primaryKey(buddies)).toEqual(["id"])
     expect(primaryKey(progress)).toEqual(["user_id", "word_id"])
     expect(primaryKey(packIntroductions)).toEqual([
       "user_id",
@@ -335,6 +335,13 @@ describe("user model", () => {
       "role",
       "user_avatar_key",
       "coin_cents",
+      "current_buddy_id",
+      "double_xp_from",
+      "double_xp_until",
+      "double_coin_from",
+      "double_coin_until",
+      "daily_repair_count",
+      "daily_repair_day",
     ])
     expect(profiles.nickname.notNull).toBe(true)
     expect(profiles.nickname.default).toBe("Friend")
@@ -354,6 +361,7 @@ describe("user model", () => {
         .sort(),
     ).toEqual([
       "profiles_coin_cents",
+      "profiles_daily_repair_count",
       "profiles_locale",
       "profiles_nickname",
       "profiles_role",
@@ -667,6 +675,8 @@ describe("committed migrations", () => {
     ])
     expect(columnNames(shopItems)).toEqual([
       "id",
+      "kind",
+      "buddy_avatar_id",
       "title_en",
       "title_zh",
       "description_en",
@@ -682,6 +692,8 @@ describe("committed migrations", () => {
       "id",
       "user_id",
       "item_id",
+      "kind",
+      "buddy_avatar_id",
       "title_en",
       "title_zh",
       "description_en",
@@ -718,13 +730,19 @@ describe("committed migrations", () => {
       getTableConfig(shopItems)
         .checks.map((check) => check.name)
         .sort(),
-    ).toEqual(["shop_items_active", "shop_items_price", "shop_items_stock"])
+    ).toEqual([
+      "shop_items_active",
+      "shop_items_egg_avatar",
+      "shop_items_kind",
+      "shop_items_price",
+      "shop_items_stock",
+    ])
     expect(
       getTableConfig(coinAwards).checks.map((check) => check.name),
     ).toEqual(["coin_award_amount"])
     expect(
-      getTableConfig(ownedCards).checks.map((check) => check.name),
-    ).toEqual(["owned_cards_price"])
+      getTableConfig(ownedCards).checks.map((check) => check.name).sort(),
+    ).toEqual(["owned_cards_kind", "owned_cards_price"])
     expect(fksOf(coinAwards)).toEqual([
       { target: "users", onDelete: "cascade" },
     ])
@@ -839,6 +857,27 @@ describe("committed migrations", () => {
     expect(migration).toMatch(/UPDATE `profiles` SET `nickname`/)
     expect(migration).toContain("character_name")
     expect(migration).not.toMatch(/UPDATE `buddies`|DROP TABLE|DELETE FROM/i)
+  })
+
+  it("writes the system items migration with kinds, seeds and duplicate buddies", () => {
+    const migration = readFileSync(
+      join(drizzleDir, "0016_system_items.sql"),
+      "utf8",
+    )
+
+    expect(migration).toContain("ALTER TABLE `shop_items` ADD COLUMN `kind`")
+    expect(migration).toContain("`buddy_avatar_id`")
+    expect(migration).toContain("CREATE TABLE `__new_buddies`")
+    expect(migration).toContain("'buddy:' || `user_id`")
+    expect(migration).toContain("DROP TABLE `buddies`")
+    expect(migration).toContain("current_buddy_id")
+    expect(migration).toContain("system-double-xp")
+    expect(migration).toContain("system-double-coin")
+    expect(migration).toContain("system-streak-freeze")
+    expect(migration).toContain("'buddy_egg'")
+    expect(migration).toContain("FROM `avatars`")
+    expect(migration).toContain("double_xp_from")
+    expect(migration).toContain("daily_repair_count")
   })
 
   it("has a migration file for every journal entry", () => {

@@ -1,8 +1,6 @@
 # Mission 13 — Sprint Goal: "Faster images, decimal coins and a richer shop"
 
-> Status: **Mission 13 is in progress — feature 77 is done; features 78–82 are specced and ready
-> for implementation.** Each feature moves to In review when its implementation PR opens, then
-> to Done when that PR merges and is archived under `archive/mission-13/`.
+> Status: **Mission 13 is in progress — features 77–80 and 82 are merged; feature 81 is implemented.** Each feature moves to In review when its implementation PR opens, then to Done when that PR merges and is archived under `archive/mission-13/`.
 > Depends on: Mission 12 (features 72–76) complete; the store/shop and owned cards (72), buddy
 > catalogue and collection/feeding (57, 73), Profile and user identity (14, 26, 38, 76), daily
 > tasks and streak (59–60), the Workbox PWA shell (15, 16) and the counts/coins surfaces (59,
@@ -117,11 +115,11 @@ Mission 12 ends at feature 76, so Mission 13 claims **77 onwards**.
 | # | Feature | Status | Depends on |
 |---|---------|--------|------------|
 | 77 | [Caching](77-caching.md) — cache public images, private dictation photos in memory and daily-task reads per profile/day | Done — [PR #229](https://github.com/RhaegarC/words-wizard/pull/229) merged | 15–16, 31, 42–43, 59, 70, 72–76 |
-| 78 | [Care Token removal](78-care-token-removal.md) — remove Care Tokens, freeze/wake, sleep/vitality, care columns; Home coin stat | Specced | 09, 14, 23, 26, 57, 59–60, 72 |
-| 79 | [Coin Cent](79-coin-cent.md) — integer-cent storage with decimal coin API/UI and migration ×100 | Specced | 59–60, 72 |
-| 80 | [Shop inventory](80-shop-inventory.md) — show remaining stock on child Shop cards | Specced | 72, 79 |
-| 81 | [System Items](81-system-items.md) — Double XP, Double Coins, per-buddy eggs, Streak Freeze; admin config, Use effects, duplicate buddy instances | Specced | 10, 14, 40, 50, 57, 59–60, 72–73, 76, 78–80 |
-| 82 | [Import existing words](82-import-existing-words.md) — include existing headwords in new-topic import by reusing shared word rows and pack memberships | In review | 30–31, 61, 63, 68 |
+| 78 | [Care Token removal](78-care-token-removal.md) — remove Care Tokens, freeze/wake, sleep/vitality, care columns; Home coin stat | Done — [PR #231](https://github.com/RhaegarC/words-wizard/pull/231) merged | 09, 14, 23, 26, 57, 59–60, 72 |
+| 79 | [Coin Cent](79-coin-cent.md) — integer-cent storage with decimal coin API/UI and migration ×100 | Done — [PR #233](https://github.com/RhaegarC/words-wizard/pull/233) merged | 59–60, 72 |
+| 80 | [Shop inventory](80-shop-inventory.md) — show remaining stock on child Shop cards | Done — [PR #234](https://github.com/RhaegarC/words-wizard/pull/234) merged | 72, 79 |
+| 81 | [System Items](81-system-items.md) — Double XP, Double Coins, per-buddy eggs, Streak Freeze; admin config, Use effects, duplicate buddy instances | Implemented | 10, 14, 40, 50, 57, 59–60, 72–73, 76, 78–80 |
+| 82 | [Import existing words](82-import-existing-words.md) — include existing headwords in new-topic import by reusing shared word rows and pack memberships | Done — [PR #235](https://github.com/RhaegarC/words-wizard/pull/235) merged | 30–31, 61, 63, 68 |
 
 ## Sequencing caveats
 

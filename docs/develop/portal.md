@@ -113,9 +113,9 @@ from the API also lands on Access Denied; a `401` clears the session and shows t
 | `#/buddies/:id` | buddy edit, names/colours, five stage image slots and active/archive state |
 | `#/badges` | fixed badge catalogue grouped by category, with effective copy/image and Edit |
 | `#/badges/:id` | badge edit: bilingual copy override, image upload/remove, read-only rule metadata |
-| `#/shop` | shop card list, including inactive cards |
-| `#/shop/new` | shop card create (starts inactive) |
-| `#/shop/:id` | shop card edit, image upload/remove, stock and active state |
+| `#/shop` | shop card and system-item list, including inactive items and kind labels |
+| `#/shop/new` | custom shop card create (starts inactive) |
+| `#/shop/:id` | card/system-item edit; system copy/kind read-only, price/stock/active/image editable |
 
 An unknown fragment lands on Topics rather than a 404 screen; an unknown id shows a "does not
 exist" panel. `#/archived` without a tab shows Topics.
@@ -127,10 +127,19 @@ number field with `min=0` and `step=0.01`, accepting decimal coins up to 2 decim
 through shared `formatCoins` (e.g. `1.5`, `2.75`). Creating a card always starts inactive; a
 card can be activated only after an image exists, and its image cannot be removed while active.
 
+System items (Double XP, Double Coins, Streak Freeze and one Buddy Egg per avatar) are seeded by
+migration `0016_system_items` and shown in the same list with a kind label. Their copy/effect is
+read-only: the form shows the derived bilingual copy and sends only price/stock/active for them,
+and the Worker rejects title/description/kind edits with `422`. They need no uploaded image to
+activate (buddy eggs default to the avatar's egg-stage art); an egg for an archived buddy cannot
+be activated. No delete action exists for cards or system items.
+
 Buddy writes send `If-Match` with the content version and bump it on success. Creating a buddy
-always starts archived/inactive with no stage images; an active buddy requires all five stage
-slots, and stage images cannot be removed while active (archive first). A stale version reports
-`409 conflict` through the shell banner.
+always starts archived/inactive with no stage images and automatically creates its inactive egg
+shop item; archiving a buddy deactivates its egg item (restoring the buddy leaves the egg inactive
+for an admin to re-activate). An active buddy requires all five stage slots, and stage images
+cannot be removed while active (archive first). A stale version reports `409 conflict` through the
+shell banner.
 
 Badge copy/image writes also send `If-Match` and bump the content version. Saving sends all four
 bilingual copy fields (required together); resetting sends all four empty to clear the copy

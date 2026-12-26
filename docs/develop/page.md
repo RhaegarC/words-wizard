@@ -155,8 +155,9 @@ Available/Used state and **Use** for available cards. The formatted coin balance
 tab headers, prices and balances use shared `formatCoins` (trimmed decimals such as `1`, `1.5`,
 `2.75`), and plural/singular copy comes from localized `shop.price`, `shop.coinsCount` and
 `shop.confirmBuy` keys. Buying and using both confirm first, show busy/error/notice states, and
-replace the screen state from the returned `ShopState` (`coins`, `items`, `cards`); the
-provider also updates the cached profile's `coins`. Empty states are “No rewards in the shop yet.”
+replace the screen state from the returned `ShopState` (`coins`, `items`, `cards`, `profile`);
+the provider applies the returned profile snapshot so coins, boosts and the current buddy refresh
+together. Empty states are “No rewards in the shop yet.”
 and “Your Prop Warehouse is empty.”; all copy exists in both locales. Owned cards render their
 stored snapshot, never the live item.
 
@@ -297,27 +298,31 @@ are unknown fields.
 Multipart requests deliberately omit `Content-Type`: the browser sets the boundary. The API
 client's one `401` refresh-retry applies to them like any other request.
 
-## My Buddy: feeding and collection (feature 57)
+## My Buddy: feeding and collection (features 57/81)
 
-`GET /v1/me` carries `profile.buddyFedXp` and `profile.buddies` (`avatarId`, legacy `name` now
-always null, `fedXp`, `createdAt`, `legendaryAt`); `profile.xp` is the unspent wallet and `avatar`
-is the current buddy. Stage and progress on Home/My Buddy derive from the current buddy's fed XP
-with the existing `config.stages` thresholds (`buddyGrowth` in `src/shared/buddy.ts`). Buddy
-display names are the catalogue's localized names (feature 73); legacy per-child custom names are
-cleared/ignored.
+`GET /v1/me` carries `profile.buddyFedXp` and `profile.buddies` (`id` instance id, `avatarId`,
+legacy `name` always null, `fedXp`, `createdAt`, `legendaryAt`), `currentBuddyId`, and boost
+windows (`doubleXpFrom`, `doubleXpUntil`, `doubleCoinFrom`, `doubleCoinUntil`); `profile.xp` is the
+unspent wallet and `avatar` is the current buddy's avatar id. Stage and progress on Home/My Buddy
+derive from the current instance (`findCurrentBuddy` by `currentBuddyId`, falling back to
+`avatar`) with the existing `config.stages` thresholds (`buddyGrowth` in
+`src/shared/buddy.ts`). Buddy display names are the catalogue's localized names (feature 73);
+legacy per-child custom names are cleared/ignored.
 
 - **Feeding:** My Buddy shows `feedXp / target` (Egg x/50, Hatchling x/300, Juvenile x/900, Adult
   x/2000, Legendary 2000/2000), the wallet and a **Feed** button. One click calls
   `progressProvider.feedBuddy()` → `POST /v1/me/buddy/feed`, moving
   `min(target − fedXp, wallet)`; the button is disabled when the wallet is empty or Legendary.
   The server sets `legendary_at` at 2,000 and records `stage.up`.
-- **Collection:** `collectionBuddies(profile.buddies)` lists Legendary buddies view-only with
-  their catalogue names; an owned archived buddy keeps rendering from the full catalogue.
-- **Select new buddy:** when the current buddy is Legendary and `uncollectedAvatarIds(...)` is
-  non-empty, the picker offers only **active** avatars with no buddy row (archived buddies are
-  never newly selectable). Choosing one calls `progressProvider.selectBuddy(avatarId)` →
-  `POST /v1/me/buddy/select`; the new buddy starts at Egg with `name: null` (catalogue name),
-  becomes current without changing `profile.characterName`.
+- **Collection/collection grouping:** `groupOwnedBuddies(profile.buddies, avatarIds)` lists all
+  owned instances grouped by avatar in catalogue order with a `×count` badge when more than one is
+  owned, including non-Legendary, current and archived-owned avatars; the list is view-only and
+  an owned archived buddy keeps rendering from the full catalogue.
+- **Buddy eggs (feature 81):** the free **Select new buddy** picker, `canSelectNewBuddy`,
+  `uncollectedAvatarIds`, `POST /v1/me/buddy/select` and `progressProvider.selectBuddy` are
+  removed. Buddy Eggs bought in the Prop Warehouse hatch duplicate instances via **Use** only when
+  the current buddy is Legendary; the server switches `avatar`/`currentBuddyId` to a fresh
+  `fed_xp = 0` instance without changing `profile.characterName` or the nickname.
 
 ## Paper dictation
 
@@ -610,6 +615,32 @@ floating-point coin arithmetic: purchase eligibility uses the shared `purchaseBl
 cents check, and the provider passes decimal values from the API through unchanged (updating the
 cached profile's `coins` from the returned balance). The admin Shop price input is a number field
 with `min=0` and `step=0.01`, loads through `formatCoins`, and submits numeric `priceCoins`.
+
+## System items, boosts and buddy eggs (feature 81)
+
+`ShopState` now includes the updated `profile` snapshot alongside `coins`, `items` and `cards`.
+The provider applies `state.profile` to its cached snapshot and `ShopScreen` calls
+`onProfileUpdated({ ...profile, ...state.profile, id: profile.id })` after every purchase/Use so
+Home, Shop/Warehouse, the current buddy and boost windows refresh immediately.
+
+- **Shop and Prop Warehouse:** items/cards expose `kind` and `buddyAvatarId`; system copy is
+  localized from the API and rendered with `systemItemEmoji(kind)` when no image exists. Buddy egg
+  default art resolves through `assetSrc(item.imageUrl)` (or the owned snapshot). System cards show
+  a localized kind label. The sticky Shop header shows active **Double XP** / **Double Coins**
+  chips with `boostExpiryDay(until)`; active boosts disable **Use** on another card of that kind
+  with the `shop.boostActiveBlocked` label, and kind-specific notices/errors cover boosts, eggs and
+  Streak Freeze. Custom card/stock behavior is unchanged.
+- **Home:** `buildHomeView` reports active `doubleXpUntil`/`doubleCoinUntil` (null when inactive);
+  `HomeScreen` renders compact status chips near the top using `home.boostStatus` and the UTC+8
+  expiry day.
+- **My Buddy:** `findCurrentBuddy` selects the current instance by `currentBuddyId` (fallback
+  avatar id); `groupOwnedBuddies(profile.buddies, avatarIds)` lists all owned instances grouped by
+  avatar in catalogue order with a `×count` badge for duplicates, including non-Legendary/current/
+  archived-owned avatars. The old free **Select new buddy** picker, `canSelectNewBuddy`,
+  `uncollectedAvatarIds`, `provider.selectBuddy` and its route/copy are removed; buddy eggs in the
+  Prop Warehouse are the only way to start another buddy.
+- Both locales carry the system item names/descriptions and boost/egg/streak status and error copy
+  under `shop.*`, `home.boost*` and the updated `character.collectionEmpty`.
 
 ## Word visuals
 

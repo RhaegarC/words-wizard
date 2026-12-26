@@ -1,6 +1,6 @@
 # Feature 80 — Shop inventory stock display
 
-> Priority: Medium · Mission 13 · **Status: In review**
+> Priority: Medium · Mission 13 · **Status: Done — merged in [PR #234](https://github.com/RhaegarC/words-wizard/pull/234)**
 > Depends on: 72 (Shop/Prop Warehouse and admin stock), 79 (formatted price/coin footer).
 > Blocks: none.
 > Source of truth: [Mission 13 sprint](00-mission-13-sprint.md).

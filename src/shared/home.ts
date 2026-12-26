@@ -1,4 +1,5 @@
 import type { Avatar } from "./content/types"
+import { isDoubleCoinActive, isDoubleXpActive } from "./boosts"
 import { isMonthlyReviewDue } from "./monthlyReview"
 import { stageProgress, type StageProgress } from "./progression"
 import {
@@ -52,6 +53,9 @@ export interface HomeView {
   streakCount: number
   bestStreak: number
   coins: number
+  /** Feature 81: active boost expiry timestamps, or null when inactive. */
+  doubleXpUntil: number | null
+  doubleCoinUntil: number | null
 }
 
 export function buildHomeView(input: BuildHomeViewInput): HomeView {
@@ -88,5 +92,11 @@ export function buildHomeView(input: BuildHomeViewInput): HomeView {
     streakCount: profile.streakCount,
     bestStreak: profile.bestStreak,
     coins: profile.coins,
+    doubleXpUntil: isDoubleXpActive(profile, now)
+      ? (profile.doubleXpUntil ?? null)
+      : null,
+    doubleCoinUntil: isDoubleCoinActive(profile, now)
+      ? (profile.doubleCoinUntil ?? null)
+      : null,
   }
 }

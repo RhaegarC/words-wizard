@@ -12,6 +12,7 @@ import {
   type BuddyWriteResponse,
 } from "../shared/buddies"
 import { bumpContentVersion } from "../shared/adminWrite"
+import { buddyEggCopy, buddyEggItemId } from "../shared/systemItems"
 import { STAGE_IDS, type StageId } from "../shared/types"
 import { detectImageType } from "./avatar"
 import {
@@ -179,6 +180,7 @@ export function registerAdminBuddyRoutes(app: Hono<AppEnv>): void {
     const now = Date.now()
     const sortOrder = Math.max(0, ...rows.avatars.map((row) => row.sort_order)) + 1
     const nextVersion = bumpContentVersion(version)
+    const eggCopy = buddyEggCopy(parsed.value)
 
     await db.batch([
       db
@@ -194,6 +196,24 @@ export function registerAdminBuddyRoutes(app: Hono<AppEnv>): void {
           parsed.value.color,
           parsed.value.pale,
           sortOrder,
+          now,
+        ),
+      db
+        .prepare(
+          `INSERT INTO shop_items
+             (id, kind, buddy_avatar_id, title_en, title_zh, description_en,
+              description_zh, image_url, price_cents, stock, active,
+              created_at, updated_at)
+           VALUES (?, 'buddy_egg', ?, ?, ?, ?, ?, NULL, 0, 0, 0, ?, ?)`,
+        )
+        .bind(
+          buddyEggItemId(id),
+          id,
+          eggCopy.titleEn,
+          eggCopy.titleZh,
+          eggCopy.descriptionEn,
+          eggCopy.descriptionZh,
+          now,
           now,
         ),
       versionStatement(db, nextVersion),
@@ -330,12 +350,19 @@ export function registerAdminBuddyRoutes(app: Hono<AppEnv>): void {
       throw new ConflictError("At least one active buddy is required.")
     }
 
-    const next: AvatarRow = { ...existing, archived_at: Date.now() }
+    const now = Date.now()
+    const next: AvatarRow = { ...existing, archived_at: now }
     const nextVersion = bumpContentVersion(version)
     await db.batch([
       db
         .prepare("UPDATE avatars SET archived_at = ? WHERE id = ?")
         .bind(next.archived_at, next.id),
+      db
+        .prepare(
+          `UPDATE shop_items SET active = 0, updated_at = ?
+            WHERE kind = 'buddy_egg' AND buddy_avatar_id = ?`,
+        )
+        .bind(now, next.id),
       versionStatement(db, nextVersion),
     ])
 

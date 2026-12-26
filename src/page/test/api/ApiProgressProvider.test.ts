@@ -70,6 +70,11 @@ function serverProfile(overrides: Partial<ServerProfile> = {}): ServerProfile {
     userAvatarKey: null,
     buddyFedXp: 0,
     buddies: [],
+    currentBuddyId: null,
+    doubleXpFrom: null,
+    doubleXpUntil: null,
+    doubleCoinFrom: null,
+    doubleCoinUntil: null,
     ...overrides,
   }
 }
@@ -302,6 +307,8 @@ describe("ApiProgressProvider", () => {
   it("reads the shop, buys a card and marks an owned card used", async () => {
     const item = {
       id: "card-gift",
+      kind: "card" as const,
+      buddyAvatarId: null,
       titleEn: "Gift",
       titleZh: "礼物",
       descriptionEn: "A gift.",
@@ -316,6 +323,8 @@ describe("ApiProgressProvider", () => {
     const card = {
       id: "owned-1",
       itemId: "card-gift",
+      kind: "card" as const,
+      buddyAvatarId: null,
       titleEn: "Gift",
       titleZh: "礼物",
       descriptionEn: "A gift.",
@@ -325,15 +334,28 @@ describe("ApiProgressProvider", () => {
       purchasedAt: NOW,
       usedAt: null,
     }
-    const before: ShopState = { coins: 10, items: [item], cards: [] }
-    const bought: ShopState = { coins: 8, items: [{ ...item, stock: 0 }], cards: [card] }
+    const beforeProfile = serverProfile({ coins: 10 })
+    const boughtProfile = serverProfile({ coins: 8 })
+    const before: ShopState = {
+      coins: 10,
+      items: [item],
+      cards: [],
+      profile: beforeProfile,
+    }
+    const bought: ShopState = {
+      coins: 8,
+      items: [{ ...item, stock: 0 }],
+      cards: [card],
+      profile: boughtProfile,
+    }
     const used: ShopState = {
       coins: 8,
       items: [{ ...item, stock: 0 }],
       cards: [{ ...card, usedAt: NOW }],
+      profile: boughtProfile,
     }
     const { client, provider } = makeProvider({
-      "GET /v1/me": () => me({ profile: serverProfile({ coins: 10 }) }),
+      "GET /v1/me": () => me({ profile: beforeProfile }),
       "GET /v1/me/shop": () => before,
       "POST /v1/me/shop/purchase": () => bought,
       "POST /v1/me/shop/cards/owned-1/use": () => used,
@@ -360,6 +382,8 @@ describe("ApiProgressProvider", () => {
   it("keeps fractional coin balances and prices through the provider", async () => {
     const item = {
       id: "card-quarter",
+      kind: "card" as const,
+      buddyAvatarId: null,
       titleEn: "Quarter Card",
       titleZh: "四分之一卡片",
       descriptionEn: "Costs 2.75 coins.",
@@ -374,6 +398,8 @@ describe("ApiProgressProvider", () => {
     const card = {
       id: "owned-quarter",
       itemId: "card-quarter",
+      kind: "card" as const,
+      buddyAvatarId: null,
       titleEn: "Quarter Card",
       titleZh: "四分之一卡片",
       descriptionEn: "Costs 2.75 coins.",
@@ -383,11 +409,17 @@ describe("ApiProgressProvider", () => {
       purchasedAt: NOW,
       usedAt: null,
     }
-    const before: ShopState = { coins: 3.25, items: [item], cards: [] }
+    const before: ShopState = {
+      coins: 3.25,
+      items: [item],
+      cards: [],
+      profile: serverProfile({ coins: 3.25 }),
+    }
     const bought: ShopState = {
       coins: 0.5,
       items: [{ ...item, stock: 0 }],
       cards: [card],
+      profile: serverProfile({ coins: 0.5 }),
     }
     const { provider } = makeProvider({
       "GET /v1/me": () => me({ profile: serverProfile({ coins: 3.25 }) }),
@@ -614,25 +646,6 @@ describe("ApiProgressProvider", () => {
     expect(profile).toMatchObject({ id: "oid-1", xp: 600, buddyFedXp: 900 })
     expect(client.request).toHaveBeenCalledWith("/v1/me/buddy/feed", {
       method: "POST",
-    })
-  })
-
-  it("selects a new buddy with only the avatar id", async () => {
-    const { client, provider } = makeProvider({
-      "GET /v1/me": () => me(),
-      "POST /v1/me/buddy/select": () =>
-        me({
-          profile: serverProfile({ avatar: "cody", buddyFedXp: 0 }),
-        }),
-    })
-
-    await provider.getProfile()
-    const profile = await provider.selectBuddy("cody")
-
-    expect(profile).toMatchObject({ id: "oid-1", avatar: "cody", buddyFedXp: 0 })
-    expect(client.request).toHaveBeenCalledWith("/v1/me/buddy/select", {
-      method: "POST",
-      body: { avatarId: "cody" },
     })
   })
 

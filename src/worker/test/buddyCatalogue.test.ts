@@ -457,6 +457,7 @@ describe("child selection and legacy names", () => {
     expect(profile?.avatar).toBe("alex")
     expect(profile?.buddies).toEqual([
       {
+        id: expect.any(String),
         avatarId: "alex",
         name: null,
         fedXp: 0,
@@ -464,37 +465,6 @@ describe("child selection and legacy names", () => {
         legendaryAt: null,
       },
     ])
-  })
-
-  it("only selects active uncollected buddies and leaves the user's profile name alone", async () => {
-    const oid = "buddy-select-child"
-    expect((await createChild(oid, "alex")).status).toBe(201)
-    worker.query(
-      `UPDATE buddies SET fed_xp = 2000, legendary_at = ${Date.now()} WHERE user_id = '${oid}' AND avatar_id = 'alex'`,
-    )
-
-    const archived = await admin("/v1/admin/buddies/cody/archive", {
-      method: "POST",
-    })
-    expect(archived.status).toBe(200)
-
-    const token = await childToken(oid)
-    const refused = await request("/v1/me/buddy/select", {
-      token,
-      method: "POST",
-      body: { avatarId: "cody" },
-    })
-    expect(refused.status).toBe(422)
-
-    const selected = await request("/v1/me/buddy/select", {
-      token,
-      method: "POST",
-      body: { avatarId: "may" },
-    })
-    expect(selected.status).toBe(200)
-    const me = (await selected.json()) as MeResponse
-    expect(me.profile).toMatchObject({ avatar: "may", characterName: "Hero" })
-    expect(me.profile?.buddies.find((buddy) => buddy.avatarId === "may")?.name).toBeNull()
   })
 
   it("answers 404 for public buddy-image paths the upload route could not write", async () => {

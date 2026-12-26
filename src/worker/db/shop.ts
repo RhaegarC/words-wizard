@@ -1,4 +1,9 @@
+import { boostWindowFor, isDoubleCoinActive, isDoubleXpActive } from "../../shared/boosts"
+import { isBuddyLegendary } from "../../shared/buddy"
 import { centsToCoins, parseCoinCents } from "../../shared/coins"
+import { assetSrc } from "../../shared/content/artwork"
+import { repairDailyStreak } from "../../shared/dailyStreak"
+import { utc8DayKey } from "../../shared/dailyTasks"
 import {
   shopItemIdFor,
   type OwnedCard,
@@ -7,11 +12,19 @@ import {
   type ShopItemPatch,
   type ShopState,
 } from "../../shared/shop"
+import {
+  isSystemItemKind,
+  systemItemCopy,
+  type ShopItemKind,
+} from "../../shared/systemItems"
 import { ConflictError, NotFoundError, ProfileNotFoundError } from "../errors"
-import type { D1Database } from "./d1"
+import type { D1Database, D1PreparedStatement } from "./d1"
+import { readBuddies, readMe, readProfile } from "./queries"
 
 interface ShopItemRow {
   id: string
+  kind: string
+  buddy_avatar_id: string | null
   title_en: string
   title_zh: string
   description_en: string
@@ -27,6 +40,8 @@ interface ShopItemRow {
 interface OwnedCardRow {
   id: string
   item_id: string
+  kind: string
+  buddy_avatar_id: string | null
   title_en: string
   title_zh: string
   description_en: string
@@ -37,20 +52,101 @@ interface OwnedCardRow {
   used_at: number | null
 }
 
-const ITEM_COLUMNS = `id, title_en, title_zh, description_en, description_zh,
-  image_url, price_cents, stock, active, created_at, updated_at`
+interface AvatarVisual {
+  id: string
+  name: string
+  nameZh: string
+  eggFile: string | null
+}
 
-const CARD_COLUMNS = `id, item_id, title_en, title_zh, description_en,
-  description_zh, image_url, price_cents, purchased_at, used_at`
+type AvatarVisuals = ReadonlyMap<string, AvatarVisual>
 
-function toShopItem(row: ShopItemRow): ShopItem {
+const ITEM_COLUMNS = `id, kind, buddy_avatar_id, title_en, title_zh,
+  description_en, description_zh, image_url, price_cents, stock, active,
+  created_at, updated_at`
+
+const CARD_COLUMNS = `id, item_id, kind, buddy_avatar_id, title_en, title_zh,
+  description_en, description_zh, image_url, price_cents, purchased_at, used_at`
+
+function normaliseKind(value: string): ShopItemKind {
+  return (
+    value === "double_xp" ||
+    value === "double_coin" ||
+    value === "streak_freeze" ||
+    value === "buddy_egg"
+  ) ? value
+    : "card"
+}
+
+async function readAvatarVisuals(db: D1Database): Promise<AvatarVisuals> {
+  const rows = await db
+    .prepare(
+      `SELECT a.id, a.name, a.name_zh,
+              (SELECT s.file FROM avatar_stages s
+                WHERE s.avatar_id = a.id AND s.stage = 'egg'
+                LIMIT 1) AS egg_file
+         FROM avatars a`,
+    )
+    .all<{ id: string; name: string; name_zh: string; egg_file: string | null }>()
+
+  return new Map(
+    rows.results.map((row) => [
+      row.id,
+      {
+        id: row.id,
+        name: row.name,
+        nameZh: row.name_zh,
+        eggFile: row.egg_file,
+      },
+    ]),
+  )
+}
+
+function effectiveSystemFields(
+  kind: ShopItemKind,
+  buddyAvatarId: string | null,
+  uploadedImage: string | null,
+  avatars: AvatarVisuals,
+): {
+  titleEn: string
+  titleZh: string
+  descriptionEn: string
+  descriptionZh: string
+  imageUrl: string | null
+} | null {
+  if (!isSystemItemKind(kind)) return null
+
+  const avatar = buddyAvatarId === null ? undefined : avatars.get(buddyAvatarId)
+  const copy = systemItemCopy(kind, avatar)
+  const eggImage =
+    kind === "buddy_egg" && avatar?.eggFile != null
+      ? assetSrc(avatar.eggFile)
+      : null
+
+  return {
+    ...copy,
+    imageUrl: uploadedImage ?? eggImage,
+  }
+}
+
+function toShopItem(row: ShopItemRow, avatars: AvatarVisuals): ShopItem {
+  const kind = normaliseKind(row.kind)
+  const system = effectiveSystemFields(
+    kind,
+    row.buddy_avatar_id,
+    row.image_url,
+    avatars,
+  )
+
   return {
     id: row.id,
-    titleEn: row.title_en,
-    titleZh: row.title_zh,
-    descriptionEn: row.description_en,
-    descriptionZh: row.description_zh,
-    imageUrl: row.image_url,
+    kind,
+    buddyAvatarId: row.buddy_avatar_id,
+    titleEn: system?.titleEn ?? row.title_en,
+    titleZh: system?.titleZh ?? row.title_zh,
+    descriptionEn: system?.descriptionEn ?? row.description_en,
+    descriptionZh: system?.descriptionZh ?? row.description_zh,
+    imageUrl: system === null ? row.image_url : system.imageUrl,
     priceCoins: centsToCoins(row.price_cents),
     stock: row.stock,
     active: row.active === 1,
@@ -59,15 +155,25 @@ function toShopItem(row: ShopItemRow): ShopItem {
   }
 }
 
-function toOwnedCard(row: OwnedCardRow): OwnedCard {
+function toOwnedCard(row: OwnedCardRow, avatars: AvatarVisuals): OwnedCard {
+  const kind = normaliseKind(row.kind)
+  const system = effectiveSystemFields(
+    kind,
+    row.buddy_avatar_id,
+    row.image_url,
+    avatars,
+  )
+
   return {
     id: row.id,
     itemId: row.item_id,
-    titleEn: row.title_en,
-    titleZh: row.title_zh,
-    descriptionEn: row.description_en,
-    descriptionZh: row.description_zh,
-    imageUrl: row.image_url,
+    kind,
+    buddyAvatarId: row.buddy_avatar_id,
+    titleEn: system?.titleEn ?? row.title_en,
+    titleZh: system?.titleZh ?? row.title_zh,
+    descriptionEn: system?.descriptionEn ?? row.description_en,
+    descriptionZh: system?.descriptionZh ?? row.description_zh,
+    imageUrl: system === null ? row.image_url : system.imageUrl,
     priceCoins: centsToCoins(row.price_cents),
     purchasedAt: row.purchased_at,
     usedAt: row.used_at,
@@ -79,42 +185,51 @@ export async function readShopItems(
   includeInactive: boolean,
 ): Promise<ShopItem[]> {
   const where = includeInactive ? "" : "WHERE active = 1"
-  const result = await db
-    .prepare(
-      `SELECT ${ITEM_COLUMNS} FROM shop_items ${where}
-        ORDER BY created_at DESC, id DESC`,
-    )
-    .all<ShopItemRow>()
+  const [result, avatars] = await Promise.all([
+    db
+      .prepare(
+        `SELECT ${ITEM_COLUMNS} FROM shop_items ${where}
+          ORDER BY created_at DESC, id DESC`,
+      )
+      .all<ShopItemRow>(),
+    readAvatarVisuals(db),
+  ])
 
-  return result.results.map(toShopItem)
+  return result.results.map((row) => toShopItem(row, avatars))
 }
 
 export async function readShopItem(
   db: D1Database,
   id: string,
 ): Promise<ShopItem | null> {
-  const row = await db
-    .prepare(`SELECT ${ITEM_COLUMNS} FROM shop_items WHERE id = ?`)
-    .bind(id)
-    .first<ShopItemRow>()
+  const [row, avatars] = await Promise.all([
+    db
+      .prepare(`SELECT ${ITEM_COLUMNS} FROM shop_items WHERE id = ?`)
+      .bind(id)
+      .first<ShopItemRow>(),
+    readAvatarVisuals(db),
+  ])
 
-  return row === null ? null : toShopItem(row)
+  return row === null ? null : toShopItem(row, avatars)
 }
 
 export async function readOwnedCards(
   db: D1Database,
   oid: string,
 ): Promise<OwnedCard[]> {
-  const result = await db
-    .prepare(
-      `SELECT ${CARD_COLUMNS} FROM owned_cards
-        WHERE user_id = ?
-        ORDER BY purchased_at DESC, id DESC`,
-    )
-    .bind(oid)
-    .all<OwnedCardRow>()
+  const [result, avatars] = await Promise.all([
+    db
+      .prepare(
+        `SELECT ${CARD_COLUMNS} FROM owned_cards
+          WHERE user_id = ?
+          ORDER BY purchased_at DESC, id DESC`,
+      )
+      .bind(oid)
+      .all<OwnedCardRow>(),
+    readAvatarVisuals(db),
+  ])
 
-  return result.results.map(toOwnedCard)
+  return result.results.map((row) => toOwnedCard(row, avatars))
 }
 
 async function readCoinCents(
@@ -132,16 +247,37 @@ async function readCoinCents(
 export async function readShopState(
   db: D1Database,
   oid: string,
+  now = Date.now(),
 ): Promise<ShopState> {
-  const coinCents = await readCoinCents(db, oid)
-  if (coinCents === null) throw new ProfileNotFoundError()
+  const [me, avatars] = await Promise.all([
+    readMe(db, oid, now),
+    readAvatarVisuals(db),
+  ])
+  if (me.profile === null) throw new ProfileNotFoundError()
 
-  const [items, cards] = await Promise.all([
-    readShopItems(db, false),
-    readOwnedCards(db, oid),
+  const [itemRows, cardRows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT ${ITEM_COLUMNS} FROM shop_items WHERE active = 1
+          ORDER BY created_at DESC, id DESC`,
+      )
+      .all<ShopItemRow>(),
+    db
+      .prepare(
+        `SELECT ${CARD_COLUMNS} FROM owned_cards
+          WHERE user_id = ?
+          ORDER BY purchased_at DESC, id DESC`,
+      )
+      .bind(oid)
+      .all<OwnedCardRow>(),
   ])
 
-  return { coins: centsToCoins(coinCents), items, cards }
+  return {
+    coins: me.profile.coins,
+    items: itemRows.results.map((row) => toShopItem(row, avatars)),
+    cards: cardRows.results.map((row) => toOwnedCard(row, avatars)),
+    profile: me.profile,
+  }
 }
 
 export async function createShopItem(
@@ -163,9 +299,10 @@ export async function createShopItem(
   await db
     .prepare(
       `INSERT INTO shop_items
-         (id, title_en, title_zh, description_en, description_zh, image_url,
-          price_cents, stock, active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+         (id, kind, buddy_avatar_id, title_en, title_zh, description_en,
+          description_zh, image_url, price_cents, stock, active, created_at,
+          updated_at)
+       VALUES (?, 'card', NULL, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
@@ -203,27 +340,38 @@ export async function updateShopItem(
   const priceCents = parseCoinCents(next.priceCoins)
   if (priceCents === null) throw new Error("The shop item price is invalid.")
 
-  await db
-    .prepare(
-      `UPDATE shop_items SET
-         title_en = ?, title_zh = ?, description_en = ?, description_zh = ?,
-         price_cents = ?, stock = ?, active = ?, updated_at = ?
-       WHERE id = ?`,
-    )
-    .bind(
-      next.titleEn,
-      next.titleZh,
-      next.descriptionEn,
-      next.descriptionZh,
-      priceCents,
-      next.stock,
-      next.active ? 1 : 0,
-      now,
-      id,
-    )
-    .run()
+  if (existing.kind === "card") {
+    await db
+      .prepare(
+        `UPDATE shop_items SET
+           title_en = ?, title_zh = ?, description_en = ?, description_zh = ?,
+           price_cents = ?, stock = ?, active = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .bind(
+        next.titleEn,
+        next.titleZh,
+        next.descriptionEn,
+        next.descriptionZh,
+        priceCents,
+        next.stock,
+        next.active ? 1 : 0,
+        now,
+        id,
+      )
+      .run()
+  } else {
+    await db
+      .prepare(
+        `UPDATE shop_items SET
+           price_cents = ?, stock = ?, active = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .bind(priceCents, next.stock, next.active ? 1 : 0, now, id)
+      .run()
+  }
 
-  return next
+  return readShopItem(db, id)
 }
 
 export async function setShopItemImage(
@@ -240,7 +388,7 @@ export async function setShopItemImage(
     .bind(imageUrl, now, id)
     .run()
 
-  return { ...existing, imageUrl, updatedAt: now }
+  return readShopItem(db, id)
 }
 
 export async function purchaseShopItem(
@@ -281,10 +429,12 @@ export async function purchaseShopItem(
     db
       .prepare(
         `INSERT INTO owned_cards
-           (id, user_id, item_id, title_en, title_zh, description_en,
-            description_zh, image_url, price_cents, purchased_at, used_at)
-         SELECT ?, ?, id, title_en, title_zh, description_en, description_zh,
-                image_url, price_cents, ?, NULL
+           (id, user_id, item_id, kind, buddy_avatar_id, title_en, title_zh,
+            description_en, description_zh, image_url, price_cents,
+            purchased_at, used_at)
+         SELECT ?, ?, id, kind, buddy_avatar_id, title_en, title_zh,
+                description_en, description_zh, image_url, price_cents, ?,
+                NULL
            FROM shop_items
           WHERE id = ? AND changes() = 1`,
       )
@@ -306,7 +456,21 @@ export async function purchaseShopItem(
     throw new ConflictError("The purchase could not be completed.")
   }
 
-  return readShopState(db, oid)
+  return readShopState(db, oid, now)
+}
+
+function usedCardStatement(
+  db: D1Database,
+  cardId: string,
+  oid: string,
+  now: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE owned_cards SET used_at = ?
+        WHERE id = ? AND user_id = ? AND used_at IS NULL`,
+    )
+    .bind(now, cardId, oid)
 }
 
 export async function useOwnedCard(
@@ -328,17 +492,128 @@ export async function useOwnedCard(
     throw new ConflictError("This card has already been used.")
   }
 
-  const result = await db
-    .prepare(
-      `UPDATE owned_cards SET used_at = ?
-        WHERE id = ? AND user_id = ? AND used_at IS NULL`,
-    )
-    .bind(now, cardId, oid)
-    .run()
+  const kind = normaliseKind(row.kind)
+  const statements: D1PreparedStatement[] = [
+    usedCardStatement(db, cardId, oid, now),
+  ]
 
-  if ((result.meta?.changes ?? 0) !== 1) {
+  if (kind === "double_xp" || kind === "double_coin") {
+    const profile = await readProfile(db, oid)
+    if (profile === null) throw new ProfileNotFoundError()
+
+    const active =
+      kind === "double_xp"
+        ? isDoubleXpActive(
+            {
+              doubleXpFrom: profile.double_xp_from,
+              doubleXpUntil: profile.double_xp_until,
+            },
+            now,
+          )
+        : isDoubleCoinActive(
+            {
+              doubleCoinFrom: profile.double_coin_from,
+              doubleCoinUntil: profile.double_coin_until,
+            },
+            now,
+          )
+    if (active) {
+      throw new ConflictError("This boost is already active.")
+    }
+
+    const window = boostWindowFor(now)
+    const columns =
+      kind === "double_xp"
+        ? "double_xp_from = ?, double_xp_until = ?"
+        : "double_coin_from = ?, double_coin_until = ?"
+    statements.push(
+      db
+        .prepare(
+          `UPDATE profiles SET ${columns}
+            WHERE user_id = ? AND changes() = 1`,
+        )
+        .bind(window.from, window.until, oid),
+    )
+  } else if (kind === "buddy_egg") {
+    const profile = await readProfile(db, oid)
+    if (profile === null) throw new ProfileNotFoundError()
+    const buddies = await readBuddies(db, oid)
+    const current =
+      buddies.find((buddy) => buddy.id === profile.current_buddy_id) ??
+      buddies.find((buddy) => buddy.avatar_id === profile.avatar)
+    if (current === undefined || !isBuddyLegendary(current.fed_xp)) {
+      throw new ConflictError(
+        "The current buddy must be Legendary before hatching an egg.",
+      )
+    }
+
+    const avatarId = row.buddy_avatar_id
+    const avatar =
+      avatarId === null
+        ? null
+        : await db
+            .prepare("SELECT id FROM avatars WHERE id = ?")
+            .bind(avatarId)
+            .first<{ id: string }>()
+    if (avatar === null) throw new ConflictError("Unknown avatar.")
+
+    const buddyId = `buddy-${crypto.randomUUID()}`
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO buddies
+             (id, user_id, avatar_id, name, fed_xp, created_at, legendary_at)
+           SELECT ?, ?, ?, NULL, 0, ?, NULL WHERE changes() = 1`,
+        )
+        .bind(buddyId, oid, avatar.id, now),
+      db
+        .prepare(
+          `UPDATE profiles SET avatar = ?, current_buddy_id = ?
+            WHERE user_id = ? AND changes() = 1`,
+        )
+        .bind(avatar.id, buddyId, oid),
+    )
+  } else if (kind === "streak_freeze") {
+    const profile = await readProfile(db, oid)
+    if (profile === null) throw new ProfileNotFoundError()
+    const repaired = repairDailyStreak(
+      {
+        count: profile.daily_streak_count,
+        best: profile.daily_best_streak,
+        lastDate: profile.daily_last_complete_date,
+        repairCount: profile.daily_repair_count,
+        repairDay: profile.daily_repair_day,
+      },
+      utc8DayKey(now),
+    )
+    if (!repaired.ok) {
+      throw new ConflictError("There is no missed day to repair.")
+    }
+
+    statements.push(
+      db
+        .prepare(
+          `UPDATE profiles SET
+             daily_streak_count = ?, daily_best_streak = ?,
+             daily_last_complete_date = ?, daily_repair_count = ?,
+             daily_repair_day = ?
+           WHERE user_id = ? AND changes() = 1`,
+        )
+        .bind(
+          repaired.next.count,
+          repaired.next.best,
+          repaired.next.lastDate,
+          null,
+          null,
+          oid,
+        ),
+    )
+  }
+
+  const results = await db.batch(statements)
+  if ((results[0]?.meta?.changes ?? 0) !== 1) {
     throw new ConflictError("This card has already been used.")
   }
 
-  return readShopState(db, oid)
+  return readShopState(db, oid, now)
 }
