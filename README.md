@@ -31,10 +31,10 @@ Mission 12 is **complete** — features 72–76 (Shop and Prop Warehouse, Buddy 
 Management, the timed-challenge score limit and the Profile UI enhancement) are done and archived,
 in
 [docs/features/archive/mission-12/00-mission-12-sprint.md](docs/features/archive/mission-12/00-mission-12-sprint.md).
-Mission 13 is **in progress** — feature 77 (Caching) is done; features 78–82 (Care Token
-removal, Coin Cent, Shop stock display, System Items and importing existing words into new
-topics) are in review or implemented; feature 83 (Dictation level rewards) is implemented, in
-[docs/features/00-mission-13-sprint.md](docs/features/00-mission-13-sprint.md).
+Mission 13 is **complete** — features 77–83 (Caching, Care Token removal, Coin Cent, Shop
+stock display, System Items, importing existing words into new topics and Dictation level
+rewards) are done and archived, in
+[docs/features/archive/mission-13/00-mission-13-sprint.md](docs/features/archive/mission-13/00-mission-13-sprint.md).
 Buddy remains a live feature. The production app is
 scaffolded under [src/](src/), including its package manifest, configs, and build output. The Figma Make
 export in [figma/](figma/) is a **read-only visual reference** — it is never edited, never imported,
@@ -50,8 +50,7 @@ and its toolchain is independent of the production app.
 - **Fully bilingual:** English + 中文 UI and content, with a Profile toggle.
 - **Five practice modes:** picture match, word → meaning, spelling builder,
   fill-the-blank, and listen & choose.
-- **A virtual buddy:** create it, earn XP, grow through five stages, and keep it awake.
-  It falls asleep after 7 days without practice and is always revivable.
+- **A virtual buddy:** hatch and feed buddies, earn XP, and grow them through five stages.
 - **My Words:** a countable Collection tab and an illustrated, mastered-only Word Book
   tab.
 - **Monthly Review:** a 20-word retention check every 28 days.
@@ -69,7 +68,7 @@ and its toolchain is independent of the production app.
 | Path | Purpose |
 |---|---|
 | [docs/prd/](docs/prd/00-PRD.md) | v0.3 product requirements — split by module; start at [00-PRD.md](docs/prd/00-PRD.md) |
-| [docs/features/](docs/features/) | Mission 1–13 sprint indexes (Missions 1–12 under `archive/`), the live [Mission 13 sprint](docs/features/00-mission-13-sprint.md), the backlog, and completed features |
+| [docs/features/](docs/features/) | Mission 1–13 sprint indexes (all under `archive/`), the backlog, and completed features |
 | [docs/sample_data/](docs/sample_data/) | Inputs kept for reference, not the v1 content set: `Init/` (historical discovery notes, superseded by the PRD), the Cambridge 2025 word-list PDF, the early 36-word `words.json`, and `content/` (scaffold topics, packs, and words) |
 | [src/](src/) | **Everything both apps need**: the package, `pnpm-lock.yaml`, TypeScript/Vite configs, `src/page/` (child React SPA and assets), `src/portal/` (admin portal SPA), `src/shared/` (pure domain), `src/worker/` (API, added in feature 21), and the generated `src/dist/` and `src/dist-portal/` builds |
 | Repository root | Only `README.md`, `LICENSE`, `.gitignore`, `docs/`, and `figma/` |

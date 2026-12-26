@@ -1,11 +1,11 @@
 # Mission 13 — Sprint Goal: "Faster images, decimal coins and a richer shop"
 
-> Status: **Mission 13 is in progress — features 77–81 are merged; feature 83 (Dictation level rewards) is implemented.** Each feature moves to In review when its implementation PR opens, then to Done when that PR merges and is archived under `archive/mission-13/`.
+> Status: **Mission 13 is complete.** Features 77–83 are done and archived beside this index.
 > Depends on: Mission 12 (features 72–76) complete; the store/shop and owned cards (72), buddy
 > catalogue and collection/feeding (57, 73), Profile and user identity (14, 26, 38, 76), daily
 > tasks and streak (59–60), the Workbox PWA shell (15, 16) and the counts/coins surfaces (59,
 > 72).
-> Source of truth: [docs/prd/00-PRD.md](../prd/00-PRD.md) as amended by this mission. Where this
+> Source of truth: [docs/prd/00-PRD.md](../../../prd/00-PRD.md) as amended by this mission. Where this
 > file and a later Mission 13 feature doc disagree, the feature doc wins once its design is
 > locked.
 
@@ -33,6 +33,9 @@ imports include existing shared words in the new topic.
 - **82 Import existing words (sprint addition):** include existing headwords in a new topic's
   imported packs by reusing their shared word rows instead of skipping them, so a 100-word
   import with 20 existing words yields 100 words in 20 packs at the default 5 per pack.
+- **83 Dictation level rewards (sprint addition):** give each dictation level its own per-word
+  writing window (Beginner 15s, Intermediate 10s, Expert 5s) and a fixed XP reward per saved
+  dictation (20/40/60 XP), credited once per saved record.
 
 ## What already exists to build on
 
@@ -61,7 +64,7 @@ imports include existing shared words in the new topic.
 
 | Decision | Answer |
 |---|---|
-| Sprint scope | Backlog items **01 Caching**, **02 Care Token**, **03 Coin Cent**, **04 Inventory** and **05 System Items** → features **77–81**, plus the sprint addition **82 Import existing words**. |
+| Sprint scope | Backlog items **01 Caching**, **02 Care Token**, **03 Coin Cent**, **04 Inventory** and **05 System Items** → features **77–81**, plus the sprint additions **82 Import existing words** and **83 Dictation level rewards**. |
 | New-topic import existing words | Existing headwords are no longer skipped: the preview includes all valid unique imported headwords (new + existing) in first-appearance order and builds packs from all of them. New headwords create draft rows; existing headwords reuse their shared `words` rows and get only `pack_words` memberships in the new topic. The 200-headword cap counts all accepted imported headwords (new + existing); input duplicates and invalid tokens remain excluded. |
 | Caching — public images | Extend Workbox `CacheFirst` to `/v1/shop-images/`, `/v1/buddy-images/`, `/v1/badge-images/` and uploaded avatar paths (`/v1/avatars/` and `/avatars/`); bounded entries and 30-day expiry like existing caches. |
 | Caching — private photos | Dictation photos are cached in memory only, keyed by profile id + dictation id; cleared on delete/profile change/sign-out/provider replacement. Never persisted to disk/CacheStorage. |
@@ -81,22 +84,23 @@ imports include existing shared words in the new topic.
 | Buddy eggs | One egg item per buddy. Buying is allowed any time (stock/coins permitting); **using** requires the current buddy to be Legendary. Use switches to a fresh Egg-stage instance of that avatar; duplicates are allowed and previous buddies remain owned. Remove the free “Select new buddy” picker/route. |
 | My Buddy list | Group all owned buddy instances by avatar in catalogue order with a `×count` badge (including non-Legendary, current and archived owned avatars); display-only, no switching from the list. |
 | Streak Freeze | Repairs one missed **yesterday** (UTC+8) only. Use is allowed any time on the day after the miss, before or after today's tasks are complete, provided the last complete day before the miss was the day before yesterday (one-day gap). Before today's completion the count is preserved; if today already reset the streak, the pre-break count is restored and today is the next day. Longer gaps/no prior streak are rejected; no stacking. |
-| Data / migrations | Feature 77, 80 and 82 add no migration. Feature 78 adds `0014_remove_care_tokens`; feature 79 adds `0015_coin_cents`; feature 81 adds `0016_system_items` (shop item kinds/seeds, boost + streak-repair state, duplicate buddy instances/current-buddy reference). |
+| Data / migrations | Feature 77, 80, 82 and 83 add no migration. Feature 78 adds `0014_remove_care_tokens`; feature 79 adds `0015_coin_cents`; feature 81 adds `0016_system_items` (shop item kinds/seeds, boost + streak-repair state, duplicate buddy instances/current-buddy reference). |
+| Dictation level rewards | The chosen difficulty sets the per-word writing window (Beginner 15s, Intermediate 10s, Expert 5s) and a fixed XP reward per saved dictation (20/40/60 XP). The save carries an optional `difficulty` field (missing defaults to Beginner; invalid returns `422`), and XP is credited once per saved record id with no schema change. |
 
 ## Definition of Done
 
-- [ ] Public image routes are cached cache-first by the service worker with bounded storage and
+- [x] Public image routes are cached cache-first by the service worker with bounded storage and
       expiry; private dictation photos and daily tasks use in-memory caches with the agreed
       invalidation rules; no private data is persisted or sent offline.
-- [ ] Care Tokens, freeze/wake actions, dormancy/vitality/sleep UI and API are removed; the four
+- [x] Care Tokens, freeze/wake actions, dormancy/vitality/sleep UI and API are removed; the four
       care columns are dropped by `0014_remove_care_tokens` with all other profile data preserved;
       Home shows the coin balance in the top-right stat slot; legacy imports still work.
-- [ ] All coin balances/prices/awards/snapshots are stored as integer cents and existing data
+- [x] All coin balances/prices/awards/snapshots are stored as integer cents and existing data
       migrates ×100; decimal API/UI fields accept 1.5/2.75-style values up to 2 decimals, format
       correctly in both locales and use integer arithmetic everywhere.
-- [ ] Child Shop cards show remaining stock and Sold out at zero without changing admin or
+- [x] Child Shop cards show remaining stock and Sold out at zero without changing admin or
       warehouse behavior.
-- [ ] Built-in Double XP, Double Coins, per-buddy eggs and Streak Freeze are seeded/created as
+- [x] Built-in Double XP, Double Coins, per-buddy eggs and Streak Freeze are seeded/created as
       system items with fixed/derived copy, admin price/stock/active/image controls, purchase and
       Use effects with the agreed week/egg/streak rules, active-boost display on Home and
       Shop/Warehouse, duplicate buddy instances and grouped My Buddy counts with the old free
@@ -104,7 +108,7 @@ imports include existing shared words in the new topic.
 - [x] New-topic import includes existing headwords by reusing shared word rows and adding new
       topic pack memberships (no duplicate rows/content edits), with the 200-headword total cap,
       pack preview/lifecycle preservation and a 100-word/20-existing example producing 20 packs.
-- [ ] Each feature has tests in its tier, migrations apply cleanly on fresh and existing
+- [x] Each feature has tests in its tier, migrations apply cleanly on fresh and existing
       databases, both locales carry the new copy with key parity, and PRD/developer/operations
       docs are updated.
 
@@ -120,7 +124,7 @@ Mission 12 ends at feature 76, so Mission 13 claims **77 onwards**.
 | 80 | [Shop inventory](80-shop-inventory.md) — show remaining stock on child Shop cards | Done — [PR #234](https://github.com/RhaegarC/words-wizard/pull/234) merged | 72, 79 |
 | 81 | [System Items](81-system-items.md) — Double XP, Double Coins, per-buddy eggs, Streak Freeze; admin config, Use effects, duplicate buddy instances | Done — [PR #236](https://github.com/RhaegarC/words-wizard/pull/236) merged | 10, 14, 40, 50, 57, 59–60, 72–73, 76, 78–80 |
 | 82 | [Import existing words](82-import-existing-words.md) — include existing headwords in new-topic import by reusing shared word rows and pack memberships | Done — [PR #235](https://github.com/RhaegarC/words-wizard/pull/235) merged | 30–31, 61, 63, 68 |
-| 83 | [Dictation level rewards](83-dictation-level-rewards.md) — per-difficulty writing windows (15/10/5s per word) and fixed XP (20/40/60) per saved dictation | Implemented | 42, 51–52, 59–60, 79 |
+| 83 | [Dictation level rewards](83-dictation-level-rewards.md) — per-difficulty writing windows (15/10/5s per word) and fixed XP (20/40/60) per saved dictation | Done — [PR #237](https://github.com/RhaegarC/words-wizard/pull/237) merged | 42, 51–52, 59–60, 79 |
 
 ## Sequencing caveats
 
