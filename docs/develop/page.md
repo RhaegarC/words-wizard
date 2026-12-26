@@ -316,7 +316,7 @@ legacy per-child custom names are cleared/ignored.
   The server sets `legendary_at` at 2,000 and records `stage.up`.
 - **Collection/collection grouping:** `groupOwnedBuddies(profile.buddies, avatarIds)` lists all
   owned instances grouped by avatar in catalogue order with a `×count` badge when more than one is
-  owned, including non-Legendary, current and archived-owned avatars; the list is display-only and
+  owned, including non-Legendary, current and archived-owned avatars; the list is view-only and
   an owned archived buddy keeps rendering from the full catalogue.
 - **Buddy eggs (feature 81):** the free **Select new buddy** picker, `canSelectNewBuddy`,
   `uncollectedAvatarIds`, `POST /v1/me/buddy/select` and `progressProvider.selectBuddy` are
