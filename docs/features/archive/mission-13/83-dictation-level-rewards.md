@@ -1,6 +1,6 @@
 # Feature 83 — Dictation level time and XP rewards
 
-> Priority: Medium · Mission 13 · **Status: Implemented**
+> Priority: Medium · Mission 13 · **Status: Done — merged in [PR #237](https://github.com/RhaegarC/words-wizard/pull/237)**
 > Depends on: 42 (dictation), 51–52 (writing window and difficulty), 59–60 (daily tasks/streak),
 > 79 (coins/cents rules).
 > Blocks: none.

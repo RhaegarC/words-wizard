@@ -1,6 +1,6 @@
 # Feature 81 — System Items
 
-> Priority: High · Mission 13 · **Status: Implemented**
+> Priority: High · Mission 13 · **Status: Done — merged in [PR #236](https://github.com/RhaegarC/words-wizard/pull/236)**
 > Depends on: 10 (Home), 14 and 26 (Profile), 40 (My Buddy collection/feeding), 50 (Profile/Shop),
 > 57 (buddy collection), 59–60 (daily tasks/streak), 72 (Shop/Prop Warehouse), 73 (buddy
 > catalogue), 76 (Profile schema), 78 (Care Token removal/Home coin slot), 79 (Coin Cent),
