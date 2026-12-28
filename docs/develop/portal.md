@@ -113,23 +113,33 @@ from the API also lands on Access Denied; a `401` clears the session and shows t
 | `#/buddies/:id` | buddy edit, names/colours, five stage image slots and active/archive state |
 | `#/badges` | fixed badge catalogue grouped by category, with effective copy/image and Edit |
 | `#/badges/:id` | badge edit: bilingual copy override, image upload/remove, read-only rule metadata |
-| `#/shop` | shop card list, including inactive cards |
-| `#/shop/new` | shop card create (starts inactive) |
-| `#/shop/:id` | shop card edit, image upload/remove, stock and active state |
+| `#/shop` | shop card and system-item list, including inactive items and kind labels |
+| `#/shop/new` | custom shop card create (starts inactive) |
+| `#/shop/:id` | card/system-item edit; system copy/kind read-only, price/stock/active/image editable |
 
 An unknown fragment lands on Topics rather than a 404 screen; an unknown id shows a "does not
 exist" panel. `#/archived` without a tab shows Topics.
 
 Shop writes are immediate and send no `If-Match`; a `422` lists field issues above the form, and
-the image route accepts multipart `file` (JPEG/PNG/WebP, ≤2 MiB). Creating a card always starts
-inactive; a card can be activated only after an image exists, and its image cannot be removed while
-active.
+the image route accepts multipart `file` (JPEG/PNG/WebP, ≤2 MiB). The Price (coins) input is a
+number field with `min=0` and `step=0.01`, accepting decimal coins up to 2 decimal places
+(max 1,000,000) sent as numeric `priceCoins`; the list and form display trimmed decimal values
+through shared `formatCoins` (e.g. `1.5`, `2.75`). Creating a card always starts inactive; a
+card can be activated only after an image exists, and its image cannot be removed while active.
+
+System items (Double XP, Double Coins, Streak Freeze and one Buddy Egg per avatar) are seeded by
+migration `0016_system_items` and shown in the same list with a kind label. Their copy/effect is
+read-only: the form shows the derived bilingual copy and sends only price/stock/active for them,
+and the Worker rejects title/description/kind edits with `422`. They need no uploaded image to
+activate (buddy eggs default to the avatar's egg-stage art); an egg for an archived buddy cannot
+be activated. No delete action exists for cards or system items.
 
 Buddy writes send `If-Match` with the content version and bump it on success. Creating a buddy
-always starts archived/inactive with no stage images; an active buddy requires all five stage
-slots, and stage images cannot be removed while active (archive first). Stage uploads accept
-JPEG/PNG/WebP/GIF up to 5 MiB. A stale version reports
-`409 conflict` through the shell banner.
+always starts archived/inactive with no stage images and automatically creates its inactive egg
+shop item; archiving a buddy deactivates its egg item (restoring the buddy leaves the egg inactive
+for an admin to re-activate). An active buddy requires all five stage slots, and stage images
+cannot be removed while active (archive first). Stage uploads accept JPEG/PNG/WebP/GIF up to
+5 MiB. A stale version reports `409 conflict` through the shell banner.
 
 Badge copy/image writes also send `If-Match` and bump the content version. Saving sends all four
 bilingual copy fields (required together); resetting sends all four empty to clear the copy
@@ -145,14 +155,17 @@ archived` means the row must be restored first. A `422` lists the validator's fi
 form and keeps the entered values. A successful save refetches the snapshot, so counts and order
 are never stale; editorial warnings are mentioned in the success notice.
 
-**Draft topics (features 61/63).** New topic always creates a draft (`topics.status = 'draft'`):
+**Draft topics (features 61/63/82).** New topic always creates a draft (`topics.status = 'draft'`):
 the form shows the optional Import words textarea plus a **Words per pack** number input (default
 5, whole numbers 5–20; invalid values show an inline error and block Create while import words
-are entered; not persisted), parses on paste into a preview (new headwords in order with Remove,
-skipped existing/duplicate words, invalid tokens, 200-word cap overflow, and packs split by the
-chosen size with numbered bilingual titles), and on confirm sends optional `words` and `packSize`
-to create the draft topic, packs in that size, empty draft word rows (level 1, fillable fields
-NULL) and ordered membership atomically without a content-version change. Draft topics appear in
+are entered; not persisted), parses on paste into a preview (all accepted new and existing
+headwords in order with Remove and existing/shared labels, repeated input tokens, invalid tokens,
+200-word cap overflow counting all accepted words, and packs split by the chosen size with
+numbered bilingual titles), and on confirm sends optional `words` and `packSize` to create the
+draft topic, packs in that size, empty draft word rows for new headwords (level 1, fillable
+fields NULL) and ordered membership for every accepted word — existing headwords reuse their
+shared word row and receive membership only — atomically without a content-version change. Draft
+topics appear in
 `GET /v1/admin/content` with `status: 'draft'` and a Draft chip; the snapshot's words include draft
 rows, but the portal filters draft-only words out of the Words library/counts and edits them
 through the draft topic's packs and Word editor. Draft saves use the same forms/API but skip

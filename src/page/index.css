@@ -3681,6 +3681,15 @@ img.buddy-stage {
   font-weight: 800;
 }
 
+.buddy-collection-list .buddy-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--purple);
+  background: var(--pale-purple);
+  font-size: 10px;
+  font-weight: 900;
+}
+
 .buddy-picker {
   margin-top: 12px;
   display: grid;
@@ -5458,6 +5467,32 @@ img.buddy-stage {
   white-space: nowrap;
 }
 
+.shop-boosts,
+.home-boosts {
+  margin: 0 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.shop-boost-chip,
+.home-boost-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--amber);
+  background: var(--amber-pale);
+  font-size: 11px;
+  font-weight: 850;
+}
+
+.shop-kind {
+  color: var(--purple);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
 .shop-message {
   margin: 0 0 14px;
 }
@@ -5523,10 +5558,24 @@ img.buddy-stage {
   gap: 8px;
 }
 
+.shop-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .shop-price {
   color: var(--purple);
   font-size: 13px;
   font-weight: 850;
+}
+
+.shop-stock {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
 }
 
 .shop-card-foot .button {

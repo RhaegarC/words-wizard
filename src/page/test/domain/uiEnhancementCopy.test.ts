@@ -24,7 +24,6 @@ describe("feature 58 copy", () => {
     expect(en["home.grow"]).toBe(
       "Grow my buddy by practising a little every day.",
     )
-    expect(en["character.sleepy"]).toBe("My buddy is getting sleepy.")
   })
 
   it("renames every Chinese buddy-address phrase to my buddy", () => {

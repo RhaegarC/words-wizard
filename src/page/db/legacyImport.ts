@@ -237,10 +237,6 @@ export function buildLegacyImportPayload(
     profile: {
       xp: counter(profile.xp),
       lastPracticeAt: timestamp(profile.lastPracticeAt),
-      lastWakeAt: optionalTimestamp(profile.lastWakeAt),
-      frozenDays: counter(profile.frozenDays),
-      careTokens: counter(profile.careTokens),
-      sessionsSinceLastToken: counter(profile.sessionsSinceLastToken),
       completedSessions: counter(profile.completedSessions),
       streakCount: counter(profile.streakCount),
       bestStreak: counter(profile.bestStreak),

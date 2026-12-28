@@ -155,7 +155,10 @@ wrangler d1 migrations apply DB --remote --config worker/wrangler.jsonc && wrang
 ```
 
 Migrations are **forward-only**. D1 has no down migrations; fix a bad migration
-with a new one. Do not edit an applied migration.
+with a new one. Do not edit an applied migration. Migration `0016_system_items` (feature 81) adds
+system item/owned-card kind and avatar columns, seeds the inactive system items and one egg per
+avatar, adds profile boost/streak-repair/current-buddy columns and rebuilds `buddies` with an
+instance id while preserving existing rows; no new Worker variables, secrets or buckets are needed.
 
 Migration **0006_timed_challenge** (feature 53) rebuilds `sessions` to add the
 `challenge` kind and creates `challenge_sessions`. Apply it before deploying a

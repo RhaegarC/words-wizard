@@ -109,7 +109,6 @@ describe("user routes", () => {
     ["PATCH", "/v1/me/profile"],
     ["POST", "/v1/me/sessions"],
     ["POST", "/v1/me/metrics"],
-    ["POST", "/v1/me/care"],
     ["POST", "/v1/me/import"],
     ["POST", "/v1/me/avatar"],
     ["DELETE", "/v1/me/avatar"],

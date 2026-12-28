@@ -112,10 +112,6 @@ function commitPayload(
     profile: {
       xp,
       lastPracticeAt: NOW,
-      lastWakeAt: null,
-      frozenDays: 0,
-      careTokens: 0,
-      sessionsSinceLastToken: 1,
       completedSessions: 1,
       lastMonthlyReviewAt: null,
     },

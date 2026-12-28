@@ -2,8 +2,7 @@ import {
   defaultNickname,
   validateCharacterName,
 } from "../shared/characterName"
-import type { CareAction, CreateProfileInput, ProfilePatchInput } from "../shared/me"
-import { CARE_ACTIONS } from "../shared/me"
+import type { CreateProfileInput, ProfilePatchInput } from "../shared/me"
 import { METRIC_NAME_VALUES } from "../shared/metrics"
 import type { MetricName } from "../shared/metrics"
 import type { Locale } from "../shared/types"
@@ -237,42 +236,12 @@ export function parseProfilePatch(body: unknown): Parsed<ProfilePatchInput> {
   return { ok: true, value }
 }
 
-export type BuddySelectIssue =
-  | "invalid-payload"
-  | "unknown-field"
-  | "avatar-invalid"
-
-export type ParsedBuddySelect =
-  | { readonly ok: true; readonly value: { readonly avatarId: string } }
-  | { readonly ok: false; readonly issues: readonly BuddySelectIssue[] }
-
-/** `POST /v1/me/buddy/select`: exactly one non-empty `avatarId` field. */
-export function parseBuddySelect(body: unknown): ParsedBuddySelect {
-  if (!isRecord(body)) return { ok: false, issues: ["invalid-payload"] }
-
-  const issues: BuddySelectIssue[] = []
-
-  for (const key of Object.keys(body)) {
-    if (key !== "avatarId") issues.push("unknown-field")
-  }
-
-  const avatarId = body.avatarId
-  if (typeof avatarId !== "string" || avatarId.trim() === "") {
-    issues.push("avatar-invalid")
-  }
-
-  if (issues.length > 0) return { ok: false, issues }
-
-  return { ok: true, value: { avatarId: (avatarId as string).trim() } }
-}
-
 export type EventInputIssue =
   | "invalid-payload"
   | "unknown-field"
   | "metric-name-invalid"
   | "metric-delta-invalid"
   | "event-id-invalid"
-  | "care-action-invalid"
 
 export type EventParse<T> =
   | { readonly ok: true; readonly value: T }
@@ -284,13 +253,7 @@ export interface MetricEventValue {
   readonly eventId: string
 }
 
-export interface CareEventValue {
-  readonly action: CareAction
-  readonly eventId: string
-}
-
 const METRIC_FIELDS = new Set(["name", "delta", "eventId"])
-const CARE_FIELDS = new Set(["action", "eventId"])
 
 function eventIdIssue(body: Record<string, unknown>): EventInputIssue | null {
   const eventId = body.eventId
@@ -336,35 +299,6 @@ export function parseMetricEvent(body: unknown): EventParse<MetricEventValue> {
     value: {
       name: name as MetricName,
       delta: delta as number,
-      eventId: (body.eventId as string).trim(),
-    },
-  }
-}
-
-export function parseCareEvent(body: unknown): EventParse<CareEventValue> {
-  if (!isRecord(body)) return { ok: false, issues: ["invalid-payload"] }
-
-  const issues: EventInputIssue[] = []
-  const add = (issue: EventInputIssue | null) => {
-    if (issue !== null) issues.push(issue)
-  }
-
-  for (const key of Object.keys(body)) {
-    if (!CARE_FIELDS.has(key)) issues.push("unknown-field")
-  }
-
-  if (!CARE_ACTIONS.includes(body.action as CareAction)) {
-    issues.push("care-action-invalid")
-  }
-
-  add(eventIdIssue(body))
-
-  if (issues.length > 0) return { ok: false, issues }
-
-  return {
-    ok: true,
-    value: {
-      action: body.action as CareAction,
       eventId: (body.eventId as string).trim(),
     },
   }

@@ -13,13 +13,6 @@ export const config = {
     { id: "adult", minXp: 900 },
     { id: "legendary", minXp: 2000 },
   ],
-  dormancy: { sleepyDay: 4, sleepDay: 7, vitalityPerDay: 15 },
-  careTokens: {
-    sessionsPerToken: 5,
-    cap: 3,
-    /** Home mentions a token only when this few sessions remain. */
-    hintWithin: 2,
-  },
   session: {
     /** The only mode a new word runs while it is being introduced. */
     newWordModes: ["spellingBuilder"],

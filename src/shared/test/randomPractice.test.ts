@@ -156,10 +156,6 @@ function makeProfile(
     coins: 0,
     createdAt: NOW - 60 * DAY,
     lastPracticeAt: NOW - DAY,
-    lastWakeAt: null,
-    frozenDays: 0,
-    careTokens: 0,
-    sessionsSinceLastToken: 4,
     completedSessions: 7,
     streakCount: 2,
     bestStreak: 5,
@@ -693,8 +689,6 @@ describe("Random Practice session accounting", () => {
     expect(payload.profile).toMatchObject({
       xp: 45 + 165,
       completedSessions: 8,
-      careTokens: 1,
-      sessionsSinceLastToken: 0,
     })
     expect(payload.profile).not.toHaveProperty("streakCount")
     expect(validateSessionPayload(payload)).toEqual([])

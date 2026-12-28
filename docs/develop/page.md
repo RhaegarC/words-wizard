@@ -149,14 +149,26 @@ including how to re-apply migrations and reset the local database, is in
 The child sidebar/mobile navigation includes **Shop** (`#/shop?tab=shop`, default). The screen has
 a pinned title/coin-balance header and tab strip (like Profile, so the tab position does not jump
 when switching or scrolling) above two URL-synced tabs: **Shop** lists active reward cards with
-image, localized title/description, coin price and stock state; **Prop Warehouse**
+image, localized title/description, formatted coin price and stock state; **Prop Warehouse**
 (`#/shop?tab=warehouse`) lists one entry per owned purchase with image, localized text,
-Available/Used state and **Use** for available cards. The coin balance is shown in both tab
-headers. Buying and using both confirm first, show busy/error/notice states, and replace the screen
-state from the returned `ShopState` (`coins`, `items`, `cards`); the provider also updates the
-cached profile's `coins`. Empty states are “No rewards in the shop yet.” and “Your Prop Warehouse
-is empty.”; all copy exists in both locales. Owned cards render their stored snapshot, never the
-live item.
+Available/Used state and **Use** for available cards. The formatted coin balance is shown in both
+tab headers, prices and balances use shared `formatCoins` (trimmed decimals such as `1`, `1.5`,
+`2.75`), and plural/singular copy comes from localized `shop.price`, `shop.coinsCount` and
+`shop.confirmBuy` keys. Buying and using both confirm first, show busy/error/notice states, and
+replace the screen state from the returned `ShopState` (`coins`, `items`, `cards`, `profile`);
+the provider applies the returned profile snapshot so coins, boosts and the current buddy refresh
+together. Empty states are “No rewards in the shop yet.”
+and “Your Prop Warehouse is empty.”; all copy exists in both locales. Owned cards render their
+stored snapshot, never the live item.
+
+Each active Shop card with `item.stock > 0` shows the remaining stock in its footer beside the
+formatted price and Buy button, using `shop.stockLeft` (`{count} left` / `剩 {count} 个`) and an
+`aria-label` from `shop.stockLeftLabel` that includes the localized card title (for example
+“Gift Card: 12 left”). At `item.stock === 0` the label is omitted and the existing **Sold out**
+button state stays visible and disabled; insufficient-coins handling is unchanged. The label
+reflects the latest returned `ShopState`, so a successful purchase updates the count immediately
+while a failed purchase leaves it unchanged. Prop Warehouse cards and the admin Shop stock
+display/edit are unchanged.
 
 ## Buddy catalogue (feature 73)
 
@@ -286,27 +298,31 @@ are unknown fields.
 Multipart requests deliberately omit `Content-Type`: the browser sets the boundary. The API
 client's one `401` refresh-retry applies to them like any other request.
 
-## My Buddy: feeding and collection (feature 57)
+## My Buddy: feeding and collection (features 57/81)
 
-`GET /v1/me` carries `profile.buddyFedXp` and `profile.buddies` (`avatarId`, legacy `name` now
-always null, `fedXp`, `createdAt`, `legendaryAt`); `profile.xp` is the unspent wallet and `avatar`
-is the current buddy. Stage and progress on Home/My Buddy derive from the current buddy's fed XP
-with the existing `config.stages` thresholds (`buddyGrowth` in `src/shared/buddy.ts`). Buddy
-display names are the catalogue's localized names (feature 73); legacy per-child custom names are
-cleared/ignored.
+`GET /v1/me` carries `profile.buddyFedXp` and `profile.buddies` (`id` instance id, `avatarId`,
+legacy `name` always null, `fedXp`, `createdAt`, `legendaryAt`), `currentBuddyId`, and boost
+windows (`doubleXpFrom`, `doubleXpUntil`, `doubleCoinFrom`, `doubleCoinUntil`); `profile.xp` is the
+unspent wallet and `avatar` is the current buddy's avatar id. Stage and progress on Home/My Buddy
+derive from the current instance (`findCurrentBuddy` by `currentBuddyId`, falling back to
+`avatar`) with the existing `config.stages` thresholds (`buddyGrowth` in
+`src/shared/buddy.ts`). Buddy display names are the catalogue's localized names (feature 73);
+legacy per-child custom names are cleared/ignored.
 
 - **Feeding:** My Buddy shows `feedXp / target` (Egg x/50, Hatchling x/300, Juvenile x/900, Adult
   x/2000, Legendary 2000/2000), the wallet and a **Feed** button. One click calls
   `progressProvider.feedBuddy()` → `POST /v1/me/buddy/feed`, moving
   `min(target − fedXp, wallet)`; the button is disabled when the wallet is empty or Legendary.
   The server sets `legendary_at` at 2,000 and records `stage.up`.
-- **Collection:** `collectionBuddies(profile.buddies)` lists Legendary buddies view-only with
-  their catalogue names; an owned archived buddy keeps rendering from the full catalogue.
-- **Select new buddy:** when the current buddy is Legendary and `uncollectedAvatarIds(...)` is
-  non-empty, the picker offers only **active** avatars with no buddy row (archived buddies are
-  never newly selectable). Choosing one calls `progressProvider.selectBuddy(avatarId)` →
-  `POST /v1/me/buddy/select`; the new buddy starts at Egg with `name: null` (catalogue name),
-  fresh dormancy clock and becomes current without changing `profile.characterName`.
+- **Collection/collection grouping:** `groupOwnedBuddies(profile.buddies, avatarIds)` lists all
+  owned instances grouped by avatar in catalogue order with a `×count` badge when more than one is
+  owned, including non-Legendary, current and archived-owned avatars; the list is view-only and
+  an owned archived buddy keeps rendering from the full catalogue.
+- **Buddy eggs (feature 81):** the free **Select new buddy** picker, `canSelectNewBuddy`,
+  `uncollectedAvatarIds`, `POST /v1/me/buddy/select` and `progressProvider.selectBuddy` are
+  removed. Buddy Eggs bought in the Prop Warehouse hatch duplicate instances via **Use** only when
+  the current buddy is Legendary; the server switches `avatar`/`currentBuddyId` to a fresh
+  `fed_xp = 0` instance without changing `profile.characterName` or the nickname.
 
 ## Paper dictation
 
@@ -315,7 +331,7 @@ Feature 42 adds an assessment-only dictation exercise under the session family:
 | Hash | Screen |
 |---|---|
 | `#/session/dictation` | Instructions, clue level and Start |
-| `#/session/dictation/run` | Three readings, a 5-second countdown, Next |
+| `#/session/dictation/run` | Three readings, difficulty countdown (15/10/5s per word), Next |
 | `#/session/dictation/summary` | Completion and the required photo |
 
 `parentOf` sends run and summary to the landing, and the landing to `#/session/hub`. The Practice
@@ -325,9 +341,13 @@ no English voice.
 `DictationProvider` (`src/page/dictation/`) is mounted for the three routes, keyed by the current
 topic, like `SessionProvider`. It loads `getAllProgress` and the topic's words, builds the pool
 (words with a progress row), selects up to 30 distinct words (`DICTATION_WORD_LIMIT`), and owns the
-run: the reading and writing phases, the 5-second wall-clock countdown
-(`DICTATION_WRITING_WINDOW_MS`), the retry after a speech failure, the record id, the photo and the
-save. Both constants live in `src/shared/dictation.ts`. It writes no progress or metric. The leave
+run: the reading and writing phases, the difficulty's wall-clock writing window
+(`dictationWritingWindowMs(runDifficulty)` — Beginner 15s, Intermediate 10s, Expert 5s per word),
+the retry after a speech failure, the record id, the photo and the save. `DICTATION_DIFFICULTY_RULES`
+in `src/shared/dictation.ts` also owns the fixed XP per saved run (20/40/60); the provider sends
+the captured `runDifficulty` with the save, the Worker credits that XP once per record, and the
+summary/saved screens show `dictationXp(runDifficulty)` via `dictation.xpReward`. It writes no
+progress or metric. The leave
 guard and a `beforeunload` prompt cover a run in progress or a summary before save.
 
 The landing shows a three-option radio group for the clue level. `difficulty` is the live landing
@@ -336,7 +356,8 @@ selection (default `DEFAULT_DICTATION_DIFFICULTY`, Beginner); `start()` copies i
 cannot alter that run. `reset()` returns both to Beginner. `dictationClue(difficulty)` in
 `src/shared/dictation.ts` is the visibility matrix: Beginner `{ image: true, meaning: true }`,
 Intermediate `{ image: true, meaning: false }`, Expert both false. The run omits the clue block
-entirely at Expert; the speech-retry state uses the same captured level. The three level cards sit
+entirely at Expert; the speech-retry state uses the same captured level. Each level card's copy
+states its per-word time and fixed XP reward. The three level cards sit
 in one equal-width row (`.dictation-difficulty-options`) whose centred text wraps inside each card,
 and
 Start dictation and Back to practice share one no-wrap `.dictation-landing-actions` row; both fit a
@@ -536,7 +557,7 @@ deterministic plan for the local day.
 ## Home Daily tasks card (features 59 and 70)
 
 `DailyTasksCard` (`src/page/components/DailyTasksCard.tsx`) is the compact control in Home's
-top-stats row, immediately before Streak (order: Daily tasks, Streak, Care Tokens, Profile link);
+top-stats row, immediately before Streak (order: Daily tasks, Streak, Coins, Profile link);
 the old below-practice list section is gone. It calls `progressProvider.getDailyTasks()` on mount
 (`GET /v1/me/daily-tasks`); feature 77 serves a per-profile/UTC+8-day in-memory cache on ordinary
 Home remounts, invalidated by task-producing saves/deletes or topic changes, while Retry passes
@@ -558,7 +579,7 @@ current topic has at least two live packs), Dictation opens `#/session/dictation
 challenge opens `#/session/challenge`. Loading shows `common.loading` inside the dropdown; a read
 failure shows `dailyTasks.loadError` with Retry inside the dropdown without blocking Home. Document
 listeners close it on outside pointer down or Escape (Escape also returns focus to the trigger).
-The topbar and `.top-stats` wrap so the card, Streak, Care Tokens and Profile link stay reachable
+The topbar and `.top-stats` wrap so the card, Streak, Coins and Profile link stay reachable
 on phones, and the popover width is capped to the viewport. The copy lives under the `dailyTasks.*`
 locale keys in both languages; the shared daily-task rules and API are unchanged.
 
@@ -569,10 +590,62 @@ from `/v1/me` (`streakCount`/`bestStreak`): consecutive UTC+8 days whose three d
 complete, ending today or yesterday (0 if older). The client no longer computes a streak in
 `buildSessionCommit` and does not send streak fields; the Worker owns advancement. After a session,
 challenge or dictation save the page re-reads `/v1/me` (the dictation save refreshes the snapshot
-and calls `onProfileUpdated`) so returning to Home shows the new effective streak. A Care Token
-freeze changes buddy dormancy only. The Profile Badges tab renders the six ordered streak tiers
+and calls `onProfileUpdated`) so returning to Home shows the new effective streak. Feature 78
+removed Care Tokens/dormancy and replaced Home's Care Tokens stat with the coin balance; the
+Profile Badges tab renders the six ordered streak tiers
 (7/14/30/90/180/365 best-streak days, 18 medals plus topic trophies) from the same `bestStreak`,
 filtered by feature 71 to earned entries only.
+
+## Care Token removal (feature 78)
+
+Home's top stats row is now Daily tasks, Streak, Coins and Profile link; the coin stat uses the
+shared coin icon and `view.coins` from `buildHomeView`. Home no longer shows a buddy
+awake/sleepy/sleeping line, vitality meter or token hint. My Buddy drops the sleep mark, state
+line, vitality card, Care Token stats and freeze/wake controls; Session Summary drops Care Token
+stats and token progress. `SleepOverlay`, `useCareAction`, `shared/character.ts` and
+`shared/dormancy.ts` are removed, `/v1/me/care` and care fields are gone from `/v1/me` and session
+commits, and the care/sleep locale keys are deleted. Migration `0014_remove_care_tokens` drops the
+four profile care/dormancy columns; old Mission 1 care/wake import fields are accepted and
+ignored.
+
+## Coin cent (feature 79)
+
+Server coin values are stored as integer cents, while the page keeps the decimal boundary fields
+`coins` and `priceCoins` unchanged. Home's coin stat, the Shop balance header, card price labels,
+buy confirmations and the portal list/form all format through `formatCoins` from
+`src/shared/coins.ts`, which trims trailing zeros; Home renders `formatCoins(view.coins)` and
+Shop passes `{ amount: formatCoins(...), count } ` to its localized copy so English selects
+`1 coin` / `1.5 coins` while Chinese uses `1 金币` / `1.5 金币`. The page performs no
+floating-point coin arithmetic: purchase eligibility uses the shared `purchaseBlockReason` integer
+cents check, and the provider passes decimal values from the API through unchanged (updating the
+cached profile's `coins` from the returned balance). The admin Shop price input is a number field
+with `min=0` and `step=0.01`, loads through `formatCoins`, and submits numeric `priceCoins`.
+
+## System items, boosts and buddy eggs (feature 81)
+
+`ShopState` now includes the updated `profile` snapshot alongside `coins`, `items` and `cards`.
+The provider applies `state.profile` to its cached snapshot and `ShopScreen` calls
+`onProfileUpdated({ ...profile, ...state.profile, id: profile.id })` after every purchase/Use so
+Home, Shop/Warehouse, the current buddy and boost windows refresh immediately.
+
+- **Shop and Prop Warehouse:** items/cards expose `kind` and `buddyAvatarId`; system copy is
+  localized from the API and rendered with `systemItemEmoji(kind)` when no image exists. Buddy egg
+  default art resolves through `assetSrc(item.imageUrl)` (or the owned snapshot). System cards show
+  a localized kind label. The sticky Shop header shows active **Double XP** / **Double Coins**
+  chips with `boostExpiryDay(until)`; active boosts disable **Use** on another card of that kind
+  with the `shop.boostActiveBlocked` label, and kind-specific notices/errors cover boosts, eggs and
+  Streak Freeze. Custom card/stock behavior is unchanged.
+- **Home:** `buildHomeView` reports active `doubleXpUntil`/`doubleCoinUntil` (null when inactive);
+  `HomeScreen` renders compact status chips near the top using `home.boostStatus` and the UTC+8
+  expiry day.
+- **My Buddy:** `findCurrentBuddy` selects the current instance by `currentBuddyId` (fallback
+  avatar id); `groupOwnedBuddies(profile.buddies, avatarIds)` lists all owned instances grouped by
+  avatar in catalogue order with a `×count` badge for duplicates, including non-Legendary/current/
+  archived-owned avatars. The old free **Select new buddy** picker, `canSelectNewBuddy`,
+  `uncollectedAvatarIds`, `provider.selectBuddy` and its route/copy are removed; buddy eggs in the
+  Prop Warehouse are the only way to start another buddy.
+- Both locales carry the system item names/descriptions and boost/egg/streak status and error copy
+  under `shop.*`, `home.boost*` and the updated `character.collectionEmpty`.
 
 ## Word visuals
 

@@ -10,16 +10,22 @@
   speech voice.
 - **Run:** up to **30 distinct learned words** from the current topic, chosen at random on every
   run; all of them when the pool is smaller. Each word is read **three times** with a short pause,
-  then a **5-second** writing window; the run advances automatically, and **Next word** skips only
-  the remaining window. There is no replay, and the spelling is never shown. The visible clue
-  follows the chosen difficulty: **Beginner** (the default) shows the authored image (or its emoji)
-  and the Chinese meaning; **Intermediate** shows the picture only; **Expert** shows neither. The
-  English spelling, phonetic and definitions are never rendered.
+  then a writing window whose length depends on the chosen difficulty: **Beginner 15 seconds per
+  word**, **Intermediate 10 seconds per word**, **Expert 5 seconds per word**. The run advances
+  automatically, and **Next word** skips only the remaining window. There is no replay, and the
+  spelling is never shown. The visible clue follows the chosen difficulty: **Beginner** (the
+  default) shows the authored image (or its emoji) and the Chinese meaning; **Intermediate** shows
+  the picture only; **Expert** shows neither. The English spelling, phonetic and definitions are
+  never rendered.
 - **Difficulty:** chosen on the landing before **Start** from a three-option radio group
-  (Beginner / Intermediate / Expert). The choice is captured for that run, is not remembered across
-  runs and is not stored in the record; the review screens are unchanged.
-- **Assessment only:** dictation writes no progress, XP, streak, completed-session count, Care
-  Token cadence or badge fact. Its only output is a dictation record.
+  (Beginner / Intermediate / Expert); each card shows its per-word writing time and fixed XP
+  reward. The choice is captured for that run, is not remembered across runs and is not stored in
+  the record; the review screens are unchanged.
+- **Rewards and assessment:** dictation writes no progress, completed-session count or mastery
+  fact. Saving a completed dictation credits a fixed XP reward once for the chosen level —
+  **Beginner 20 XP**, **Intermediate 40 XP**, **Expert 60 XP** — into the profile wallet in the
+  same atomic save as the record; retrying the same record id never awards it twice. The
+  daily-task/streak/coin rules in Daily task below are unchanged.
 - **Photo:** a photo of the paper is **required** after the last word. The browser normalises it
   (longest edge 1600px, JPEG) and uploads it with the exact ordered word list. The photo is private:
   the owner and staff may read it, and it is never publicly addressable.

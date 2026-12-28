@@ -98,10 +98,6 @@ function historyOnlyPayload(input: {
     profile: {
       xp: profile.xp,
       lastPracticeAt: input.finishedAt,
-      lastWakeAt: profile.lastWakeAt,
-      frozenDays: profile.frozenDays,
-      careTokens: profile.careTokens,
-      sessionsSinceLastToken: profile.sessionsSinceLastToken,
       completedSessions: profile.completedSessions,
       lastMonthlyReviewAt: profile.lastMonthlyReviewAt,
     },

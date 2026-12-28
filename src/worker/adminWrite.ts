@@ -25,6 +25,7 @@ import {
 } from "../shared/adminWrite"
 import type { ParsedWrite } from "../shared/adminWrite"
 import { validateContent } from "../shared/content/validate"
+import { headwordKey } from "../shared/headword"
 import type { ContentIssue } from "../shared/content/types"
 import {
   WORD_IMPORT_MAX_WORDS,
@@ -100,6 +101,7 @@ function topicToAdmin(row: TopicRow): AdminTopic {
     sortOrder: row.sort_order,
     status: row.status,
     archivedAt: row.archived_at,
+    ...(row.created_at === undefined ? {} : { createdAt: row.created_at }),
   }
 }
 
@@ -159,6 +161,7 @@ function wordToAdmin(rows: ContentRows, row: WordRow): AdminWord {
   return {
     ...toWord(row, topicIdsForWord(rows, row.id)),
     archivedAt: row.archived_at,
+    ...(row.created_at === undefined ? {} : { createdAt: row.created_at }),
   }
 }
 
@@ -451,7 +454,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       }
       if (preview.overflow.length > 0) {
         throw new ValidationFailedError(
-          `At most ${WORD_IMPORT_MAX_WORDS} new words can be imported at once.`,
+          `At most ${WORD_IMPORT_MAX_WORDS} words can be imported at once.`,
         )
       }
     }
@@ -470,6 +473,9 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
 
     const takenPacks = new Set(rows.packs.map((pack) => pack.id))
     const takenWords = new Set(rows.words.map((word) => word.id))
+    const existingWordByKey = new Map(
+      rows.words.map((word) => [headwordKey(word.text), word]),
+    )
     const packs: PackRow[] = []
     const words: WordRow[] = []
     const packWords = [...rows.packWords]
@@ -488,25 +494,32 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       })
 
       for (const [position, text] of packPreview.words.entries()) {
-        const wordId = wordIdFor(text, takenWords)
-        takenWords.add(wordId)
+        const existingWord = existingWordByKey.get(headwordKey(text))
+        let wordId: string
 
-        words.push({
-          id: wordId,
-          text,
-          phonetic: null,
-          part_of_speech: null,
-          meaning_en: null,
-          meaning_zh: null,
-          definition_en: null,
-          definition_zh: null,
-          examples: null,
-          image: null,
-          emoji: null,
-          level: 1,
-          tags: null,
-          archived_at: null,
-        })
+        if (existingWord !== undefined) {
+          wordId = existingWord.id
+        } else {
+          wordId = wordIdFor(text, takenWords)
+          takenWords.add(wordId)
+          words.push({
+            id: wordId,
+            text,
+            phonetic: null,
+            part_of_speech: null,
+            meaning_en: null,
+            meaning_zh: null,
+            definition_en: null,
+            definition_zh: null,
+            examples: null,
+            image: null,
+            emoji: null,
+            level: 1,
+            tags: null,
+            archived_at: null,
+          })
+        }
+
         packWords.push({
           pack_id: packId,
           word_id: wordId,
@@ -583,10 +596,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       ...(preview === null
         ? {}
         : {
-            skipped: [
-              ...preview.skippedExisting,
-              ...preview.duplicateInput,
-            ],
+            skipped: preview.duplicateInput,
           }),
     }
 
@@ -1228,6 +1238,9 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
     }
 
     const wordsById = new Map(rows.words.map((word) => [word.id, word]))
+    const draft = topic.status === "draft"
+    const current = membershipIds(rows, pack.id)
+    const currentIds = new Set(current)
 
     for (const wordId of input.ids) {
       const word = wordsById.get(wordId)
@@ -1238,7 +1251,10 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
         )
       }
 
-      if (word.archived_at !== null) {
+      if (
+        word.archived_at !== null &&
+        !(draft && currentIds.has(wordId))
+      ) {
         throw new ValidationFailedError(
           `The pack cannot contain archived word "${wordId}".`,
         )
@@ -1246,9 +1262,7 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
     }
 
     const proposed = replaceMembership(rows, pack.id, input.ids)
-    const draft = topic.status === "draft"
     const warnings = draft ? NO_WARNINGS : requireValidProposal(proposed)
-    const current = membershipIds(rows, pack.id)
 
     if (sameOrder(current, input.ids)) {
       return c.json({
@@ -1295,7 +1309,15 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       if (seen.has(membership.word_id)) continue
       seen.add(membership.word_id)
       const word = wordById.get(membership.word_id)
-      if (word !== undefined) words.push(word)
+      if (word === undefined || word.archived_at !== null) continue
+      if (
+        word.created_at !== undefined &&
+        topic.created_at !== undefined &&
+        word.created_at < topic.created_at
+      ) {
+        continue
+      }
+      words.push(word)
     }
 
     const script = generateWordsUpdateScript(topic.id, topic.title, words)
@@ -1318,6 +1340,23 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
     }
 
     const bundle = activationBundle(rows, topic.id)
+    const archivedWordIds = new Set(
+      bundle.words
+        .filter((word) => word.archived_at !== null)
+        .map((word) => word.id),
+    )
+    const exemptWordIds = new Set(
+      bundle.words
+        .filter(
+          (word) =>
+            word.archived_at === null &&
+            (!isDraftOnlyWord(rows, word.id) ||
+              (word.created_at !== undefined &&
+                topic.created_at !== undefined &&
+                word.created_at < topic.created_at)),
+        )
+        .map((word) => word.id),
+    )
     const packInputs = bundle.packs.map((pack) => ({
       id: pack.id,
       wordIds: bundle.memberships
@@ -1329,6 +1368,8 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
       topicId: topic.id,
       packs: packInputs,
       words: bundle.words,
+      exemptWordIds,
+      archivedWordIds,
     })
 
     if (structural.length > 0) throw new ContentValidationError(structural)
@@ -1402,11 +1443,13 @@ export function registerAdminWriteRoutes(app: Hono<AppEnv>): void {
           .prepare(
             `DELETE FROM words WHERE id IN (${chunk.map(() => "?").join(", ")})
                AND NOT EXISTS (SELECT 1 FROM pack_words pw WHERE pw.word_id = words.id)
+               AND archived_at IS NULL
+               AND (created_at IS NULL OR created_at >= ?)
                AND NOT EXISTS (SELECT 1 FROM progress p WHERE p.word_id = words.id)
                AND NOT EXISTS (SELECT 1 FROM pack_introductions pi WHERE pi.word_id = words.id)
                AND NOT EXISTS (SELECT 1 FROM exam_attempts ea WHERE ea.missed_word_id = words.id)`,
           )
-          .bind(...chunk),
+          .bind(...chunk, topic.created_at ?? 0),
       )
     }
 

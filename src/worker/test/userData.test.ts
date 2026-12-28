@@ -223,10 +223,6 @@ function commitPayload(
     profile: {
       xp: 7,
       lastPracticeAt: now,
-      lastWakeAt: null,
-      frozenDays: 0,
-      careTokens: 0,
-      sessionsSinceLastToken: 1,
       completedSessions: 1,
       lastMonthlyReviewAt: null,
       ...overrides.profile,
@@ -280,7 +276,6 @@ describe("authorization", () => {
       ["PATCH", "/v1/me/profile"],
       ["POST", "/v1/me/sessions"],
       ["POST", "/v1/me/metrics"],
-      ["POST", "/v1/me/care"],
       ["POST", "/v1/me/import"],
       ["POST", "/v1/me/avatar"],
       ["DELETE", "/v1/me/avatar"],
@@ -342,10 +337,6 @@ describe("profile creation", () => {
       xp: 0,
       createdAt: now,
       lastPracticeAt: now,
-      lastWakeAt: null,
-      frozenDays: 0,
-      careTokens: 0,
-      sessionsSinceLastToken: 0,
       completedSessions: 0,
       streakCount: 0,
       bestStreak: 0,
@@ -354,7 +345,7 @@ describe("profile creation", () => {
     })
 
     expect(count("profiles", "user_id = 'user-create'")).toBe(1)
-    expect(count("metrics", "user_id = 'user-create'")).toBe(17)
+    expect(count("metrics", "user_id = 'user-create'")).toBe(15)
   })
 
   it("captures an initial nickname and keeps the buddy name separate", async () => {
@@ -603,37 +594,6 @@ describe("profile patch", () => {
 
     expect(
       count("profiles", "user_id = 'user-patch-nickname-invalid' AND nickname = 'Hero'"),
-    ).toBe(1)
-  })
-
-  it("keeps the nickname when selecting a new buddy", async () => {
-    const oid = "user-nickname-buddy"
-    await createProfile(oid, { nickname: "Mia", locale: "en" })
-    worker.query(
-      `UPDATE buddies SET fed_xp = 2000, legendary_at = 1000 WHERE user_id = '${oid}'`,
-    )
-
-    const response = await call("/v1/me/buddy/select", {
-      token: await token(oid),
-      method: "POST",
-      body: { avatarId: "cody" },
-    })
-    const me = await json<MeResponse>(response)
-
-    expect(response.status).toBe(200)
-    expect(me.profile).toMatchObject({
-      name: "Mia",
-      nickname: "Mia",
-      avatar: "cody",
-    })
-    expect(
-      count("buddies", `user_id = '${oid}' AND avatar_id = 'cody' AND name IS NULL`),
-    ).toBe(1)
-    expect(
-      count(
-        "profiles",
-        `user_id = '${oid}' AND nickname = 'Mia' AND character_name = 'Hero'`,
-      ),
     ).toBe(1)
   })
 
@@ -1068,129 +1028,17 @@ describe("metric writes", () => {
   })
 })
 
-describe("care writes", () => {
-  it("answers 404 before a profile exists", async () => {
+describe("retired care route", () => {
+  it("no longer exposes /v1/me/care", async () => {
+    const oid = "user-care-gone"
     const response = await call("/v1/me/care", {
-      token: await token("user-care-noprofile"),
+      token: await token(oid),
       method: "POST",
       body: { action: "freeze", eventId: "care-1" },
     })
 
     expect(response.status).toBe(404)
-  })
-
-  it("refuses care that cannot be afforded before writing anything", async () => {
-    const oid = "user-care-empty"
-    await createProfile(oid)
-
-    const response = await call("/v1/me/care", {
-      token: await token(oid),
-      method: "POST",
-      body: { action: "freeze", eventId: "care-empty-1" },
-    })
-
-    expect(response.status).toBe(409)
-    expect(await json<{ error: { code: string } }>(response)).toMatchObject({
-      error: { code: "care_unavailable" },
-    })
-    expect(count("metric_events", "user_id = 'user-care-empty'")).toBe(0)
-    expect(
-      count("profiles", "user_id = 'user-care-empty' AND frozen_days = 0"),
-    ).toBe(1)
-  })
-
-  it("spends exactly one token on freeze and does not spend again on replay", async () => {
-    const oid = "user-care-freeze"
-    await createProfile(oid)
-    worker.query(
-      "UPDATE profiles SET care_tokens = 1 WHERE user_id = 'user-care-freeze'",
-    )
-
-    const body = { action: "freeze", eventId: "care-freeze-1" }
-    const first = await call("/v1/me/care", {
-      token: await token(oid),
-      method: "POST",
-      body,
-    })
-    const profile = await json<{ profile: MeResponse["profile"] }>(first)
-
-    expect(first.status).toBe(200)
-    expect(profile.profile?.careTokens).toBe(0)
-    expect(profile.profile?.frozenDays).toBe(1)
-
-    const replay = await call("/v1/me/care", {
-      token: await token(oid),
-      method: "POST",
-      body,
-    })
-    const replayed = await json<{ profile: MeResponse["profile"] }>(replay)
-
-    expect(replay.status).toBe(200)
-    expect(replayed.profile?.careTokens).toBe(0)
-    expect(replayed.profile?.frozenDays).toBe(1)
-    expect(count("metric_events", "user_id = 'user-care-freeze'")).toBe(1)
-  })
-
-  it("quick-wakes a sleeping character and counts the revival metric once", async () => {
-    const oid = "user-care-wake"
-    await createProfile(oid)
-    const tenDaysAgo = Date.now() - 10 * DAY
-    worker.query(
-      `UPDATE profiles
-          SET care_tokens = 1, created_at = ${tenDaysAgo},
-              last_practice_at = ${tenDaysAgo}, last_wake_at = NULL
-        WHERE user_id = 'user-care-wake'`,
-    )
-
-    const body = { action: "quickWake", eventId: "care-wake-1" }
-    const first = await call("/v1/me/care", {
-      token: await token(oid),
-      method: "POST",
-      body,
-    })
-    const profile = await json<{ profile: MeResponse["profile"] }>(first)
-
-    expect(first.status).toBe(200)
-    expect(profile.profile?.careTokens).toBe(0)
-    expect(profile.profile?.lastWakeAt).toBeGreaterThan(tenDaysAgo)
-    expect(profile.profile?.frozenDays).toBe(0)
-    expect(
-      count(
-        "metrics",
-        `user_id = 'user-care-wake' AND name = '${METRIC_NAMES.revivalQuickWake}' AND value = 1`,
-      ),
-    ).toBe(1)
-
-    const replay = await call("/v1/me/care", {
-      token: await token(oid),
-      method: "POST",
-      body,
-    })
-
-    expect(replay.status).toBe(200)
-    expect(
-      count(
-        "metrics",
-        `user_id = 'user-care-wake' AND name = '${METRIC_NAMES.revivalQuickWake}' AND value = 1`,
-      ),
-    ).toBe(1)
-  })
-
-  it("refuses a quick wake while the character is awake", async () => {
-    const oid = "user-care-awake"
-    await createProfile(oid)
-    worker.query(
-      "UPDATE profiles SET care_tokens = 1 WHERE user_id = 'user-care-awake'",
-    )
-
-    const response = await call("/v1/me/care", {
-      token: await token(oid),
-      method: "POST",
-      body: { action: "quickWake", eventId: "care-awake-1" },
-    })
-
-    expect(response.status).toBe(409)
-    expect(count("metric_events", "user_id = 'user-care-awake'")).toBe(0)
+    expect(count("metric_events", `user_id = '${oid}'`)).toBe(0)
   })
 })
 
@@ -1550,9 +1398,10 @@ describe("legacy import", () => {
       completedSessions: 8,
       streakCount: 0,
       bestStreak: 0,
-      careTokens: 1,
     })
     expect(body.me.profile).not.toHaveProperty("lastStreakDate")
+    expect(body.me.profile).not.toHaveProperty("careTokens")
+    expect(body.me.profile).not.toHaveProperty("frozenDays")
     expect(body.me.progress).toEqual([
       expect.objectContaining({
         wordId: "u-w1",

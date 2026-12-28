@@ -1,44 +1,31 @@
 import { useEffect, useRef } from "react"
 
 import { AvatarStage } from "../components/AvatarStage"
+import { formatCoins } from "@shared/coins"
+import { boostExpiryDay } from "@shared/boosts"
 import { DailyTasksCard } from "../components/DailyTasksCard"
 import { Icon } from "../components/Icon"
 import { InstallPromptSlot } from "../components/InstallPromptSlot"
 import { ProfileLink } from "../components/ProfileLink"
-import { SleepOverlay } from "../components/SleepOverlay"
 import { topicTone } from "../components/tone"
 import { UpdateStatusSlot } from "../components/UpdateStatusSlot"
 import { useProfileProgress } from "../components/useProfileProgress"
-import { config } from "@shared/config"
 import { buddyDisplayName } from "@shared/buddies"
 import { getHomeContent, getTopic } from "../content"
 import { progressProvider } from "../api/provider"
 import { METRIC_NAMES } from "@shared/metrics"
 import { buildHomeView } from "@shared/home"
-import type { CharacterCondition, Profile } from "@shared/types"
+import type { Profile } from "@shared/types"
 import { useLocale } from "../i18n/LocaleProvider"
-import type { MessageKey } from "../i18n/messages"
 import { stageMessageKey } from "../i18n/stages"
 import { useRouter } from "../router/RouterContext"
-
-const STATE_KEYS: Record<CharacterCondition, MessageKey> = {
-  awake: "character.awake",
-  sleepy: "character.sleepy",
-  sleeping: "character.sleeping",
-}
 
 /**
  * PRD §7.2, §7.5. Home is a derivation of the stored profile and progress;
  * `buildHomeView` owns every threshold and date rule, so this screen only
  * decides what to show and where each action goes.
  */
-export function HomeScreen({
-  profile,
-  onProfileUpdated,
-}: {
-  profile: Profile
-  onProfileUpdated: (profile: Profile) => void
-}) {
+export function HomeScreen({ profile }: { profile: Profile }) {
   const { locale, t } = useLocale()
   const { navigate, replace } = useRouter()
   const { progress, introductions, failed: loadFailed } =
@@ -54,7 +41,6 @@ export function HomeScreen({
           // Read at render: boot fetches the bundle after this module loads.
           content: getHomeContent(),
           now: Date.now(),
-          config,
         })
 
   // One "offered" per Home visit, not one per render while the card is due.
@@ -95,7 +81,7 @@ export function HomeScreen({
     ? buddyDisplayName(avatar, locale)
     : profile.characterName
   const buddyName = avatarName
-  const stageName = t(stageMessageKey(view.character.stage))
+  const stageName = t(stageMessageKey(view.stage.stage))
   const stageStatus =
     view.stage.nextStage === null
       ? t("character.maxStage")
@@ -103,9 +89,6 @@ export function HomeScreen({
           next: t(stageMessageKey(view.stage.nextStage)),
         })
   const stagePercent = Math.round(view.stage.fraction * 100)
-  const sessionsToNextToken = view.tokenProgress.sessionsToNextToken
-  const showTokenHint =
-    view.tokenProgress.showHint && sessionsToNextToken !== null
   const topic =
     profile.currentTopicId === null
       ? undefined
@@ -141,24 +124,41 @@ export function HomeScreen({
             <b>{view.streakCount}</b>
             <small>{t("home.streak")}</small>
           </span>
-          <span className="top-stat top-stat-token">
-            <Icon name="heart" />
-            <b>
-              {view.careTokens}
-              <span aria-hidden="true"> / </span>
-              {config.careTokens.cap}
-            </b>
-            <small>{t("home.careTokens")}</small>
+          <span className="top-stat top-stat-coin">
+            <Icon name="coin" />
+            <b>{formatCoins(view.coins)}</b>
+            <small>{t("home.coins")}</small>
           </span>
           <ProfileLink profile={profile} />
         </div>
       </header>
 
+      {view.doubleXpUntil === null && view.doubleCoinUntil === null ? null : (
+        <div className="home-boosts" role="status">
+          {view.doubleXpUntil === null ? null : (
+            <span className="home-boost-chip">
+              {t("home.boostStatus", {
+                boost: t("home.boostDoubleXp"),
+                day: boostExpiryDay(view.doubleXpUntil),
+              })}
+            </span>
+          )}
+          {view.doubleCoinUntil === null ? null : (
+            <span className="home-boost-chip">
+              {t("home.boostStatus", {
+                boost: t("home.boostDoubleCoin"),
+                day: boostExpiryDay(view.doubleCoinUntil),
+              })}
+            </span>
+          )}
+        </div>
+      )}
+
       <section className="hero" aria-labelledby="home-buddy-name">
         <div className="hero-pet">
           <AvatarStage
             avatar={avatar}
-            stage={view.character.stage}
+            stage={view.stage.stage}
             alt={`${buddyName} — ${stageName}`}
             stageLabel={stageName}
             className="hero-stage"
@@ -173,9 +173,6 @@ export function HomeScreen({
           <h2 id="home-buddy-name" className="hero-name">
             {buddyName}
           </h2>
-          <p className={`hero-state character-state-${view.character.state}`}>
-            {t(STATE_KEYS[view.character.state])}
-          </p>
           <p className="hero-grow">{t("home.grow")}</p>
 
           <div className="growth-label">
@@ -193,28 +190,6 @@ export function HomeScreen({
             <i style={{ width: `${stagePercent}%` }} />
           </div>
 
-          <div className="hero-meter">
-            <span id="home-vitality-label">{t("character.vitality")}</span>
-            <div
-              className="vitality-bar"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={view.character.vitality}
-              aria-labelledby="home-vitality-label"
-            >
-              <span
-                className="vitality-fill"
-                style={{ width: `${view.character.vitality}%` }}
-              />
-            </div>
-          </div>
-
-          {showTokenHint ? (
-            <p className="hero-hint">
-              {t("home.tokenHint", { count: sessionsToNextToken })}
-            </p>
-          ) : null}
         </div>
 
         <button
@@ -239,7 +214,6 @@ export function HomeScreen({
         </button>
       </section>
 
-      <SleepOverlay profile={profile} onProfileUpdated={onProfileUpdated} />
 
       {loadFailed ? (
         <p className="form-error" role="alert">

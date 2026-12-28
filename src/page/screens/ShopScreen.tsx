@@ -1,19 +1,53 @@
 import { useEffect, useState } from "react"
 
+import { formatCoins } from "@shared/coins"
+import { boostExpiryDay, isDoubleCoinActive, isDoubleXpActive } from "@shared/boosts"
+import { assetSrc } from "@shared/content/artwork"
+
 import {
   localizeShopItem,
   ownedCardAvailable,
   purchaseBlockReason,
+  shopUseBlockReason,
   type OwnedCard,
   type ShopItem,
   type ShopState,
 } from "@shared/shop"
+import {
+  systemItemEmoji,
+  type ShopItemKind,
+} from "@shared/systemItems"
 import type { Profile } from "@shared/types"
 
 import { progressProvider } from "../api/provider"
 import { useLocale } from "../i18n/LocaleProvider"
+import type { MessageKey } from "../i18n/messages"
 import { useRouter } from "../router/RouterContext"
 import type { ShopTab } from "../router/routes"
+
+const KIND_KEYS: Readonly<Record<ShopItemKind, MessageKey>> = {
+  card: "shop.kind.card",
+  double_xp: "shop.kind.double_xp",
+  double_coin: "shop.kind.double_coin",
+  streak_freeze: "shop.kind.streak_freeze",
+  buddy_egg: "shop.kind.buddy_egg",
+}
+
+const USE_NOTICE_KEYS: Readonly<Record<ShopItemKind, MessageKey>> = {
+  card: "shop.usedNotice",
+  double_xp: "shop.boostActivated",
+  double_coin: "shop.boostActivated",
+  streak_freeze: "shop.streakRepaired",
+  buddy_egg: "shop.eggHatched",
+}
+
+const USE_ERROR_KEYS: Readonly<Record<ShopItemKind, MessageKey>> = {
+  card: "shop.useError",
+  double_xp: "shop.boostUseError",
+  double_coin: "shop.boostUseError",
+  streak_freeze: "shop.streakUseError",
+  buddy_egg: "shop.eggUseError",
+}
 
 type LoadState = "loading" | "ready" | "error"
 
@@ -61,12 +95,20 @@ export function ShopScreen({
 
   function applyState(next: ShopState): void {
     setState(next)
-    onProfileUpdated({ ...profile, coins: next.coins })
+    onProfileUpdated({ ...profile, ...next.profile, id: profile.id })
   }
 
   async function buy(item: ShopItem): Promise<void> {
     const text = localizeShopItem(item, locale)
-    if (!window.confirm(t("shop.confirmBuy", { title: text.title, price: item.priceCoins }))) {
+    if (
+      !window.confirm(
+        t("shop.confirmBuy", {
+          title: text.title,
+          amount: formatCoins(item.priceCoins),
+          count: item.priceCoins,
+        }),
+      )
+    ) {
       return
     }
 
@@ -87,6 +129,9 @@ export function ShopScreen({
 
   async function use(card: OwnedCard): Promise<void> {
     const text = localizeShopItem(card, locale)
+    if (shopUseBlockReason(card, boostProfile, Date.now()) !== null) {
+      return
+    }
     if (!window.confirm(t("shop.confirmUse", { title: text.title }))) {
       return
     }
@@ -97,16 +142,24 @@ export function ShopScreen({
     try {
       const next = await progressProvider.useOwnedCard(card.id)
       applyState(next)
-      setNotice(t("shop.usedNotice"))
+      setNotice(t(USE_NOTICE_KEYS[card.kind]))
     } catch (caught) {
       console.error("[shop] Could not use the card", caught)
-      setError(t("shop.useError"))
+      setError(t(USE_ERROR_KEYS[card.kind]))
     } finally {
       setBusy(null)
     }
   }
 
   const coins = state?.coins ?? profile.coins
+  const boostProfile = state?.profile ?? profile
+  const now = Date.now()
+  const doubleXpUntil = isDoubleXpActive(boostProfile, now)
+    ? (boostProfile.doubleXpUntil ?? null)
+    : null
+  const doubleCoinUntil = isDoubleCoinActive(boostProfile, now)
+    ? (boostProfile.doubleCoinUntil ?? null)
+    : null
 
   return (
     <section className="word-page shop-page">
@@ -114,9 +167,35 @@ export function ShopScreen({
         <header>
           <h2>{t("common.screen.shop")}</h2>
           <aside className="shop-coins">
-            <span>{t("shop.coinsCount", { count: coins })}</span>
+            <span>
+              {t("shop.coinsCount", {
+                amount: formatCoins(coins),
+                count: coins,
+              })}
+            </span>
           </aside>
         </header>
+
+        {doubleXpUntil === null && doubleCoinUntil === null ? null : (
+          <div className="shop-boosts" role="status">
+            {doubleXpUntil === null ? null : (
+              <span className="shop-boost-chip">
+                {t("shop.boostStatus", {
+                  boost: t("shop.boostDoubleXp"),
+                  day: boostExpiryDay(doubleXpUntil),
+                })}
+              </span>
+            )}
+            {doubleCoinUntil === null ? null : (
+              <span className="shop-boost-chip">
+                {t("shop.boostStatus", {
+                  boost: t("shop.boostDoubleCoin"),
+                  day: boostExpiryDay(doubleCoinUntil),
+                })}
+              </span>
+            )}
+          </div>
+        )}
 
         <nav
           className="word-tabs"
@@ -183,22 +262,51 @@ export function ShopScreen({
                   {state.items.map((item) => {
                     const text = localizeShopItem(item, locale)
                     const block = purchaseBlockReason(item, coins)
+                    const imageSrc =
+                      item.imageUrl === null
+                        ? null
+                        : assetSrc(item.imageUrl)
 
                     return (
                       <li key={item.id} className="shop-card">
                         <div className="shop-card-art">
-                          {item.imageUrl === null ? (
-                            <span aria-hidden="true">🎁</span>
+                          {imageSrc === null ? (
+                            <span aria-hidden="true">
+                              {systemItemEmoji(item.kind)}
+                            </span>
                           ) : (
-                            <img src={item.imageUrl} alt="" />
+                            <img src={imageSrc} alt="" />
                           )}
                         </div>
+                        {item.kind === "card" ? null : (
+                          <small className="shop-kind">
+                            {t(KIND_KEYS[item.kind])}
+                          </small>
+                        )}
                         <b>{text.title}</b>
                         <p>{text.description}</p>
                         <div className="shop-card-foot">
-                          <span className="shop-price">
-                            {t("shop.price", { price: item.priceCoins })}
-                          </span>
+                          <div className="shop-card-meta">
+                            <span className="shop-price">
+                              {t("shop.price", {
+                                amount: formatCoins(item.priceCoins),
+                                count: item.priceCoins,
+                              })}
+                            </span>
+                            {item.stock > 0 ? (
+                              <span className="shop-stock">
+                                <span aria-hidden="true">
+                                  {t("shop.stockLeft", { count: item.stock })}
+                                </span>
+                                <span className="sr-only">
+                                  {t("shop.stockLeftLabel", {
+                                    title: text.title,
+                                    count: item.stock,
+                                  })}
+                                </span>
+                              </span>
+                            ) : null}
+                          </div>
                           <button
                             type="button"
                             className="button primary"
@@ -226,16 +334,28 @@ export function ShopScreen({
                 {state.cards.map((card) => {
                   const text = localizeShopItem(card, locale)
                   const available = ownedCardAvailable(card)
+                  const blocked = shopUseBlockReason(card, boostProfile, now)
+                  const imageSrc =
+                    card.imageUrl === null
+                      ? null
+                      : assetSrc(card.imageUrl)
 
                   return (
                     <li key={card.id} className="shop-card">
                       <div className="shop-card-art">
-                        {card.imageUrl === null ? (
-                          <span aria-hidden="true">🎁</span>
+                        {imageSrc === null ? (
+                          <span aria-hidden="true">
+                            {systemItemEmoji(card.kind)}
+                          </span>
                         ) : (
-                          <img src={card.imageUrl} alt="" />
+                          <img src={imageSrc} alt="" />
                         )}
                       </div>
+                      {card.kind === "card" ? null : (
+                        <small className="shop-kind">
+                          {t(KIND_KEYS[card.kind])}
+                        </small>
+                      )}
                       <b>{text.title}</b>
                       <p>{text.description}</p>
                       <div className="shop-card-foot">
@@ -248,12 +368,14 @@ export function ShopScreen({
                           <button
                             type="button"
                             className="button primary"
-                            disabled={busy !== null}
+                            disabled={busy !== null || blocked !== null}
                             onClick={() => void use(card)}
                           >
-                            {busy === card.id
-                              ? t("common.loading")
-                              : t("shop.use")}
+                            {blocked !== null
+                              ? t("shop.boostActiveBlocked")
+                              : busy === card.id
+                                ? t("common.loading")
+                                : t("shop.use")}
                           </button>
                         ) : null}
                       </div>

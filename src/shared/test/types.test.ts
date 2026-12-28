@@ -4,7 +4,6 @@ import { config } from "../config"
 import {
   PRACTICE_MODES,
   STAGE_IDS,
-  type CharacterState,
   type Device,
   type Metric,
   type Pack,
@@ -49,7 +48,6 @@ describe("shared vocabulary", () => {
     expectTypeOf<Progress>().not.toBeAny()
     expectTypeOf<Metric>().not.toBeAny()
     expectTypeOf<Device>().not.toBeAny()
-    expectTypeOf<CharacterState>().not.toBeAny()
     expectTypeOf<StageId>().not.toBeAny()
     expectTypeOf<PracticeMode>().not.toBeAny()
     expectTypeOf<SessionResult>().not.toBeAny()

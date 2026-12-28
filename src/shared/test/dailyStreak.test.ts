@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest"
 
 import {
   advanceDailyStreak,
+  advanceDailyStreakWithRepair,
   effectiveDailyStreak,
+  repairDailyStreak,
   type DailyStreakState,
 } from "../dailyStreak"
 
@@ -115,5 +117,92 @@ describe("effectiveDailyStreak", () => {
     expect(
       effectiveDailyStreak(state(2, 2, "2026-02-28"), "2026-03-01"),
     ).toEqual({ streakCount: 2, bestStreak: 2 })
+  })
+})
+
+describe("streak repair helpers", () => {
+  it("captures the pre-break count when completion resets across an exact one-day gap", () => {
+    const result = advanceDailyStreakWithRepair(
+      state(5, 9, "2026-12-17"),
+      "2026-12-19",
+    )
+
+    expect(result).toEqual({
+      next: { count: 1, best: 9, lastDate: "2026-12-19" },
+      repairCount: 5,
+      repairDay: "2026-12-19",
+    })
+    expect(
+      advanceDailyStreakWithRepair(state(5, 9, "2026-12-17"), "2026-12-18"),
+    ).toEqual({
+      next: { count: 6, best: 9, lastDate: "2026-12-18" },
+      repairCount: null,
+      repairDay: null,
+    })
+    expect(
+      advanceDailyStreakWithRepair(state(5, 9, "2026-12-16"), "2026-12-19")
+        .repairCount,
+    ).toBeNull()
+  })
+
+  it("repairs yesterday before today's tasks are complete", () => {
+    expect(
+      repairDailyStreak(state(5, 9, "2026-12-17"), "2026-12-19"),
+    ).toEqual({
+      ok: true,
+      next: { count: 5, best: 9, lastDate: "2026-12-18" },
+      repairCount: null,
+      repairDay: null,
+    })
+  })
+
+  it("restores the pre-break count after today's completion reset the streak", () => {
+    expect(
+      repairDailyStreak(
+        {
+          ...state(1, 9, "2026-12-19"),
+          repairCount: 5,
+          repairDay: "2026-12-19",
+        },
+        "2026-12-19",
+      ),
+    ).toEqual({
+      ok: true,
+      next: { count: 6, best: 9, lastDate: "2026-12-19" },
+      repairCount: null,
+      repairDay: null,
+    })
+    expect(
+      repairDailyStreak(
+        {
+          ...state(1, 4, "2026-12-19"),
+          repairCount: 5,
+          repairDay: "2026-12-19",
+        },
+        "2026-12-19",
+      ).ok && true,
+    ).toBe(true)
+  })
+
+  it("rejects longer gaps, no prior streak, stale repair state and yesterday completed", () => {
+    expect(repairDailyStreak(state(5, 9, "2026-12-16"), "2026-12-19").ok).toBe(
+      false,
+    )
+    expect(repairDailyStreak(state(0, 9, "2026-12-17"), "2026-12-19").ok).toBe(
+      false,
+    )
+    expect(repairDailyStreak(state(5, 9, "2026-12-18"), "2026-12-19").ok).toBe(
+      false,
+    )
+    expect(
+      repairDailyStreak(
+        {
+          ...state(1, 9, "2026-12-19"),
+          repairCount: 5,
+          repairDay: "2026-12-18",
+        },
+        "2026-12-19",
+      ).ok,
+    ).toBe(false)
   })
 })

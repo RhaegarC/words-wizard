@@ -34,6 +34,7 @@ export function toAdminSnapshot(rows: ContentRows): AdminSnapshot {
       sortOrder: row.sort_order,
       status: row.status,
       archivedAt: row.archived_at,
+      ...(row.created_at === undefined ? {} : { createdAt: row.created_at }),
     }))
 
   const topicOrder = new Map(topics.map((topic, index) => [topic.id, index]))
@@ -106,6 +107,7 @@ export function toAdminSnapshot(rows: ContentRows): AdminSnapshot {
     .map((row) => ({
       ...toWord(row, topicIdsByWord.get(row.id) ?? []),
       archivedAt: row.archived_at,
+      ...(row.created_at === undefined ? {} : { createdAt: row.created_at }),
     }))
 
   return {

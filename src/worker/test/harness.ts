@@ -213,6 +213,28 @@ export interface StartOptions {
   readonly seed?: string
 }
 
+async function terminateWorker(child: ChildProcess): Promise<void> {
+  killTree(child)
+  await new Promise<void>((resolve) => {
+    if (child.exitCode !== null) {
+      resolve()
+      return
+    }
+
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL")
+      resolve()
+    }, 5_000)
+
+    child.once("exit", () => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
+const PORT_ATTEMPTS = 5
+
 export async function startWorker(
   configPath: string,
   vars: Record<string, string> = {},
@@ -228,96 +250,105 @@ export async function startWorker(
     d1Execute(persistDir, configPath, options.seed)
   }
 
-  const port = 21000 + Math.floor(Math.random() * 20000)
-  const baseUrl = `http://127.0.0.1:${port}`
-  const args = [
-    wranglerBin,
-    "dev",
-    "--config",
-    configPath,
-    "--ip",
-    "127.0.0.1",
-    "--port",
-    String(port),
-    // The inspector proxy binds a direct socket at the inspector port, and
-    // wrangler defaults that to a fixed 9229. Every test file in this tier
-    // boots its own Worker, so the default lets one instance win and the rest
-    // die with "Address already in use". Port 0 lets the OS pick one per
-    // instance; nothing in the tier attaches a debugger.
-    "--inspector-port",
-    "0",
-    "--persist-to",
-    persistDir,
-    // Without this, wrangler dev rewrites request.url and Host to the first
-    // configured custom-domain route, so the Worker sees a production origin
-    // on a local machine. That breaks anything derived from the request
-    // origin — word-image URLs, in particular — and makes them unfetchable.
-    "--infer-origin-from-routes",
-    "false",
-  ]
+  let lastOutput = ""
 
-  for (const [name, value] of Object.entries(vars)) {
-    args.push("--var", `${name}:${value}`)
-  }
+  // Host test files run in parallel, so a random port can be claimed by
+  // another Worker between selection and binding. Retry on that specific
+  // startup failure instead of failing the suite.
+  for (let attempt = 0; attempt < PORT_ATTEMPTS; attempt += 1) {
+    const port = 21000 + Math.floor(Math.random() * 20000)
+    const baseUrl = `http://127.0.0.1:${port}`
+    const args = [
+      wranglerBin,
+      "dev",
+      "--config",
+      configPath,
+      "--ip",
+      "127.0.0.1",
+      "--port",
+      String(port),
+      // The inspector proxy binds a direct socket at the inspector port, and
+      // wrangler defaults that to a fixed 9229. Every test file in this tier
+      // boots its own Worker, so the default lets one instance win and the rest
+      // die with "Address already in use". Port 0 lets the OS pick one per
+      // instance; nothing in the tier attaches a debugger.
+      "--inspector-port",
+      "0",
+      "--persist-to",
+      persistDir,
+      // Without this, wrangler dev rewrites request.url and Host to the first
+      // configured custom-domain route, so the Worker sees a production origin
+      // on a local machine. That breaks anything derived from the request
+      // origin — word-image URLs, in particular — and makes them unfetchable.
+      "--infer-origin-from-routes",
+      "false",
+    ]
 
-  const child = spawn(process.execPath, args, {
-    cwd: srcRoot,
-    detached: process.platform !== "win32",
-    env: WRANGLER_ENV(),
-    stdio: ["ignore", "pipe", "pipe"],
-  })
+    for (const [name, value] of Object.entries(vars)) {
+      args.push("--var", `${name}:${value}`)
+    }
 
-  let output = ""
-  child.stdout?.on("data", (chunk: Buffer) => {
-    output += chunk.toString()
-  })
-  child.stderr?.on("data", (chunk: Buffer) => {
-    output += chunk.toString()
-  })
-
-  const stop = async () => {
-    killTree(child)
-    await new Promise<void>((resolve) => {
-      if (child.exitCode !== null) {
-        resolve()
-        return
-      }
-
-      const timer = setTimeout(() => {
-        child.kill("SIGKILL")
-        resolve()
-      }, 5_000)
-
-      child.once("exit", () => {
-        clearTimeout(timer)
-        resolve()
-      })
+    const child = spawn(process.execPath, args, {
+      cwd: srcRoot,
+      detached: process.platform !== "win32",
+      env: WRANGLER_ENV(),
+      stdio: ["ignore", "pipe", "pipe"],
     })
-    await removePersistDir(persistDir)
-  }
 
-  const deadline = Date.now() + 60_000
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) {
-      await stop()
-      throw new Error(
-        `wrangler dev exited with ${child.exitCode}\n${output.slice(-4000)}`,
-      )
+    let output = ""
+    child.stdout?.on("data", (chunk: Buffer) => {
+      output += chunk.toString()
+    })
+    child.stderr?.on("data", (chunk: Buffer) => {
+      output += chunk.toString()
+    })
+
+    const stop = async () => {
+      await terminateWorker(child)
+      await removePersistDir(persistDir)
     }
 
-    try {
-      await fetch(`${baseUrl}/health`)
-      return {
-        baseUrl,
-        persistDir,
-        query: <T>(sql: string) => d1Query<T>(persistDir, configPath, sql),
-        stop,
+    const deadline = Date.now() + 60_000
+    let retry = false
+
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) {
+        lastOutput = output
+        if (attempt + 1 < PORT_ATTEMPTS && /Address already in use/i.test(output)) {
+          await terminateWorker(child)
+          retry = true
+          break
+        }
+        await stop()
+        throw new Error(
+          `wrangler dev exited with ${child.exitCode}\n${output.slice(-4000)}`,
+        )
       }
-    } catch {
-      await delay(250)
+
+      try {
+        await fetch(`${baseUrl}/health`)
+        return {
+          baseUrl,
+          persistDir,
+          query: <T>(sql: string) => d1Query<T>(persistDir, configPath, sql),
+          stop,
+        }
+      } catch {
+        await delay(250)
+      }
     }
+
+    if (retry) {
+      continue
+    }
+
+    lastOutput = output
+    await stop()
+    throw new Error(`wrangler dev never became reachable\n${output.slice(-4000)}`)
   }
 
-  await stop()
-  throw new Error(`wrangler dev never became reachable\n${output.slice(-4000)}`)
+  await removePersistDir(persistDir)
+  throw new Error(
+    `wrangler dev could not bind a free port after ${PORT_ATTEMPTS} attempts\n${lastOutput.slice(-4000)}`,
+  )
 }

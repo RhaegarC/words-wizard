@@ -5,7 +5,7 @@ import {
   type ChangeEvent,
 } from "react"
 
-import { DICTATION_MAX_BYTES } from "@shared/dictation"
+import { DICTATION_MAX_BYTES, dictationXp } from "@shared/dictation"
 
 import { Icon } from "../components/Icon"
 import { useDictation } from "../dictation/DictationProvider"
@@ -20,11 +20,20 @@ import { useRouter } from "../router/RouterContext"
 export function DictationSummaryScreen() {
   const { t } = useLocale()
   const { navigate } = useRouter()
-  const { phase, selected, photo, saving, saveError, setPhoto, save } =
-    useDictation()
+  const {
+    phase,
+    selected,
+    photo,
+    saving,
+    saveError,
+    runDifficulty,
+    setPhoto,
+    save,
+  } = useDictation()
   const inputRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [photoError, setPhotoError] = useState(false)
+  const xp = dictationXp(runDifficulty)
 
   useEffect(() => {
     if (phase === "idle") {
@@ -58,6 +67,9 @@ export function DictationSummaryScreen() {
         </div>
         <h2 className="session-title">{t("dictation.saved")}</h2>
         <p className="session-lead">{t("dictation.savedLead")}</p>
+        <p className="session-lead">
+          {t("dictation.xpReward", { count: xp })}
+        </p>
         <button
           type="button"
           className="button primary"
@@ -119,6 +131,9 @@ export function DictationSummaryScreen() {
       <h2 className="session-title">{t("dictation.summaryTitle")}</h2>
       <p className="session-lead">
         {t("dictation.summaryLead", { count: selected.length })}
+      </p>
+      <p className="session-lead">
+        {t("dictation.xpReward", { count: xp })}
       </p>
 
       <h3 className="session-title">{t("dictation.photoTitle")}</h3>

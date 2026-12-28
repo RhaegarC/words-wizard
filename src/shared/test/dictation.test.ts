@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest"
 
 import {
   DEFAULT_DICTATION_DIFFICULTY,
+  DICTATION_DIFFICULTY_RULES,
   DICTATION_WORD_LIMIT,
-  DICTATION_WRITING_WINDOW_MS,
   decodeDictationCursor,
   dictationClue,
   dictationPool,
+  dictationWritingWindowMs,
+  dictationXp,
   encodeDictationCursor,
   formatDictationDate,
+  isDictationDifficulty,
   selectDictationWords,
   type DictationWord,
 } from "../dictation"
@@ -118,8 +121,21 @@ describe("selectDictationWords", () => {
     )
   })
 
-  it("allows a 5-second writing window", () => {
-    expect(DICTATION_WRITING_WINDOW_MS).toBe(5_000)
+  it("gives each difficulty its own writing window and XP reward", () => {
+    expect(DICTATION_DIFFICULTY_RULES).toEqual({
+      beginner: { writingWindowMs: 15_000, xp: 20 },
+      intermediate: { writingWindowMs: 10_000, xp: 40 },
+      expert: { writingWindowMs: 5_000, xp: 60 },
+    })
+    expect(dictationWritingWindowMs("beginner")).toBe(15_000)
+    expect(dictationWritingWindowMs("intermediate")).toBe(10_000)
+    expect(dictationWritingWindowMs("expert")).toBe(5_000)
+    expect(dictationXp("beginner")).toBe(20)
+    expect(dictationXp("intermediate")).toBe(40)
+    expect(dictationXp("expert")).toBe(60)
+    expect(isDictationDifficulty("expert")).toBe(true)
+    expect(isDictationDifficulty("export")).toBe(false)
+    expect(isDictationDifficulty(42)).toBe(false)
   })
 
   it("takes the whole pool when it is smaller than the limit", () => {

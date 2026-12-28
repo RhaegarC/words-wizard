@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react"
 
-import { config } from "@shared/config"
 import { NewBadgeStrip } from "../components/NewBadgeStrip"
 import { useLocale } from "../i18n/LocaleProvider"
 import { stageMessageKey } from "../i18n/stages"
@@ -50,7 +49,6 @@ export function SessionSummaryScreen() {
   const stageBefore = t(stageMessageKey(summary.stageBefore))
   const stageAfter = t(stageMessageKey(summary.stageAfter))
   const stageChanged = summary.stageBefore !== summary.stageAfter
-  const tokensFull = summary.careTokens >= config.careTokens.cap
   const saving = commitStatus === "saving"
 
   return (
@@ -77,14 +75,6 @@ export function SessionSummaryScreen() {
         <span>
           <b>{summary.streakCount}</b>
           <small>{t("home.streak")}</small>
-        </span>
-        <span>
-          <b>
-            {summary.careTokens}
-            <span aria-hidden="true"> / </span>
-            {config.careTokens.cap}
-          </b>
-          <small>{t("home.careTokens")}</small>
         </span>
       </div>
 
@@ -120,17 +110,6 @@ export function SessionSummaryScreen() {
         </div>
       </div>
 
-      <p className="session-meta">
-        {tokensFull
-          ? t("session.careTokenFull", {
-              count: summary.careTokens,
-              total: config.careTokens.cap,
-            })
-          : t("session.careTokenProgress", {
-              count: summary.sessionsSinceLastToken,
-              total: config.careTokens.sessionsPerToken,
-            })}
-      </p>
 
       <p className="session-save-status" role="status" aria-live="polite">
         {commitStatus === "saving" ? t("session.saving") : null}

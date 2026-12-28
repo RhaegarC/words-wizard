@@ -185,23 +185,27 @@ Fields:
 | Id | Read-only text | — | generated after save; hidden on create |
 
 **Import words (New topic only).** Below the topic fields, an optional **Import words** section
-accepts pasted plain text. Parsing splits on spaces, commas or `/`, trims/lowercases, removes
-input duplicates, skips headwords already in the library (live, archived or draft), reports invalid
-tokens and the 200-word cap, and shows a **parse preview** before saving. A **Words per pack**
-number input (default 5, whole numbers 5–20) sits in the same section; an invalid value shows an
-inline message and blocks Create while import words are entered, and changing a valid value
-rebuilds the preview packs immediately:
+accepts pasted plain text. Parsing splits on the chosen separators, trims/collapses spaces,
+matches headwords case-insensitively, removes input duplicates, includes headwords already in the
+library (live, archived or draft), reports invalid tokens and the 200-word cap, and shows a
+**parse preview** before saving. A **Words per pack** number input (default 5, whole numbers 5–20)
+sits in the same section; an invalid value shows an inline message and blocks Create while import
+words are entered, and changing a valid value rebuilds the preview packs immediately:
 
-- the new headwords in order, each with a **Remove** action;
-- skipped existing/duplicate words, invalid tokens and capped overflow;
+- all accepted headwords (new and existing) in first-appearance order, each with a **Remove**
+  action; existing headwords are labelled as existing/shared words that will be linked to the new
+  topic;
+- repeated input tokens, invalid tokens and capped overflow (the 200-word cap counts new and
+  existing accepted headwords);
 - the packs that will be created (split by the chosen words-per-pack size, last pack holding the
   remainder), with numbered bilingual titles (“Pack 1” / “第 1 包”, …).
 
 No word content fields are shown in this preview. Confirming **Create draft topic** writes the
-topic as a draft, creates its packs in the chosen size and empty draft words, and returns to the
-Topics list; the topic card offers **Download UPDATE script**. New
-topic without imported words also creates a draft topic (empty) that can be filled with the
-existing forms.
+topic as a draft, creates its packs in the chosen size, creates empty draft words for new
+headwords and links existing shared words through pack membership only (no duplicate rows or
+content changes), then returns to the Topics list; the topic card offers **Download UPDATE
+script**. New topic without imported words also creates a draft topic (empty) that can be filled
+with the existing forms.
 
 Actions: **Save** / **Create draft topic** (primary), **Cancel** (secondary). When editing an
 existing active topic, a **danger zone** offers **Archive topic** with the consequence spelled out:
@@ -410,18 +414,30 @@ exist; that interim scope and its privacy review are recorded in
 
 ### 5.12 Shop
 
-Sidebar item **Shop** lists the classroom reward cards for teachers and administrators. The list
-shows each card's image (or a gift placeholder), English and Chinese titles, coin price, stock and
-whether it is active; inactive cards remain visible and marked, and **New shop card** opens the
-form.
+Sidebar item **Shop** lists the classroom reward cards and built-in **system items** for teachers
+and administrators. The list shows each item's image (or kind emoji/placeholder), kind label,
+English and Chinese titles, formatted coin price (trimmed decimals such as `1.5` or `2.75`), stock
+and whether it is active; inactive items remain visible and marked, and **New shop card** opens the
+form for custom cards.
 
-The create/edit form holds the required English and Chinese titles and short descriptions, coin
-price (non-negative whole number), stock (non-negative whole number), an image upload/replace/remove
-control, and the active checkbox. JPEG, PNG or WebP up to 2 MiB is accepted. A new card is created
-inactive; an active card requires an image, so the form creates the card first, then the image is
-uploaded and the card can be activated. Removing an image is refused while the card is active.
-Saving is immediate and has no content-version check; there is no delete action — deactivate a card
-to hide it from children, while already-owned cards keep their purchased snapshot.
+System items are seeded inactive at price 0/stock 0: **Double XP**, **Double Coins**, **Streak
+Freeze** and one **Buddy Egg** per buddy catalogue avatar (new buddies create their egg
+automatically; archiving a buddy deactivates its egg until restored). Their names/descriptions and
+effects are fixed/derived and read-only; the edit form shows them read-only and allows editing only
+price, stock, active state and an optional image override. System items cannot be deleted or have
+kind/copy changed, and they may be activated without an uploaded image; an egg for an archived
+buddy cannot be activated. A new buddy starts archived so its egg stays inactive until the buddy is
+restored.
+
+The create/edit form for custom cards holds the required English and Chinese titles and short
+descriptions, coin price (decimal coins, non-negative, up to 2 decimal places, max 1,000,000;
+number input with `min=0` and `step=0.01`), stock (non-negative whole number), an image
+upload/replace/remove control, and the active checkbox. JPEG, PNG or WebP up to 2 MiB is accepted.
+A new card is created inactive; an active card requires an image, so the form creates the card
+first, then the image is uploaded and the card can be activated. Removing an image is refused while
+the card is active. Saving is immediate and has no content-version check; there is no delete action
+— deactivate a card to hide it from children, while already-owned cards keep their purchased
+snapshot.
 
 ### 5.13 Buddies
 

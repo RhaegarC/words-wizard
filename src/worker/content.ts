@@ -38,6 +38,7 @@ export interface TopicRow {
   sort_order: number
   archived_at: number | null
   status: "draft" | "active"
+  created_at?: number
 }
 
 export interface PackRow {
@@ -64,6 +65,7 @@ export interface WordRow {
   level: number
   tags: string | null
   archived_at: number | null
+  created_at?: number
 }
 
 export interface PackWordRow {
@@ -365,11 +367,11 @@ export function ifNoneMatchMatches(header: string | undefined, etag: string): bo
 const SELECT = {
   meta: "SELECT schema_version, dataset, content_version FROM content_meta WHERE id = 1",
   topics:
-    "SELECT id, title, title_zh, icon, description, description_zh, sort_order, archived_at, status FROM topics",
+    "SELECT id, title, title_zh, icon, description, description_zh, sort_order, archived_at, status, created_at FROM topics",
   packs:
     "SELECT id, topic_id, title, title_zh, sort_order, archived_at FROM packs",
   words:
-    "SELECT id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, image, emoji, level, tags, archived_at FROM words",
+    "SELECT id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, image, emoji, level, tags, archived_at, created_at FROM words",
   packWords: "SELECT pack_id, word_id, position FROM pack_words",
   avatars:
     "SELECT id, name, name_zh, color, pale, sort_order, archived_at FROM avatars",

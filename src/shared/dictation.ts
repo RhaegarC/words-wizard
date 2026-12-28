@@ -3,8 +3,6 @@ import { shuffle } from "./random"
 /** Feature 42: paper dictation, assessment-only. */
 
 export const DICTATION_WORD_LIMIT = 30
-/** Feature 51: the writing window after the third reading, shared by the provider and tests. */
-export const DICTATION_WRITING_WINDOW_MS = 5_000
 export const DICTATION_MAX_BYTES = 5 * 1024 * 1024
 
 export const DICTATION_PHOTO_TYPES = [
@@ -16,9 +14,49 @@ export const DICTATION_PHOTO_TYPES = [
 export type DictationPhotoType = typeof DICTATION_PHOTO_TYPES[number]
 
 /** Feature 52: how much of a clue a run shows. Per run, never stored. */
-export type DictationDifficulty = "beginner" | "intermediate" | "expert"
+export const DICTATION_DIFFICULTIES = [
+  "beginner",
+  "intermediate",
+  "expert",
+] as const
+
+export type DictationDifficulty = (typeof DICTATION_DIFFICULTIES)[number]
 
 export const DEFAULT_DICTATION_DIFFICULTY: DictationDifficulty = "beginner"
+
+export interface DictationDifficultyRule {
+  /** Feature 83: the writing window after the third reading for each word. */
+  readonly writingWindowMs: number
+  /** Feature 83: fixed XP awarded once when the dictation is saved. */
+  readonly xp: number
+}
+
+export const DICTATION_DIFFICULTY_RULES: Readonly<
+  Record<DictationDifficulty, DictationDifficultyRule>
+> = {
+  beginner: { writingWindowMs: 15_000, xp: 20 },
+  intermediate: { writingWindowMs: 10_000, xp: 40 },
+  expert: { writingWindowMs: 5_000, xp: 60 },
+}
+
+export function dictationWritingWindowMs(
+  difficulty: DictationDifficulty,
+): number {
+  return DICTATION_DIFFICULTY_RULES[difficulty].writingWindowMs
+}
+
+export function dictationXp(difficulty: DictationDifficulty): number {
+  return DICTATION_DIFFICULTY_RULES[difficulty].xp
+}
+
+export function isDictationDifficulty(
+  value: unknown,
+): value is DictationDifficulty {
+  return (
+    typeof value === "string" &&
+    (DICTATION_DIFFICULTIES as readonly string[]).includes(value)
+  )
+}
 
 export interface DictationClueVisibility {
   readonly image: boolean
@@ -102,6 +140,8 @@ export interface DictationSaveInput {
   readonly topicId: string
   readonly wordIds: readonly string[]
   readonly photo: Blob
+  /** Feature 83: the level whose fixed XP is credited on the first save. */
+  readonly difficulty: DictationDifficulty
 }
 
 /* Feature 43 — review reads. */

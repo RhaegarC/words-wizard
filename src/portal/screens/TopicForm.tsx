@@ -7,9 +7,9 @@ import {
   WORD_IMPORT_MAX_WORDS,
   WORD_IMPORT_MIN_PACK_SIZE,
   WORD_IMPORT_PACK_SIZE,
-  buildImportPacks,
   isValidWordImportPackSize,
   previewWordImport,
+  previewWordImportTokens,
 } from "../../shared/wordImport"
 import { saveBlob } from "../download"
 import {
@@ -75,12 +75,23 @@ export function TopicForm({
   )
   const preview = useMemo(() => {
     const base = previewWordImport(importText, existingHeadwords, packSize)
-    const words = base.words.filter((word) => !removed.includes(word))
+    if (removed.length === 0) return base
+
+    const kept = [...base.words, ...base.overflow].filter(
+      (word) => !removed.includes(word),
+    )
+    const rebuilt = previewWordImportTokens(
+      kept,
+      existingHeadwords,
+      packSize,
+    )
 
     return {
       ...base,
-      words,
-      packs: buildImportPacks(words, packSize),
+      words: rebuilt.words,
+      linkedExisting: rebuilt.linkedExisting,
+      overflow: rebuilt.overflow,
+      packs: rebuilt.packs,
     }
   }, [existingHeadwords, importText, packSize, removed])
 
@@ -327,8 +338,10 @@ export function TopicForm({
               Paste words or phrases separated by new lines, commas, semicolons
               or /. A phrase keeps its spaces inside a headword (e.g. “New
               Zealand”); with none of those separators, words split on spaces.
-              New words are saved as empty draft words in packs of the size
-              below (default 5).
+              All accepted words are included in the topic's packs. New words
+              are saved as empty draft words; existing library words reuse
+              their shared word and are linked to this topic. Packs use the
+              size below (default 5).
             </p>
             <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
               <FormField label="Word list">
@@ -369,10 +382,10 @@ export function TopicForm({
             {importText.trim() === "" ? null : (
               <div className="mt-4 grid gap-3 text-xs">
                 <p className="font-bold">
-                  {preview.words.length} new{" "}
+                  {preview.words.length}{" "}
                   {preview.words.length === 1 ? "word" : "words"}
-                  {preview.skippedExisting.length > 0
-                    ? ` · ${preview.skippedExisting.length} already in the library`
+                  {preview.linkedExisting.length > 0
+                    ? ` · ${preview.linkedExisting.length} existing (linked to this topic)`
                     : ""}
                   {preview.duplicateInput.length > 0
                     ? ` · ${preview.duplicateInput.length} repeated`
@@ -393,6 +406,11 @@ export function TopicForm({
                         className="flex items-center gap-2 rounded-full bg-[var(--admin-purple-pale)] px-3 py-1 font-bold text-[var(--admin-purple)]"
                       >
                         {word}
+                        {preview.linkedExisting.includes(word) ? (
+                          <span className="font-normal opacity-70">
+                            existing
+                          </span>
+                        ) : null}
                         <button
                           type="button"
                           className="text-[var(--admin-coral)]"
@@ -406,9 +424,10 @@ export function TopicForm({
                   </ul>
                 )}
 
-                {preview.skippedExisting.length > 0 ? (
+                {preview.linkedExisting.length > 0 ? (
                   <p className="text-[var(--admin-muted)]">
-                    Already in the library: {preview.skippedExisting.join(", ")}
+                    Existing library words — linked to this topic (shared):{" "}
+                    {preview.linkedExisting.join(", ")}
                   </p>
                 ) : null}
                 {preview.duplicateInput.length > 0 ? (

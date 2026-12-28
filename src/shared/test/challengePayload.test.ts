@@ -25,10 +25,6 @@ function payload(): ServerChallengePayload {
     profile: {
       xp: 107,
       lastPracticeAt: NOW,
-      lastWakeAt: null,
-      frozenDays: 0,
-      careTokens: 0,
-      sessionsSinceLastToken: 1,
       completedSessions: 5,
       lastMonthlyReviewAt: null,
     },

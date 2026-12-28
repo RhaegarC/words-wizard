@@ -44,8 +44,9 @@ export function registerShopOwnerRoutes(app: Hono<AppEnv>): void {
   app.get("/v1/me/shop", async (c) => {
     const db = requireDb(c.env)
     const principal = c.get("principal")
-    await ensureUser(db, principal.oid, principal, Date.now())
-    return c.json(await readShopState(db, principal.oid))
+    const now = Date.now()
+    await ensureUser(db, principal.oid, principal, now)
+    return c.json(await readShopState(db, principal.oid, now))
   })
 
   app.post("/v1/me/shop/purchase", async (c) => {
@@ -104,7 +105,8 @@ export function registerAdminShopRoutes(app: Hono<AppEnv>): void {
   })
 
   app.patch("/v1/admin/shop/items/:id", async (c) => {
-    const parsed = parseShopItemPatch(await readBody(c))
+    const raw = await readBody(c)
+    const parsed = parseShopItemPatch(raw)
     if (!parsed.ok) throw new ValidationFailedError(describe(parsed.issues))
 
     const db = requireDb(c.env)
@@ -112,11 +114,40 @@ export function registerAdminShopRoutes(app: Hono<AppEnv>): void {
     const existing = await readShopItem(db, id)
     if (existing === null) throw new ContentNotFoundError("The shop item does not exist.")
 
+    const rawFields =
+      typeof raw === "object" && raw !== null && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : {}
+    if (
+      existing.kind !== "card" &&
+      ["titleEn", "titleZh", "descriptionEn", "descriptionZh", "kind"].some(
+        (field) => field in rawFields,
+      )
+    ) {
+      throw new ValidationFailedError(
+        "System item copy and kind are read-only.",
+      )
+    }
+
     const active = parsed.value.active ?? existing.active
-    if (active && existing.imageUrl === null) {
+    if (active && existing.kind === "card" && existing.imageUrl === null) {
       throw new ValidationFailedError(
         "Upload an image before activating this item.",
       )
+    }
+    if (active && existing.kind === "buddy_egg") {
+      const avatar =
+        existing.buddyAvatarId === null
+          ? null
+          : await db
+              .prepare("SELECT archived_at FROM avatars WHERE id = ?")
+              .bind(existing.buddyAvatarId)
+              .first<{ archived_at: number | null }>()
+      if (avatar === null || avatar.archived_at !== null) {
+        throw new ValidationFailedError(
+          "Restore the buddy before activating its egg.",
+        )
+      }
     }
 
     const item = await updateShopItem(db, id, parsed.value, Date.now())

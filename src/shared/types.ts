@@ -81,8 +81,10 @@ export interface Pack {
   order: number
 }
 
-/** Feature 57: one buddy the child has started; the current one is `profile.avatar`. */
+/** Feature 57/81: one buddy instance; the current one is `profile.currentBuddyId`. */
 export interface BuddyRecord {
+  /** Feature 81: stable instance id; duplicates may share an avatarId. */
+  id: string
   avatarId: string
   /** Custom name; null means the avatar's built-in name. */
   name: string | null
@@ -109,10 +111,6 @@ export interface Profile {
   coins: number
   createdAt: number
   lastPracticeAt: number
-  lastWakeAt: number | null
-  frozenDays: number
-  careTokens: number
-  sessionsSinceLastToken: number
   completedSessions: number
   /** Feature 60: effective current daily-task streak from the server. */
   streakCount: number
@@ -128,6 +126,13 @@ export interface Profile {
   buddyFedXp: number
   /** Feature 57: every buddy row this child has, current included. */
   buddies: BuddyRecord[]
+  /** Feature 81: the current buddy instance, even when avatars repeat. */
+  currentBuddyId?: string | null
+  /** Feature 81: active boost windows (UTC epoch ms). */
+  doubleXpFrom?: number | null
+  doubleXpUntil?: number | null
+  doubleCoinFrom?: number | null
+  doubleCoinUntil?: number | null
 }
 
 export type ProgressStatus = "new" | "learning" | "mastered"
@@ -158,16 +163,6 @@ export interface Metric {
 export interface Device {
   key: string
   value: unknown
-}
-
-export type CharacterCondition = "awake" | "sleepy" | "sleeping"
-
-/** PRD §7.2. Derived on every render; never stored. */
-export interface CharacterState {
-  effectiveDaysIdle: number
-  vitality: number
-  state: CharacterCondition
-  stage: StageId
 }
 
 export type SessionKind = "daily" | "monthly" | "free" | "challenge"

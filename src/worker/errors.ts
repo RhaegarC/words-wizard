@@ -18,7 +18,6 @@ export type ErrorCode =
   | "unknown_word"
   | "unknown_pack_word"
   | "profile_not_found"
-  | "care_unavailable"
   | "conflict"
   | "archived"
   | "exam_locked"
@@ -103,13 +102,6 @@ export class UnknownPackWordError extends AppError {
 export class ProfileNotFoundError extends AppError {
   constructor() {
     super("profile_not_found", 404, "No profile exists for this identity.")
-  }
-}
-
-/** No token to spend, or the action is not legal in the character's state. */
-export class CareUnavailableError extends AppError {
-  constructor(reason: string) {
-    super("care_unavailable", 409, `Care is unavailable: ${reason}.`)
   }
 }
 

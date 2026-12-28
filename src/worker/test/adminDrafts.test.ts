@@ -3,10 +3,11 @@ import type { AddressInfo } from "node:net"
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-import type {
-  AdminSnapshot,
-  AdminTopic,
-  AdminWord,
+import {
+  draftOnlyWordIds,
+  type AdminSnapshot,
+  type AdminTopic,
+  type AdminWord,
 } from "../../shared/admin"
 import { previewWordImport } from "../../shared/wordImport"
 import { startWorker, workerConfig, type RunningWorker } from "./harness"
@@ -19,14 +20,48 @@ import { TEST_ENV, createTestKey, mintToken, type TestKey } from "./tokens"
 
 vi.setConfig({ testTimeout: 90_000 })
 
+const SHARED_WORD_TEXTS = Array.from({ length: 19 }, (_, index) => {
+  let n = index
+  let suffix = ""
+  do {
+    suffix = String.fromCharCode(97 + (n % 26)) + suffix
+    n = Math.floor(n / 26) - 1
+  } while (n >= 0)
+  return `shared${suffix}`
+})
+
+const SHARED_WORD_ROWS = SHARED_WORD_TEXTS.map(
+  (text) =>
+    `  ('w-${text}', '${text}', '/x/', 'noun', 'meaning', '意思', 'definition', '定义', '[{"en":"I see ${text}.","zh":"我看到 ${text}。"}]', NULL, '🦁', 1, '[]', 0, 0, NULL)`,
+).join(",\n")
+
+const SHARED_MEMBERSHIP_ROWS = ["alpha", ...SHARED_WORD_TEXTS]
+  .map((text, index) => `  ('ad-p-library', 'w-${text}', ${index + 1})`)
+  .join(",\n")
+
 const SEED = `
 INSERT INTO topics (id, title, title_zh, icon, description, description_zh, sort_order, created_at, updated_at, archived_at) VALUES
-  ('ad-t-active', 'Active topic', '活动主题', 'AT', 'd', 'd', 1, 0, 0, NULL);
+  ('ad-t-active', 'Active topic', '活动主题', 'AT', 'd', 'd', 1, 0, 0, NULL),
+  ('ad-t-library', 'Library topic', '共享主题', 'LT', 'd', 'd', 50, 0, 0, NULL),
+  ('noemoji-topic', 'No emoji topic', '无表情主题', 'NE', 'd', 'd', 55, 0, 0, NULL),
+  ('archive-word-topic', 'Archived words', '归档词', 'AW', 'd', 'd', 60, 0, 0, 123);
 INSERT INTO packs (id, topic_id, title, title_zh, sort_order, created_at, updated_at, archived_at) VALUES
-  ('ad-p-active', 'ad-t-active', 'Active pack', '活动包', 1, 0, 0, NULL);
+  ('ad-p-active', 'ad-t-active', 'Active pack', '活动包', 1, 0, 0, NULL),
+  ('ad-p-library', 'ad-t-library', 'Library pack', '共享包', 1, 0, 0, NULL),
+  ('noemoji-pack', 'noemoji-topic', 'No emoji pack', '无表情包', 1, 0, 0, NULL),
+  ('archive-word-pack', 'archive-word-topic', 'Archived pack', '归档包', 1, 0, 0, 123);
 INSERT INTO words (id, text, phonetic, part_of_speech, meaning_en, meaning_zh, definition_en, definition_zh, examples, image, emoji, level, tags, created_at, updated_at, archived_at) VALUES
-  ('w-alpha', 'alpha', '/alpha/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see alpha.","zh":"我看到 alpha。"}]', NULL, 'A', 1, '[]', 0, 0, NULL);
-INSERT INTO pack_words (pack_id, word_id, position) VALUES ('ad-p-active', 'w-alpha', 1);
+  ('w-alpha', 'alpha', '/alpha/', 'noun', 'm', 'm', 'd', 'd', '[{"en":"I see alpha.","zh":"我看到 alpha。"}]', NULL, 'A', 1, '[]', 0, 0, NULL),
+  ('w-archonly', 'archonly', '/x/', 'noun', 'meaning', '意思', 'definition', '定义', '[{"en":"I see archonly.","zh":"我看到 archonly。"}]', NULL, '🦁', 1, '[]', 0, 0, 123),
+  ('w-archorphan', 'archorphan', '/x/', 'noun', 'meaning', '意思', 'definition', '定义', '[{"en":"I see archorphan.","zh":"我看到 archorphan。"}]', NULL, '🦁', 1, '[]', 0, 0, 124),
+  ('w-nopack', 'nopack', '/x/', 'noun', 'meaning', '意思', 'definition', '定义', '[{"en":"I see nopack.","zh":"我看到 nopack。"}]', NULL, '🦁', 1, '[]', 0, 0, NULL),
+  ('w-noemoji', 'noemoji', '/x/', 'noun', 'meaning', '意思', 'definition', '定义', '[{"en":"I see noemoji.","zh":"我看到 noemoji。"}]', NULL, NULL, 1, '[]', 0, 0, NULL),
+${SHARED_WORD_ROWS};
+INSERT INTO pack_words (pack_id, word_id, position) VALUES
+  ('ad-p-active', 'w-alpha', 1),
+${SHARED_MEMBERSHIP_ROWS},
+  ('noemoji-pack', 'w-noemoji', 1),
+  ('archive-word-pack', 'w-archonly', 1);
 `
 
 interface JwksServer {
@@ -138,6 +173,11 @@ function sql(value: string): string {
   return `'${value.replaceAll("'", "''")}'`
 }
 
+function contentFields(word: AdminWord): Omit<AdminWord, "topicIds"> {
+  const { topicIds: _topicIds, ...rest } = word
+  return rest
+}
+
 function fillWord(
   id: string,
   overrides: Partial<{
@@ -208,6 +248,7 @@ describe("New topic import creates drafts", () => {
     ]
     const preview = previewWordImport(words.join(" "), ["alpha"])
     expect(preview.words).toEqual([
+      "alpha",
       "apple",
       "banana",
       "cherry",
@@ -216,6 +257,7 @@ describe("New topic import creates drafts", () => {
       "fig",
       "grape",
     ])
+    expect(preview.linkedExisting).toEqual(["alpha"])
 
     const result = await createDraft("Import Pack", words)
     const topic = result.topic!
@@ -227,16 +269,28 @@ describe("New topic import creates drafts", () => {
       ["Pack 1", "第 1 包"],
       ["Pack 2", "第 2 包"],
     ])
-    expect(result.skipped).toEqual(["alpha", "apple"])
+    expect(result.skipped).toEqual(["apple"])
 
     const snap = await snapshot()
     const packs = snap.packs.filter((pack) => pack.topicId === topic.id)
     expect(packs).toHaveLength(2)
     const firstWords = snap.memberships.find((m) => m.packId === packs[0]!.id)?.wordIds ?? []
     const secondWords = snap.memberships.find((m) => m.packId === packs[1]!.id)?.wordIds ?? []
-    expect(firstWords).toHaveLength(5)
-    expect(secondWords).toHaveLength(2)
-    expect([...firstWords, ...secondWords]).toHaveLength(7)
+    expect(firstWords).toEqual([
+      "w-alpha",
+      "w-apple",
+      "w-banana",
+      "w-cherry",
+      "w-date",
+    ])
+    expect(secondWords).toEqual(["w-elder", "w-fig", "w-grape"])
+    expect([...firstWords, ...secondWords]).toHaveLength(8)
+    expect(snap.words.filter((word) => word.text.toLowerCase() === "alpha")).toHaveLength(1)
+    expect(
+      worker.query<{ phonetic: string; meaning_en: string; emoji: string }>(
+        "SELECT phonetic, meaning_en, emoji FROM words WHERE id = 'w-alpha'",
+      )[0],
+    ).toEqual({ phonetic: "/alpha/", meaning_en: "m", emoji: "A" })
 
     const appleRow = worker.query<{
       phonetics: string | null
@@ -262,6 +316,103 @@ describe("New topic import creates drafts", () => {
     expect(bundle.words.map((w) => w.id)).not.toContain("w-apple")
     expect(bundle.words.map((w) => w.id)).toContain("w-alpha")
     expect(await currentVersion()).toBe(before)
+  })
+
+  it("imports 100 words with 20 existing as 20 packs, reuses shared rows and preserves them on discard", async () => {
+    const existing = ["alpha", ...SHARED_WORD_TEXTS]
+    const existingIds = existing.map((text) => `w-${text}`)
+    const existingIdSet = new Set(existingIds)
+
+    const fresh = tokens(80, "mixednew")
+    const imported = [
+      ...fresh.slice(0, 10),
+      ...existing.slice(0, 5).map((text) => text.toUpperCase()),
+      ...fresh.slice(10, 30),
+      ...existing.slice(5),
+      ...fresh.slice(30),
+    ]
+    const existingIdByKey = new Map(
+      existing.map((text) => [text.toLowerCase(), `w-${text}`]),
+    )
+    const expectedMembershipIds = imported.map(
+      (text) => existingIdByKey.get(text.toLowerCase()) ?? `w-${text.toLowerCase()}`,
+    )
+    const beforeVersion = await currentVersion()
+    const beforeSnap = await snapshot()
+    const beforeWordCount = beforeSnap.words.length
+    const existingBefore = beforeSnap.words
+      .filter((word) => existingIdSet.has(word.id))
+      .map(contentFields)
+      .sort((left, right) => left.id.localeCompare(right.id))
+
+    const result = await createDraft("Mixed Import", imported, 5)
+    const topicId = result.topic!.id
+
+    expect(result.contentVersion).toBe(beforeVersion)
+    expect(result.skipped).toEqual([])
+    expect(result.packs).toHaveLength(20)
+    expect(result.words).toHaveLength(80)
+    expect(result.words?.every((word) => !existingIdSet.has(word.id))).toBe(true)
+
+    const snap = await snapshot()
+    const packIds = snap.packs
+      .filter((pack) => pack.topicId === topicId)
+      .map((pack) => pack.id)
+    expect(packIds).toHaveLength(20)
+    const memberships = packIds.map(
+      (packId) =>
+        snap.memberships.find((membership) => membership.packId === packId)
+          ?.wordIds ?? [],
+    )
+    expect(memberships.every((wordIds) => wordIds.length === 5)).toBe(true)
+    expect(memberships.flat()).toEqual(expectedMembershipIds)
+    expect(snap.words).toHaveLength(beforeWordCount + 80)
+
+    const existingAfter = snap.words
+      .filter((word) => existingIdSet.has(word.id))
+      .map(contentFields)
+      .sort((left, right) => left.id.localeCompare(right.id))
+    expect(existingAfter).toEqual(existingBefore)
+    expect(
+      snap.memberships.find((membership) => membership.packId === "ad-p-library")
+        ?.wordIds,
+    ).toEqual(existingIds)
+
+    const hidden = draftOnlyWordIds(snap)
+    const newIds = expectedMembershipIds.filter((wordId) => !existingIdSet.has(wordId))
+    expect(newIds).toHaveLength(80)
+    for (const wordId of existingIds) expect(hidden.has(wordId)).toBe(false)
+    for (const wordId of newIds) expect(hidden.has(wordId)).toBe(true)
+
+    const bundle = (await (await call("/v1/content")).json()) as {
+      topics: Array<{ id: string }>
+      words: Array<{ id: string }>
+    }
+    expect(bundle.topics.map((topic) => topic.id)).not.toContain(topicId)
+    for (const wordId of newIds) {
+      expect(bundle.words.map((word) => word.id)).not.toContain(wordId)
+    }
+
+    const discard = await call(`/v1/admin/topics/${topicId}/discard`, {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: beforeVersion,
+    })
+    expect(discard.status).toBe(200)
+
+    const after = await snapshot()
+    expect(after.words).toHaveLength(beforeWordCount)
+    for (const wordId of existingIds) {
+      expect(after.words.some((word) => word.id === wordId)).toBe(true)
+    }
+    for (const wordId of newIds) {
+      expect(after.words.some((word) => word.id === wordId)).toBe(false)
+    }
+    expect(
+      after.memberships.find((membership) => membership.packId === "ad-p-library")
+        ?.wordIds,
+    ).toEqual(existingIds)
+    expect(await currentVersion()).toBe(beforeVersion)
   })
 
   it("imports 200 new words and splits them by the chosen pack size", async () => {
@@ -324,6 +475,48 @@ describe("New topic import creates drafts", () => {
       })
       expect(invalid.status, String(packSize)).toBe(422)
     }
+    expect(await currentVersion()).toBe(before)
+  })
+
+  it("accepts 200 imported headwords including existing ones and rejects the 201st", async () => {
+    const before = await currentVersion()
+    const allowed = await createDraft(
+      "Cap Includes Existing",
+      ["alpha", ...tokens(199, "capincl")],
+      20,
+    )
+    expect(allowed.contentVersion).toBe(before)
+    expect(allowed.skipped).toEqual([])
+    expect(allowed.packs).toHaveLength(10)
+    expect(allowed.words).toHaveLength(199)
+
+    const snap = await snapshot()
+    const packIds = snap.packs
+      .filter((pack) => pack.topicId === allowed.topic!.id)
+      .map((pack) => pack.id)
+    const wordIds = packIds.flatMap(
+      (packId) =>
+        snap.memberships.find((membership) => membership.packId === packId)
+          ?.wordIds ?? [],
+    )
+    expect(wordIds).toHaveLength(200)
+    expect(new Set(wordIds).size).toBe(200)
+    expect(wordIds).toContain("w-alpha")
+
+    const overflow = await call("/v1/admin/topics", {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: before,
+      body: {
+        title: "Cap Includes Existing Over",
+        titleZh: "超过上限",
+        icon: "🔤",
+        description: "d",
+        descriptionZh: "d",
+        words: ["alpha", ...tokens(200, "capover")],
+      },
+    })
+    expect(overflow.status).toBe(422)
     expect(await currentVersion()).toBe(before)
   })
 
@@ -535,6 +728,32 @@ describe("UPDATE script and Active validation", () => {
     ).toContain("pack-no-words")
   })
 
+  it("activates a reused live word that has no emoji and excludes it from the update script", async () => {
+    const before = await currentVersion()
+    const draft = await createDraft("Shared Without Emoji", ["noemoji"])
+    const script = await call(`/v1/admin/topics/${draft.topic!.id}/words-update.sql`, {
+      token: teacherToken,
+    })
+    expect(script.status).toBe(200)
+    expect(await script.text()).toBe("")
+
+    const activated = await call(`/v1/admin/topics/${draft.topic!.id}/activate`, {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: before,
+    })
+    const result = (await activated.json()) as WriteResult
+    expect(activated.status).toBe(200)
+    expect(result.topic?.status).toBe("active")
+
+    const snap = await snapshot()
+    expect(snap.words.filter((word) => word.text.toLowerCase() === "noemoji")).toHaveLength(1)
+    expect(
+      snap.memberships.find((membership) => membership.packId === draft.packs![0]!.id)
+        ?.wordIds,
+    ).toEqual(["w-noemoji"])
+  })
+
   it("Active validates, activates once, bumps the version and serves the topic", async () => {
     const before = await currentVersion()
     const draft = await createDraft("Ready Draft", ["mango"])
@@ -577,6 +796,114 @@ describe("UPDATE script and Active validation", () => {
 })
 
 describe("Discard draft", () => {
+  it("preserves a no-pack live word when its draft is discarded and keeps it visible", async () => {
+    const version = await currentVersion()
+    const before = await snapshot()
+    const existing = before.words.find((word) => word.id === "w-nopack")
+    expect(existing?.topicIds).toEqual([])
+
+    const draft = await createDraft("No Pack Reuse", ["nopack"])
+    const snap = await snapshot()
+    expect(draftOnlyWordIds(snap).has("w-nopack")).toBe(false)
+    expect(snap.words.filter((word) => word.text === "nopack")).toHaveLength(1)
+    expect(
+      snap.memberships.find((membership) => membership.packId === draft.packs![0]!.id)
+        ?.wordIds,
+    ).toEqual(["w-nopack"])
+
+    const discard = await call(`/v1/admin/topics/${draft.topic!.id}/discard`, {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: version,
+    })
+    expect(discard.status).toBe(200)
+
+    const after = await snapshot()
+    expect(after.words.find((word) => word.id === "w-nopack")).toEqual(existing)
+    expect(after.memberships.some((membership) => membership.packId === draft.packs![0]!.id)).toBe(false)
+    expect(await currentVersion()).toBe(version)
+  })
+
+  it("reuses archived and draft-existing headwords and preserves them through draft discard", async () => {
+    const version = await currentVersion()
+
+    const sourceDraft = await createDraft("Draft Source", ["draftonlyx"])
+    const sourcePackId = sourceDraft.packs![0]!.id
+    const draftWordId = sourceDraft.words![0]!.id
+    expect(draftWordId).toBe("w-draftonlyx")
+
+    const reuseDraft = await createDraft("Draft Reuse", [
+      "archonly",
+      "archorphan",
+      "draftonlyx",
+      "newonlyx",
+    ])
+    const reuseTopicId = reuseDraft.topic!.id
+    const reusePackId = reuseDraft.packs![0]!.id
+    expect(reuseDraft.skipped).toEqual([])
+    expect(reuseDraft.words?.map((word) => word.id)).toEqual(["w-newonlyx"])
+
+    const snap = await snapshot()
+    expect(
+      snap.memberships.find((membership) => membership.packId === reusePackId)
+        ?.wordIds,
+    ).toEqual(["w-archonly", "w-archorphan", draftWordId, "w-newonlyx"])
+    expect(snap.words.filter((word) => word.text === "archonly")).toHaveLength(1)
+    expect(snap.words.filter((word) => word.text === "draftonlyx")).toHaveLength(1)
+    expect(snap.words.find((word) => word.id === "w-archonly")?.archivedAt).toBe(123)
+    expect(snap.words.find((word) => word.id === "w-archorphan")?.archivedAt).toBe(124)
+    expect(draftOnlyWordIds(snap).has("w-archonly")).toBe(false)
+    expect(draftOnlyWordIds(snap).has("w-archorphan")).toBe(false)
+
+    const membershipSave = await call(
+      `/v1/admin/packs/${reusePackId}/membership`,
+      {
+        token: teacherToken,
+        method: "PUT",
+        ifMatch: version,
+        body: {
+          ids: ["w-newonlyx", "w-archonly", "w-archorphan", draftWordId],
+        },
+      },
+    )
+    expect(membershipSave.status).toBe(200)
+
+    const activate = await call(`/v1/admin/topics/${reuseTopicId}/activate`, {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: version,
+    })
+    expect(activate.status).toBe(422)
+    const activateBody = (await activate.json()) as {
+      error?: { issues?: Array<{ code: string }> }
+    }
+    expect(activateBody.error?.issues?.map((issue) => issue.code)).toContain(
+      "word-archived",
+    )
+
+    const discard = await call(`/v1/admin/topics/${reuseTopicId}/discard`, {
+      token: teacherToken,
+      method: "POST",
+      ifMatch: version,
+    })
+    expect(discard.status).toBe(200)
+
+    const after = await snapshot()
+    expect(after.words.some((word) => word.id === "w-archonly")).toBe(true)
+    expect(after.words.some((word) => word.id === "w-archorphan")).toBe(true)
+    expect(after.words.some((word) => word.id === draftWordId)).toBe(true)
+    expect(after.words.some((word) => word.id === "w-newonlyx")).toBe(false)
+    expect(
+      after.memberships.find((membership) => membership.packId === "archive-word-pack")
+        ?.wordIds,
+    ).toEqual(["w-archonly"])
+    expect(
+      after.memberships.find((membership) => membership.packId === sourcePackId)
+        ?.wordIds,
+    ).toEqual([draftWordId])
+    expect(await currentVersion()).toBe(version)
+  })
+
   it("deletes draft rows and draft-only words while keeping shared active words", async () => {
     const before = await currentVersion()
     const draft = await createDraft("Discard Draft", ["zucchini"])

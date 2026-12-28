@@ -22,10 +22,6 @@ export const MAX_IMPORT_TIMESTAMP = 4_102_444_800_000
 export interface LegacyImportProfile {
   xp: number
   lastPracticeAt: number
-  lastWakeAt: number | null
-  frozenDays: number
-  careTokens: number
-  sessionsSinceLastToken: number
   completedSessions: number
   streakCount: number
   bestStreak: number
@@ -153,10 +149,6 @@ function profileIsValid(body: Record<string, unknown>): boolean {
   return (
     isCounter(body.xp) &&
     isTimestamp(body.lastPracticeAt) &&
-    isOptionalTimestamp(body.lastWakeAt) &&
-    isCounter(body.frozenDays) &&
-    isCounter(body.careTokens) &&
-    isCounter(body.sessionsSinceLastToken) &&
     isCounter(body.completedSessions) &&
     isCounter(body.streakCount) &&
     isCounter(body.bestStreak) &&
@@ -345,13 +337,9 @@ export function hasImportableData(payload: LegacyImportPayload): boolean {
     payload.progress.length > 0 ||
     payload.metrics.length > 0 ||
     profile.xp > 0 ||
-    profile.frozenDays > 0 ||
-    profile.careTokens > 0 ||
-    profile.sessionsSinceLastToken > 0 ||
     profile.completedSessions > 0 ||
     profile.streakCount > 0 ||
     profile.bestStreak > 0 ||
-    profile.lastWakeAt !== null ||
     profile.lastMonthlyReviewAt !== null ||
     profile.lastStreakDate !== null
   )

@@ -35,25 +35,62 @@
 
 ## Coins and Shop (feature 72)
 
-- **Coins** are a separate reward currency on the profile (`profiles.coins`, default 0, never
-  negative) and are not XP and cannot be converted to or from XP. A child earns **1 coin** for
-  each fully completed **UTC+8 daily-task day** (all three daily tasks), awarded once per day in
-  the same atomic save path as the daily-task streak and tracked in `coin_awards`. There is no
-  historical backfill and no clawback when a task record is later removed; re-saving a completed
-  day never awards another coin.
+- **Coins** are a separate reward currency stored as integer **cents** on the profile
+  (`profiles.coin_cents`, default 0, never negative; 1 coin = 100 cents) and are not XP and cannot
+  be converted to or from XP. Public API/UI fields (`Profile.coins`, `ShopState.coins`,
+  `ShopItem.priceCoins`, `OwnedCard.priceCoins`) remain decimal coin numbers with at most two
+  decimal places. A child earns **1.00 coin (100 cents)** for each fully completed **UTC+8
+  daily-task day** (all three daily tasks), awarded once per day in the same atomic save path as
+  the daily-task streak and tracked in `coin_awards.amount_cents` (100). There is no historical
+  backfill and no clawback when a task record is later removed; re-saving a completed day never
+  awards another coin. Home's top-right top-stats row shows this coin balance in the slot formerly
+  occupied by Care Tokens (feature 78), formatted without trailing zeros (`1`, `1.5`, `2.75`).
 - **Shop cards** are admin-managed in the portal's **Shop** section: bilingual title and short
   description, uploaded card image (JPEG/PNG/WebP, ≤2 MiB, public immutable route backed by the
-  `SHOP_IMAGES` R2 bucket), coin price, stock and active flag. New cards start inactive because
-  an active card requires an image; cards can be edited, restocked or deactivated but not deleted.
-  Only active cards are listed to children.
-- **Buying** (`POST /v1/me/shop/purchase`) atomically deducts coins, decrements stock and creates
-  one owned-card snapshot (item id, titles, descriptions, image, purchase price, time); a child
-  may buy the same card repeatedly while coins and stock allow, and sold-out, inactive or
-  insufficient-coin purchases fail with nothing written.
+  `SHOP_IMAGES` R2 bucket), coin price (decimal coins, 0–1,000,000 with up to 2 decimal places,
+  stored as integer `price_cents`), stock and active flag. New cards start inactive because an
+  active card requires an image; cards can be edited, restocked or deactivated but not deleted.
+  Only active cards are listed to children. In the child Shop tab, an active card with positive
+  stock shows its remaining integer stock in the card footer near the formatted price and Buy
+  control; at zero stock the count is hidden and the existing **Sold out** state applies. A
+  successful purchase updates the displayed stock from the returned `ShopState`.
+- **Buying** (`POST /v1/me/shop/purchase`) atomically deducts cents (`coin_cents`), decrements
+  stock and creates one owned-card snapshot (item id, titles, descriptions, image, purchase price
+  stored as integer `price_cents`, time); a child may buy the same card repeatedly while coins and
+  stock allow, and sold-out, inactive or insufficient-coin purchases fail with nothing written.
+  Comparisons use integer cents so fractional prices such as 0.01, 1.5 and 2.75 never drift.
 - **Prop Warehouse** (`#/shop?tab=warehouse`) lists every owned card purchase, newest first, with
   **Available** or **Used** state. **Use** confirms and permanently sets `used_at` on that one
   owned card; there is no un-use, and another child cannot access the card. Owned snapshots
   survive later item edits or deactivation.
+- **Migration `0015_coin_cents`** converts existing balances, awards, card prices and owned-card
+  snapshots ×100 into those integer-cents columns while preserving all other profile/shop data,
+  checks, indexes and foreign keys; migration `0010_shop_coins` introduced the original integer
+  coin columns.
+- **System items (feature 81, migration `0016_system_items`):** `shop_items.kind` is `card`,
+  `double_xp`, `double_coin`, `streak_freeze` or `buddy_egg` (existing rows default `card`), with
+  nullable `buddy_avatar_id` for eggs. Three global items (Double XP / 双倍经验, Double Coins /
+  双倍金币, Streak Freeze / 连胜冻结) and one egg item per buddy catalogue avatar are seeded
+  inactive at price 0/stock 0. System item copy, kind and effect are fixed/derived (egg name and
+  description come from the catalogue avatar; default art is its egg stage); admins can edit only
+  price, stock, active and image, cannot delete, and archiving a buddy deactivates its egg until
+  restored while creating a buddy creates its egg. Purchases snapshot `kind` and `buddy_avatar_id`
+  on `owned_cards`.
+- **System item effects:** **Double XP** activates for seven UTC+8 calendar days including today
+  (`profiles.double_xp_from`/`double_xp_until`, no stacking) and doubles answer + completion +
+  mastery XP for sessions completed inside the window (summary, session/history, wallet and
+  `xp.earned` metric); **Double Coins** uses the same window (`double_coin_from`/`double_coin_until`)
+  and doubles the 100-cent daily-task award to 200 cents for awards recorded inside it. Both may
+  run together and are shown with expiry on Home, Shop and Prop Warehouse; an active boost blocks
+  using another card of that kind. **Use Buddy Egg** requires the current buddy to be Legendary and
+  switches to a fresh Egg-stage instance of the target avatar (`profiles.current_buddy_id`,
+  duplicate `buddies` rows with a stable instance `id`; old free buddy selection is removed).
+  **Use Streak Freeze** repairs exactly one missed yesterday when the previous complete day was the
+  day before yesterday, before or after today's completion (restoring the pre-break count after an
+  exact one-day reset), with `profiles.daily_repair_count`/`daily_repair_day` capturing that reset;
+  longer gaps or no prior streak reject without consuming the card. Use validates first, applies
+  the effect and marks `used_at` in one atomic batch, and returns updated `ShopState` including the
+  profile snapshot.
 
 ## Profile screen (from §8.3)
 

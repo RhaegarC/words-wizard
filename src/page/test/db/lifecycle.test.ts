@@ -15,10 +15,6 @@ const PROFILE: Profile = {
   coins: 0,
   createdAt: 1_759_000_000_000,
   lastPracticeAt: 1_759_500_000_000,
-  lastWakeAt: null,
-  frozenDays: 0,
-  careTokens: 1,
-  sessionsSinceLastToken: 2,
   completedSessions: 8,
   streakCount: 3,
   bestStreak: 5,
@@ -27,6 +23,7 @@ const PROFILE: Profile = {
   buddyFedXp: 120,
   buddies: [
     {
+      id: "buddy-1",
       avatarId: "luma",
       name: "Luma",
       fedXp: 120,

@@ -3,8 +3,13 @@ import { describe, expect, it } from "vitest"
 import { draftOnlyWordIds, type AdminSnapshot } from "../admin"
 
 function snapshot(
-  topics: Array<{ id: string; status: "draft" | "active" }>,
-  words: Array<{ id: string; topicIds: string[] }>,
+  topics: Array<{ id: string; status: "draft" | "active"; createdAt?: number }>,
+  words: Array<{
+    id: string
+    topicIds: string[]
+    archivedAt?: number | null
+    createdAt?: number
+  }>,
 ): AdminSnapshot {
   return {
     contentVersion: "0.1.0",
@@ -19,6 +24,7 @@ function snapshot(
       sortOrder: index + 1,
       status: topic.status,
       archivedAt: null,
+      ...(topic.createdAt === undefined ? {} : { createdAt: topic.createdAt }),
     })),
     packs: [],
     words: words.map((word) => ({
@@ -35,7 +41,8 @@ function snapshot(
       level: 1,
       tags: [],
       topicIds: word.topicIds,
-      archivedAt: null,
+      archivedAt: word.archivedAt ?? null,
+      ...(word.createdAt === undefined ? {} : { createdAt: word.createdAt }),
     })),
     memberships: [],
   }
@@ -59,6 +66,31 @@ describe("draftOnlyWordIds", () => {
     )
 
     expect([...hidden]).toEqual(["w-draft"])
+  })
+
+  it("does not hide a live word reused into a draft topic created later", () => {
+    const hidden = draftOnlyWordIds(
+      snapshot(
+        [{ id: "draft", status: "draft", createdAt: 200 }],
+        [
+          { id: "w-reused", topicIds: ["draft"], createdAt: 100 },
+          { id: "w-new", topicIds: ["draft"], createdAt: 200 },
+        ],
+      ),
+    )
+
+    expect([...hidden]).toEqual(["w-new"])
+  })
+
+  it("keeps archived library words visible when linked into a draft", () => {
+    const hidden = draftOnlyWordIds(
+      snapshot(
+        [{ id: "draft", status: "draft" }],
+        [{ id: "w-archived", topicIds: ["draft"], archivedAt: 123 }],
+      ),
+    )
+
+    expect(hidden.size).toBe(0)
   })
 
   it("hides nothing when there are no draft topics", () => {

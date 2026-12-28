@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react"
 
+import { formatCoins } from "../../shared/coins"
 import type { ShopItem } from "../../shared/shop"
+import { shopItemKindLabel, systemItemEmoji } from "../../shared/systemItems"
 import {
   PageHeading,
   Panel,
@@ -81,14 +83,15 @@ export function ShopItems({ api, navigate, report }: ScreenProps) {
                 }
               >
                 <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-[var(--admin-purple-pale)] text-lg">
-                  {item.imageUrl === null ? (
-                    "🎁"
-                  ) : (
+                  {item.imageUrl !== null &&
+                  /^https?:\/\//i.test(item.imageUrl) ? (
                     <img
                       src={item.imageUrl}
                       alt=""
                       className="h-full w-full object-cover"
                     />
+                  ) : (
+                    systemItemEmoji(item.kind)
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -96,11 +99,13 @@ export function ShopItems({ api, navigate, report }: ScreenProps) {
                     {item.titleEn}
                   </span>
                   <span className="block truncate text-xs text-[var(--admin-muted)]">
-                    {item.titleZh} · {item.descriptionEn}
+                    {shopItemKindLabel(item.kind)} · {item.titleZh} ·{" "}
+                    {item.descriptionEn}
                   </span>
                 </span>
                 <span className="text-right text-[11px] font-bold text-[var(--admin-muted)]">
-                  {item.priceCoins} coins · stock {item.stock}
+                  {formatCoins(item.priceCoins)}{" "}
+                  {item.priceCoins === 1 ? "coin" : "coins"} · stock {item.stock}
                   <br />
                   {item.active ? "Active" : "Inactive"}
                 </span>

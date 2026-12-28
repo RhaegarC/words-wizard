@@ -21,10 +21,6 @@ function payload(overrides: Partial<LegacyImportPayload> = {}): LegacyImportPayl
     profile: {
       xp: 120,
       lastPracticeAt: 1_700_000_000_000,
-      lastWakeAt: null,
-      frozenDays: 1,
-      careTokens: 2,
-      sessionsSinceLastToken: 3,
       completedSessions: 9,
       streakCount: 4,
       bestStreak: 7,
@@ -189,11 +185,21 @@ describe("parseLegacyImport", () => {
     }
   })
 
-  it("accepts a null wake and review timestamp but rejects a malformed date", () => {
+  it("accepts old Mission 1 care/wake fields and ignores them", () => {
+    const legacy = payload() as unknown as {
+      profile: Record<string, unknown>
+    }
+    legacy.profile.lastWakeAt = 1_700_000_000_000
+    legacy.profile.frozenDays = 2
+    legacy.profile.careTokens = 3
+    legacy.profile.sessionsSinceLastToken = 4
+
+    expect(parseLegacyImport(legacy).ok).toBe(true)
+  })
+
+  it("accepts a null review timestamp but rejects a malformed date", () => {
     expect(
-      parseLegacyImport(
-        withProfile({ lastWakeAt: null, lastMonthlyReviewAt: null }),
-      ).ok,
+      parseLegacyImport(withProfile({ lastMonthlyReviewAt: null })).ok,
     ).toBe(true)
 
     for (const lastStreakDate of ["2026-13-40", "30-10-2026", "2026-1-1"]) {
@@ -371,8 +377,7 @@ describe("hasImportableData", () => {
       hasImportableData(
         payload({
           profile: {
-            ...withProfile({ xp: 0, frozenDays: 0, careTokens: 0 }).profile,
-            sessionsSinceLastToken: 0,
+            ...withProfile({ xp: 0 }).profile,
             completedSessions: 0,
             streakCount: 0,
             bestStreak: 0,

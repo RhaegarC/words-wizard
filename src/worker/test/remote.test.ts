@@ -161,7 +161,7 @@ describe.skipIf(!configuredBool)(
           "execute",
           "DB",
           "--command",
-          `INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, last_wake_at, frozen_days, care_tokens, sessions_since_last_token, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale) VALUES ('${oid}', 'Hero', 'alex', NULL, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'fr');`,
+          `INSERT INTO profiles (user_id, character_name, avatar, current_topic_id, xp, created_at, last_practice_at, completed_sessions, daily_streak_count, daily_best_streak, daily_last_complete_date, last_monthly_review_at, locale) VALUES ('${oid}', 'Hero', 'alex', NULL, 0, 0, 0, 0, 0, 0, NULL, NULL, 'fr');`,
           "--json",
         ])
 

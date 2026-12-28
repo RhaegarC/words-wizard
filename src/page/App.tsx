@@ -332,7 +332,7 @@ export default function App() {
     ) : route.id === "character" && profile ? (
       <CharacterScreen profile={profile} onProfileUpdated={updateProfile} />
     ) : route.id === "home" && profile ? (
-      <HomeScreen profile={profile} onProfileUpdated={updateProfile} />
+      <HomeScreen profile={profile} />
     ) : route.id === "topics" && profile ? (
       <TopicPickerScreen
         profile={profile}
